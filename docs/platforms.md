@@ -14,7 +14,7 @@ What runs where, what you must set up, and the limits that are known today. Ever
 | Blazor Interactive Auto | Not applicable | Yes |
 | Blazor Static SSR | Not applicable | Renders, not interactive |
 | .NET MAUI Blazor Hybrid | Not applicable | Supported platforms declared, not run on a device |
-| .NET MAUI without a `BlazorWebView` | Yes, from view models | Not applicable |
+| .NET MAUI without a `BlazorWebView` | Yes, from view models | Not applicable (use `Klyroo.Form.Maui` for native views) |
 
 `Klyroo.Form.DataAnnotations` references only `Klyroo.Form.Core`, so it runs wherever the core runs. It is marked trimmable and is not declared NativeAOT compatible.
 
@@ -67,11 +67,13 @@ Load the same three stylesheets from `wwwroot/index.html`, with plain paths inst
 <link rel="stylesheet" href="_content/Klyroo.Form/klyroo-form.css" />
 ```
 
-Klyroo.UI itself declares only `browser` as a supported platform. That is a property of the Klyroo.UI project, and `Klyroo.Form` depends on it.
+Klyroo.UI itself declares `browser` as its `SupportedPlatform` in its project file (it runs inside a `BlazorWebView` on MAUI, while native MAUI apps use `Klyroo.UI.Maui` and `Klyroo.Form.Maui`).
 
 ## .NET MAUI with XAML or C# views
 
-If your pages do not use a `BlazorWebView`, reference only `Klyroo.Form.Core`. A view model owns a `FormController<TModel>`, binds its properties to the controls, and subscribes to `Changed` to refresh them. `Changed` is raised synchronously on the thread that changed the form, so marshal to the UI thread if you update the controller from another one.
+If your pages do not use a `BlazorWebView`, reference `Klyroo.Form.Core` to bind your own view models to `FormController<TModel>` and subscribe to `Changed` (marshal to the UI thread if you update the controller off it).
+
+The repository also includes [`Klyroo.Form.Maui`](../src/Klyroo.Form.Maui/README.md) (`src/Klyroo.Form.Maui`): native .NET MAUI views (`KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView<TModel>`, `KlyFormProvider`, `KlyFormErrorSummary`, `KlyFormNavigationGuard` and the runtime-schema `KlyDynamic*` views) over `Klyroo.Form.Core`, built on `Klyroo.UI.Maui` inputs with no WebView. It requires the MAUI workload and a sibling checkout of `klyroo-ui`, and is built and unit-tested by `.github/workflows/maui.yml`.
 
 ## NativeAOT and trimming
 

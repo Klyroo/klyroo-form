@@ -1,5 +1,7 @@
 # Klyroo.Form documentation
 
+The documentation follows the [Diátaxis](https://diataxis.fr/) structure: a tutorial to build your first form, how-to guides for typed and runtime schemas, reference pages for APIs and platforms, and an explanation of the engine.
+
 ## Tutorial
 
 - [Getting started](getting-started.md): install, register, build a contact form headless and then in Blazor, with the typed API.
@@ -12,7 +14,7 @@
 ## Reference
 
 - [API reference](api-reference.md): every public type and member, generated from the XML documentation.
-- [Platforms](platforms.md): render modes, .NET MAUI Blazor Hybrid, NativeAOT and trimming, known limitations.
+- [Platforms](platforms.md): render modes, .NET MAUI (Blazor Hybrid and native views), NativeAOT and trimming, known limitations.
 - [FAQ](faq.md): troubleshooting, limitations and frequent questions.
 
 ## Explanation

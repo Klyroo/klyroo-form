@@ -36,6 +36,8 @@ Every page of the documentation uses the typed API except one. A form that only 
 | [`Klyroo.Form`](https://www.nuget.org/packages/Klyroo.Form) | Blazor components `KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView<TModel>`, `KlyFieldTemplate` and `KlyFormProvider`, `FormService`, and the `AddKlyrooForm()` registration, plus `KlyDynamicFormEngine`, `KlyDynamicFormPage` and `KlyDynamicFieldView` for the runtime mode. Builds on Klyroo.UI and references `Klyroo.Form.Core`. |
 | [`Klyroo.Form.DataAnnotations`](https://www.nuget.org/packages/Klyroo.Form.DataAnnotations) | Builds a typed schema from a C# model and its DataAnnotations attributes, and runs `IValidatableObject` and your own validation attributes at submit. References `Klyroo.Form.Core` only, so it also works without Blazor. |
 
+For native .NET MAUI apps without a `BlazorWebView`, the repository also includes [`Klyroo.Form.Maui`](src/Klyroo.Form.Maui/README.md) (built from source over `Klyroo.Form.Core` and `Klyroo.UI.Maui`).
+
 ## Prerequisites
 
 To use the library in an app:
@@ -201,6 +203,7 @@ Klyroo is a family of independent .NET libraries that compose. Each one has its 
 | [Klyroo.Display](https://github.com/klyroo/klyroo-display) | Code highlighting, secret and file list components, media player controls and file preview |
 | [Klyroo.Spreadsheet](https://github.com/klyroo/klyroo-spreadsheet) | Import wizard for CSV, TSV and pasted data, with column and value mapping |
 | [Klyroo.Agent](https://github.com/klyroo/klyroo-agent) | Bridge that lets AI agents read and act on Klyroo forms, dashboards and imports |
+| [Klyroo.Hotkey](https://github.com/klyroo/klyroo-hotkey) | Server-side .NET client for Hotkey cloud browsers, human handoffs and signed webhooks |
 | [Klyroo.Stack](https://github.com/klyroo/klyroo-stack) | Meta-package, MCP documentation server and `dotnet new` templates |
 
 ## Contributing
