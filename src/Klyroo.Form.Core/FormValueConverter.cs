@@ -255,7 +255,11 @@ internal static class FormValueConverter
     private static object DoubleIfExact(decimal m)
     {
         var d = double.Parse(m.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
-        return d is > -1e28 and < 1e28 && (decimal)d == m ? d : m;
+        return double.IsFinite(d)
+            && FromShortestText(d.ToString("R", CultureInfo.InvariantCulture), d != 0, out var roundTripped)
+            && roundTripped == m
+            ? d
+            : m;
     }
 
     // What a Number input gives back: a double or a decimal as NumberToControl does, or null when the text is no number.
@@ -319,7 +323,11 @@ internal static class FormValueConverter
             case DateTime dt: return Set(TimeOnly.FromDateTime(dt), out result);
             case DateTimeOffset dto: return Set(TimeOnly.FromDateTime(dto.DateTime), out result);
             case TimeSpan ts: return ts >= TimeSpan.Zero && ts < TimeSpan.FromDays(1) && Set(TimeOnly.FromTimeSpan(ts), out result);
-            case string s: return TimeOnly.TryParseExact(s.Trim(), TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) && Set(t, out result);
+            case string s:
+                var trimmed = s.Trim();
+                // .NET 11 accepts ISO 8601 "24:00" as 00:00; HTML time controls and form time values allow 00:00..23:59:59 only.
+                if (trimmed.StartsWith("24:", StringComparison.Ordinal)) return false;
+                return TimeOnly.TryParseExact(trimmed, TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) && Set(t, out result);
             default: return false;
         }
     }

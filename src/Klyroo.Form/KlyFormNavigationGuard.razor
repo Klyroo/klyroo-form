@@ -53,9 +53,22 @@
     private async Task OnBeforeInternalNavigationAsync(LocationChangingContext context)
     {
         if (Disabled || !Engine.IsDirty) return;
-        var leave = ConfirmLeave is not null
-            ? await ConfirmLeave(context)
-            : await Js.InvokeAsync<bool>("confirm", context.CancellationToken, Message ?? Texts.UnsavedChanges);
+        bool leave;
+        if (ConfirmLeave is not null)
+        {
+            leave = await ConfirmLeave(context);
+        }
+        else
+        {
+            try
+            {
+                leave = await Js.InvokeAsync<bool>("confirm", context.CancellationToken, Message ?? Texts.UnsavedChanges);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+            {
+                return;
+            }
+        }
         if (!leave) context.PreventNavigation();
     }
 

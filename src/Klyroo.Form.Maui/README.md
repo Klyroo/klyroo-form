@@ -101,14 +101,14 @@ Not feasible: outside a Shell (a `NavigationPage`, a `TabbedPage`) MAUI has no e
 
 ## Build
 
-This project is not part of `Klyroo.Form.slnx`: it needs the MAUI workload. It targets `net10.0` (the unit tests run on it) and `net10.0-android`, plus iOS and Mac Catalyst outside Linux and Windows on Windows. A machine whose MAUI workload is the .NET 11 one builds with `-p:KlyrooMauiTfm=net11.0`. `Klyroo.Form.Core` shows its internals to this assembly (the same `InternalsVisibleTo` as `Klyroo.Form`), since the views drive the engine of the controllers.
+This project is not part of `Klyroo.Form.slnx`: it needs the MAUI workload. It targets `net11.0` (the unit tests run on it) and `net11.0-android`, plus iOS and Mac Catalyst outside Linux and Windows on Windows. `Klyroo.Form.Core` shows its internals to this assembly (the same `InternalsVisibleTo` as `Klyroo.Form`), since the views drive the engine of the controllers.
 
 ```bash
 dotnet workload install maui-android
-dotnet build src/Klyroo.Form.Maui -f net10.0
+dotnet build src/Klyroo.Form.Maui -f net11.0
 dotnet test --project tests/Klyroo.Form.Maui.Tests
 ```
 
 ## Status
 
-Unit-tested on the plain `net10.0` target (state, styling and the controller wiring of every view). Built for Android; not run on a device or an emulator, nor on iOS, Mac Catalyst or Windows. Not exercised without a device: the focus that moves to a field after a failed submit, the scroll to a section, the announcements to a screen reader, the services the provider takes from the container of the app, and the subscription of the guard to the real `Shell`.
+Unit-tested on the plain `net11.0` target (state, styling and the controller wiring of every view). Built for Android; not run on a device or an emulator, nor on iOS, Mac Catalyst or Windows. Not exercised without a device: the focus that moves to a field after a failed submit, the scroll to a section, the announcements to a screen reader, the services the provider takes from the container of the app, and the subscription of the guard to the real `Shell`.

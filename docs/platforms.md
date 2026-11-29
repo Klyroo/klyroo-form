@@ -18,7 +18,7 @@ What runs where, what you must set up, and the limits that are known today. Ever
 
 `Klyroo.Form.DataAnnotations` references only `Klyroo.Form.Core`, so it runs wherever the core runs. It is marked trimmable and is not declared NativeAOT compatible.
 
-Both packages target `net10.0`. `Klyroo.Form.Core` has no package or project dependencies. `Klyroo.Form` depends on Klyroo.UI and on `Klyroo.Form.Core`.
+Both packages target `net11.0`. `Klyroo.Form.Core` has no package or project dependencies. `Klyroo.Form` depends on Klyroo.UI and on `Klyroo.Form.Core`.
 
 ## Render modes
 

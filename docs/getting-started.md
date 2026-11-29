@@ -4,7 +4,7 @@ This tutorial builds a contact form twice. First you run it headless, as a conso
 
 You declare a form from a C# class: `FormSchema.For<TModel>` describes the fields, and a `FormController<TModel>` reads and writes their values as the types of your members, so a typo in a member name or a value of the wrong type is a compile error. Both steps below use that typed API. A form that is only known at runtime, for example one stored as JSON, uses the [runtime mode](runtime-forms.md) instead.
 
-Check the [prerequisites](../README.md#prerequisites) first: the .NET 10 SDK, and for the components a Blazor app with Klyroo.UI set up.
+Check the [prerequisites](../README.md#prerequisites) first: the .NET 11 SDK, and for the components a Blazor app with Klyroo.UI set up.
 
 ## 1. Run a form without a UI
 

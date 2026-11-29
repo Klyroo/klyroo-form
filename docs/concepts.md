@@ -174,7 +174,7 @@ The components add the texts of their own: `FormTexts`, one set per locale of Kl
 | :--- | :--- | :--- |
 | Contains | `FormSchema`, `FormController<TModel>`, `FormControlContext<TValue>`, `IFormRuntime`, `FormMessages`, and the `Klyroo.Form.Dynamic` types of the runtime mode | `KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView<TModel>`, `KlyFieldTemplate`, `KlyFormProvider`, `KlyFormNavigationGuard`, `FormService`, `FormTexts`, `AddKlyrooForm()`, and the dynamic components |
 | Dependencies | None | Klyroo.UI and `Klyroo.Form.Core` |
-| Runs in | Any .NET 10 host, including NativeAOT | Blazor (Interactive Server, WebAssembly, Auto) and .NET MAUI Blazor Hybrid |
+| Runs in | Any .NET 11 host, including NativeAOT | Blazor (Interactive Server, WebAssembly, Auto) and .NET MAUI Blazor Hybrid |
 | Use it for | Tests, view models, background logic | Rendering |
 
 The split exists so that the behavior of a form (what is required, what is hidden, what a wizard does next) can be tested and reused without a renderer. The components stay thin: they translate input events into `Set`, `Touch` and `SubmitAsync` calls and render what the controller reports.

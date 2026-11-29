@@ -81,7 +81,7 @@ internal static class FormUi
         }
         catch (NotImplementedException)
         {
-            // The plain net10.0 target has no screen reader.
+            // The plain net11.0 target has no screen reader.
         }
         catch (FeatureNotSupportedException)
         {
