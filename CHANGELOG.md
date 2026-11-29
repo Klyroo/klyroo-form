@@ -156,6 +156,12 @@ All notable changes to this project are documented in this file. The format is b
 - `Required` on a `Checkbox` or `Switch` field now requires it to be checked; an unchecked box no longer passes. A switch where off is a valid answer must not be `Required`.
 - `DynamicFieldSchema.MaxLength` is now validated by the controller, not only rendered as the `maxlength` attribute.
 
+## [0.1.0-preview.2]
+
+### Changed
+
+- Dedicated 256x256 NuGet package icon (`#f59e0b` Klyroo.Form amber accent) and `.NET 10` + `.NET 11` multi-targeting (`net10.0;net11.0`).
+
 ## [0.1.0-preview.1] - 2026-11-24
 
 ### Added
