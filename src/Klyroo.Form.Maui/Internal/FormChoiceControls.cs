@@ -22,7 +22,7 @@ internal sealed class FormChoiceControl : FormControl
     protected override bool CanClear => false;
 
     /// <summary>The control of every group of options, for the tests.</summary>
-    public IReadOnlyList<View> Controls => [.. _groups.Select(g => g.Control)];
+    public IReadOnlyList<View> Controls => (View[])[.. _groups.Select(g => g.Control)];
 
     protected override void Show()
     {
@@ -58,7 +58,7 @@ internal sealed class FormChoiceControl : FormControl
         var radios = new KlyRadioGroup
         {
             Legend = name,
-            Items = [.. items.Select(o => new KlyRadioItem(o.Value, o.Label) { Description = o.Description, Disabled = o.Disabled })],
+            Items = (KlyRadioItem[])[.. items.Select(o => new KlyRadioItem(o.Value, o.Label) { Description = o.Description, Disabled = o.Disabled })],
         };
         var group = new ChoiceGroup(radios, items);
         radios.ValueChanged += (_, e) =>
@@ -79,7 +79,7 @@ internal sealed class FormChoiceControl : FormControl
         var boxes = new KlyCheckboxGroup
         {
             Legend = name,
-            Items = [.. items.Select(o => new KlyCheckboxItem(o.Value, o.Label) { Description = o.Description, Disabled = o.Disabled })],
+            Items = (KlyCheckboxItem[])[.. items.Select(o => new KlyCheckboxItem(o.Value, o.Label) { Description = o.Description, Disabled = o.Disabled })],
         };
         var group = new ChoiceGroup(boxes, items);
         boxes.ValueChanged += (_, e) =>
@@ -219,7 +219,7 @@ internal sealed class FormSelectControl : FormControl
         if (_menu is not null)
         {
             var current = _menu.Value is { Count: > 0 } values ? values[0]?.ToString() : null;
-            if (current != (string.IsNullOrEmpty(value) ? null : value)) _menu.Value = string.IsNullOrEmpty(value) ? [] : [value];
+            if (current != (string.IsNullOrEmpty(value) ? null : value)) _menu.Value = string.IsNullOrEmpty(value) ? [] : (object[])[value];
             return;
         }
         var shown = _picker!.SelectedItem as FormChoice;

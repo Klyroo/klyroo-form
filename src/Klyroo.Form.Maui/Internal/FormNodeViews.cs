@@ -58,7 +58,7 @@ internal sealed class FormNodeGrid
         {
             if (_context.ViewOf(node) is { } view) views.Add(view);
         }
-        Grid.SetItems([.. views.Select(v => ((View)v, v.Span))]);
+        Grid.SetItems(((View, int)[])[.. views.Select(v => ((View)v, v.Span))]);
         foreach (var view in views) view.Refresh();
     }
 
@@ -283,7 +283,7 @@ internal sealed class FormTabsView : FormNodeView
         if (!keys.SequenceEqual(_keys, StringComparer.Ordinal) || _tabs.Items.Count != keys.Count)
         {
             _keys = keys;
-            _tabs.Items = [.. visible.Select(t => new KlyTabItem(t.Label) { Value = t.Key, Content = Panel(t).Grid })];
+            _tabs.Items = (KlyTabItem[])[.. visible.Select(t => new KlyTabItem(t.Label) { Value = t.Key, Content = Panel(t).Grid })];
         }
         if (_tabs.Value != _active) _tabs.Value = _active;
         var activeTab = visible.First(t => t.Key == _active);

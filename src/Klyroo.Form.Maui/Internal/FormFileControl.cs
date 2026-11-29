@@ -85,7 +85,7 @@ internal sealed class FormFileControl : FormControl
 
     private static IReadOnlyList<FormFileValue> FilesOf(object? value) => value switch
     {
-        FormFileValue single => [single],
+        FormFileValue single => (FormFileValue[])[single],
         IEnumerable<FormFileValue> many => many.ToList(),
         _ => [],
     };

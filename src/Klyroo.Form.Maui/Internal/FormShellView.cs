@@ -211,7 +211,7 @@ internal sealed class FormShellView : FormShellBase
         if (!keys.SequenceEqual(_stepKeys, StringComparer.Ordinal))
         {
             _stepKeys = keys;
-            _stepper.Items = [.. visible.Select(v => new KlyStepperItem(v.Step.Title))];
+            _stepper.Items = (KlyStepperItem[])[.. visible.Select(v => new KlyStepperItem(v.Step.Title))];
         }
         var current = visible.FindIndex(v => v.Index == form.CurrentStepIndex);
         if (_stepper.Current != Math.Max(current, 0)) _stepper.Current = Math.Max(current, 0);

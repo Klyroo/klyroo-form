@@ -38,11 +38,11 @@ internal sealed class FormGrid : Grid
         }
     }
 
-    public IReadOnlyList<View> Views => [.. _items.Select(i => i.View)];
+    public IReadOnlyList<View> Views => (View[])[.. _items.Select(i => i.View)];
 
     /// <summary>The row and column of every field, for the tests.</summary>
     public IReadOnlyList<(View View, int Row, int Column, int ColumnSpan)> Placement =>
-        [.. _items.Select(i => (i.View, GetRow((BindableObject)i.View), GetColumn((BindableObject)i.View), GetColumnSpan((BindableObject)i.View)))];
+        ((View, int, int, int)[])[.. _items.Select(i => (i.View, GetRow((BindableObject)i.View), GetColumn((BindableObject)i.View), GetColumnSpan((BindableObject)i.View)))];
 
     /// <summary>Puts the views in the grid. Nothing is rebuilt when the same views come again with the same spans.</summary>
     public void SetItems(IReadOnlyList<(View View, int Span)> items)

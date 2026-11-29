@@ -201,7 +201,7 @@ internal sealed class FormArrayView : FormNodeView
     public Label ErrorLabel => _error;
 
     /// <summary>The row views, for the tests.</summary>
-    public IReadOnlyList<(Grid Row, IReadOnlyList<FormFieldView> Cells, FormIconButton Remove)> Rows => [.. _items.Select(i => ((Grid)i.Layout, (IReadOnlyList<FormFieldView>)i.Cells, i.Remove))];
+    public IReadOnlyList<(Grid Row, IReadOnlyList<FormFieldView> Cells, FormIconButton Remove)> Rows => ((Grid, IReadOnlyList<FormFieldView>, FormIconButton)[])[.. _items.Select(i => ((Grid)i.Layout, (IReadOnlyList<FormFieldView>)i.Cells, i.Remove))];
 
     public override void Refresh()
     {

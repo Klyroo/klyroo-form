@@ -57,7 +57,7 @@ public class KlyFormErrorSummary : ContentView
     public IFormRuntime? Form { get => (IFormRuntime?)GetValue(FormProperty); set => SetValue(FormProperty, value); }
 
     /// <summary>The errors listed now.</summary>
-    public IReadOnlyList<FormErrorEntry> Entries => [.. _lines.Select(l => l.Entry)];
+    public IReadOnlyList<FormErrorEntry> Entries => (FormErrorEntry[])[.. _lines.Select(l => l.Entry)];
 
     /// <summary>The title of the list ("There are 2 errors to fix"), or <c>null</c> while there is nothing to list.</summary>
     public string? Title => _box.IsVisible ? _title.Text : null;
