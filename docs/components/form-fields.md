@@ -2,8 +2,6 @@
 
 Draws one field of a typed form where you want it (KlyFormFieldView) or replaces the control of a field with your own markup (KlyFieldTemplate), while the library still draws the label, description, help and error.
 
-[Open the interactive page on klyroo.xyz](https://klyroo.xyz/components/form-fields)
-
 ## Examples
 
 ### Your own layout

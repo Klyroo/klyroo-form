@@ -2,8 +2,6 @@
 
 Renders a form that is plain data, a DynamicFormSchema of DynamicFieldSchema, for the cases where the fields are not known when you compile, such as a form stored as JSON. Values are keyed by field name and the output is a dictionary.
 
-[Open the interactive page on klyroo.xyz](https://klyroo.xyz/components/dynamic-form)
-
 ## Examples
 
 ### Form from a schema

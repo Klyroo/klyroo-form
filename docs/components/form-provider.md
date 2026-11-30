@@ -2,8 +2,6 @@
 
 Hosts the forms opened from code with FormService (typed) and DynamicFormService (runtime), in a modal, a drawer or full screen. Mount one provider in a layout and open a form from any component of the same scope.
 
-[Open the interactive page on klyroo.xyz](https://klyroo.xyz/components/form-provider)
-
 ## Examples
 
 ### Typed form in a drawer

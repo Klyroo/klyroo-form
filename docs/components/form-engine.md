@@ -2,8 +2,6 @@
 
 Renders a form declared from a C# model with FormSchema.For&lt;TModel>: fields, rules, conditions, repeatable rows and steps, with a header, a stepper and the footer actions. A schema is stateless and kept in a static field, because a new schema instance makes the component start a new controller and drop what was typed.
 
-[Open the interactive page on klyroo.xyz](https://klyroo.xyz/components/form-engine)
-
 ## Examples
 
 ### Form from a C# model

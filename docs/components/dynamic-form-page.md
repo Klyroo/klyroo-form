@@ -2,8 +2,6 @@
 
 The page layout of a runtime form (KlyDynamicFormPage), a sidebar with the status of each section and one card per section, and KlyDynamicFieldView, which draws one field of a DynamicFormController by key where you want it.
 
-[Open the interactive page on klyroo.xyz](https://klyroo.xyz/components/dynamic-form-page)
-
 ## Examples
 
 ### Settings page with sections
