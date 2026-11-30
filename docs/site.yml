@@ -43,6 +43,18 @@ nav:
   - group: How-to guides
     pages:
       - guides
+  - components
+# BEGIN generated components navigation
+  - group: All components
+    pages:
+      - components/form-engine
+      - components/form-page
+      - components/form-fields
+      - components/form-errors-and-guard
+      - components/form-provider
+      - components/dynamic-form
+      - components/dynamic-form-page
+# END generated components navigation
       - runtime-forms
   - group: Reference
     pages:
