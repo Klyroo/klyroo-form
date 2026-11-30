@@ -2,8 +2,6 @@
 
 Lists the errors of a form and announces them (KlyFormErrorSummary), and blocks navigation while a form has unsaved changes (KlyFormNavigationGuard). Both take a controller, typed or dynamic.
 
-[Open the interactive page on klyroo.xyz](https://klyroo.xyz/components/form-errors-and-guard)
-
 ## Examples
 
 ### Error summary in your own layout

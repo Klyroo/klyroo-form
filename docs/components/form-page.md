@@ -2,8 +2,6 @@
 
 Renders a form whose fields are declared in sections as a page: a sidebar lists each section with its status (complete, pending, invalid or optional) and each section is a card.
 
-[Open the interactive page on klyroo.xyz](https://klyroo.xyz/components/form-page)
-
 ## Examples
 
 ### Settings page with sections
