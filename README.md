@@ -4,11 +4,41 @@ Schema-driven forms, validation and wizards for .NET developers, with a headless
 
 [![CI](https://github.com/klyroo/klyroo-form/actions/workflows/ci.yml/badge.svg)](https://github.com/klyroo/klyroo-form/actions/workflows/ci.yml)
 [![NuGet](https://img.shields.io/nuget/vpre/Klyroo.Form.svg)](https://www.nuget.org/packages/Klyroo.Form)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/klyroo/klyroo-form/blob/main/LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/klyroo/klyroo-form/blob/main/LICENSE) [![Docs](https://img.shields.io/badge/docs-form.klyroo.xyz-f59e0b)](https://form.klyroo.xyz/) [![Good first issues](https://img.shields.io/github/issues/Klyroo/klyroo-form/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/Klyroo/klyroo-form/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+
+[![The Klyroo.Form playground: a contact form with the model, rules and conditions knobs on the left, the live form in the middle and the Razor code on the right](https://raw.githubusercontent.com/Klyroo/klyroo-form/main/.github/assets/playground-light.png)](https://klyroo.xyz/playground/form/)
+
+**[Documentation](https://form.klyroo.xyz/)** · **[Open the playground](https://klyroo.xyz/playground/form/)** · [Getting started](docs/getting-started.md) · [Guides](docs/guides.md) · [Contributing](CONTRIBUTING.md)
 
 You declare a form from a C# model with `FormSchema.For<TModel>`: fields, conditions, rules, steps and sections, written with refactor-safe expressions and checked by the compiler. A `FormController<TModel>` holds its state: values typed as your members, touched fields, errors, dirty tracking and step navigation. The controller has no UI dependency, so the same schema can be unit tested, run in a view model, or rendered by the Blazor components. The Blazor layer builds on Klyroo.UI and runs in Interactive Server, WebAssembly and Auto render modes, and in .NET MAUI Blazor Hybrid.
 
 Every page of the documentation uses the typed API except one. A form that only exists as data at runtime, such as one stored as JSON or in a database, uses the runtime mode in `Klyroo.Form.Dynamic`, which is documented apart in [Forms defined at runtime](https://github.com/klyroo/klyroo-form/blob/main/docs/runtime-forms.md).
+
+## Why Klyroo.Form
+
+A schema and a controller replace the code a form usually grows by hand around its inputs, and the parts that are easy to get wrong come with it:
+
+- **The compiler checks the form.** Fields are declared from the members of your model through expressions, `controller.Get(seats)` returns the type of the member, and a setting that does not fit the type of a field (`Range` on a string) does not compile, so a renamed property breaks the build instead of the form.
+- **The state lives outside the UI.** `FormController<TModel>` holds values, touched fields, errors, dirty tracking and steps with no UI dependency, so a unit test drives the same schema that `KlyFormEngine<TModel>` renders in Blazor and `Klyroo.Form.Maui` renders as native views.
+- **Asynchronous rules do not race.** A `RuleAsync` check is debounced, a stale run is cancelled when the user types again, and submit waits for the pending checks, so an availability check never reports on a value the user has already changed.
+- **The model is never half written.** A submit writes every value into your model or none, rolls back when the save fails, and keeps every digit of a `long`, a `decimal` or a `double`.
+- **Hidden fields stay out of the result.** A field hidden by a condition, the children of a hidden container and the fields of a skipped step are left out of validation and of the model, so a wizard does not fail on a step the user never saw.
+- **Unsaved work is protected.** `KlyFormNavigationGuard` asks before leaving a dirty form, and `ExportDraft()` and `RestoreDraft()` keep a draft across a reload with its original baseline.
+
+The [playground](https://klyroo.xyz/playground/form/) runs the real component in your browser: pick a contact form, a signup wizard, a settings page or an order with repeatable lines, switch the rules and conditions on and off (or read them from DataAnnotations attributes), and watch the typed model, the validation errors and the submitted model update beside the Razor and schema code.
+
+## What you can build
+
+| You want | Start with |
+| :--- | :--- |
+| A signup wizard that skips a step from an earlier answer | [Build a multi-step wizard](docs/guides.md#build-a-multi-step-wizard) |
+| A settings page with a status per section | [Build a settings page with sections](docs/guides.md#build-a-settings-page-with-sections) |
+| An edit form that opens in a dialog or a drawer and returns the model | [Open a form in a dialog from anywhere](docs/guides.md#open-a-form-in-a-dialog-from-anywhere) |
+| An order form with repeatable lines | [Edit repeatable rows](docs/guides.md#edit-repeatable-rows) |
+| A user name checked against your API while the user types | [Check a value against a service while the user types](docs/guides.md#check-a-value-against-a-service-while-the-user-types) |
+| A form from a model that already has DataAnnotations attributes | [Read the rules from data annotations](docs/guides.md#read-the-rules-from-data-annotations) |
+| Unit tests of a form's rules and steps, without a browser | [Test your forms](docs/guides.md#test-your-forms) |
+| A form stored as JSON or in a database | [Build a schema from stored data](docs/runtime-forms.md#build-a-schema-from-stored-data) |
 
 ## Features
 
@@ -42,8 +72,8 @@ For native .NET MAUI apps without a `BlazorWebView`, the repository also include
 
 To use the library in an app:
 
-- **The .NET 11 SDK**, and an app that targets `net11.0`. The packages are prereleases, so every `dotnet add package` command needs `--prerelease`.
-- **`Klyroo.Form.Core`** alone (the form controller) runs in any .NET 11 app, with no other dependency.
+- **The .NET 10 or .NET 11 SDK**, and an app that targets `net10.0` or `net11.0`. The packages are prereleases, so every `dotnet add package` command needs `--prerelease`.
+- **`Klyroo.Form.Core`** alone (the form controller) runs in any .NET 10 or .NET 11 app, with no other dependency.
 - **A Blazor app** for `Klyroo.Form`: a Blazor Web App or a .NET MAUI Blazor Hybrid app. Typing, validation feedback, steps and submit need an interactive render mode (Interactive Server, WebAssembly or Auto). In a WebAssembly or Auto app, register the services in the server project and in the `.Client` project.
 - **Klyroo.UI set up in the app.** `Klyroo.Form` brings the Klyroo.UI package, and `AddKlyrooForm()` registers its services, but the layout still needs the Klyroo.UI stylesheets in `<head>` and `<KlyApp>` around the body, as described in the [Klyroo.UI installation](https://github.com/klyroo/klyroo-ui#installation).
 - **`<KlyFormProvider>` in the layout** if you open forms as overlays with `FormService` (or `DynamicFormService` in the runtime mode).
@@ -183,8 +213,8 @@ Blazor: render the same schema with `KlyFormEngine<TModel>`. It infers `TModel` 
 
 ## Compatibility
 
-- .NET 11 SDK.
-- `Klyroo.Form.Core` targets `net11.0`, has no dependencies, is marked trimmable and AOT compatible, and a console app that references it publishes and runs with `PublishAot`.
+- .NET 10 and .NET 11: the packages target `net10.0` and `net11.0`, and building this repository needs the .NET 11 SDK (`global.json`).
+- `Klyroo.Form.Core` has no dependencies, is marked trimmable and AOT compatible, and CI builds it with the AOT and trimming analyzers. An earlier version was published and run with `PublishAot` in a console app; the typed schema added since was checked with the analyzers only, as [Platforms](https://github.com/klyroo/klyroo-form/blob/main/docs/platforms.md) explains.
 - `Klyroo.Form` works in Interactive Server, Interactive WebAssembly and Interactive Auto render modes. In Static SSR the markup renders but the controls are not interactive.
 - `Klyroo.Form` declares `browser`, `ios`, `android`, `maccatalyst` and `windows` as supported platforms for .NET MAUI Blazor Hybrid. The test suite runs in bUnit, not on devices.
 - `Klyroo.Form` is marked trimmable and does not declare NativeAOT compatibility.
@@ -208,8 +238,18 @@ Klyroo is a family of independent .NET libraries that compose. Each one has its 
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](https://github.com/klyroo/klyroo-form/blob/main/CONTRIBUTING.md) before opening a pull request, and follow the
-[code of conduct](https://github.com/klyroo/klyroo-form/blob/main/CODE_OF_CONDUCT.md). Report security issues privately as described in [SECURITY.md](https://github.com/klyroo/klyroo-form/blob/main/SECURITY.md).
+Klyroo.Form is built in the open, and a contribution of any size helps, from a typo in a guide to a new field kind. A few places to start:
+
+- **Pick a [good first issue](https://github.com/Klyroo/klyroo-form/issues?q=is%3Aopen+label%3A%22good+first+issue%22).** Each one names the files to touch and how to check the result, and you can ask questions on the issue itself.
+- **Review a translation.** Only the English and French texts have been reviewed by a native speaker (`FormMessageLocales.ReviewedCodes` and `FormLocales.ReviewedCodes`). If you read Arabic, Chinese, Dutch, German, Italian, Japanese, Portuguese, Russian or Spanish, a review of one language (its validation messages in `src/Klyroo.Form.Core/Localization` and its component texts in `src/Klyroo.Form/Localization`) is a complete pull request.
+- **Try the native MAUI views on a device.** `Klyroo.Form.Maui` is unit tested and built for Android, iOS, Mac Catalyst and Windows in CI, but it has not been run on a device or an emulator. Running a form on one and reporting what differs from the Blazor version is useful on its own.
+- **Improve the documentation, or ask.** Every documentation page of [form.klyroo.xyz](https://form.klyroo.xyz/) has an "Edit this page" link to its Markdown file in `docs/`, and a question in [Discussions](https://github.com/Klyroo/klyroo-form/discussions) shows us where the docs fall short.
+
+[CONTRIBUTING.md](https://github.com/klyroo/klyroo-form/blob/main/CONTRIBUTING.md) walks you from a fresh clone to an open pull request, with a map of the code. Please follow the [code of conduct](https://github.com/klyroo/klyroo-form/blob/main/CODE_OF_CONDUCT.md), and report security issues privately as described in [SECURITY.md](https://github.com/klyroo/klyroo-form/blob/main/SECURITY.md).
+
+Thanks to everyone who has contributed to Klyroo.Form:
+
+[![Contributors to Klyroo.Form](https://contrib.rocks/image?repo=Klyroo/klyroo-form)](https://github.com/Klyroo/klyroo-form/graphs/contributors)
 
 ## License
 
