@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Rebuilds src/Klyroo.Form/wwwroot/klyroo-form.css: the Tailwind theme variables and the utility classes that the Razor and C# sources
 # of src/Klyroo.Form use, without the preflight (klyroo.css of Klyroo.UI carries it). Run it when a change adds or removes a utility
-# class, and commit the result with the change.
+# class, and commit the result with the change. Only .razor and .cs files are scanned: words in the JavaScript module or the
+# project file (block, inline, transform...) would otherwise become utility classes that no markup uses.
 #
 #   build/build-css.sh [path-to-tailwindcss-binary]
 #
@@ -18,6 +19,6 @@ cat > "$input" <<CSS
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
-@source '$here/src/Klyroo.Form';
+@source '$here/src/Klyroo.Form/**/*.{razor,cs}';
 CSS
 (cd "$here" && "$tw" -i "$input" -o src/Klyroo.Form/wwwroot/klyroo-form.css --minify)
