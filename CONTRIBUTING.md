@@ -68,6 +68,7 @@ flowchart LR
 | `src/Klyroo.Form/Internal` | What the components share: the form and page shells, the view of one field node and the registry of custom field templates. |
 | `src/Klyroo.Form/Localization` | `FormLocales`: the texts of the components, one file per locale. |
 | `src/Klyroo.Form/wwwroot` | `klyroo-form.css` and `klyroo-form.js`, a small readable module that moves focus to a field. The components work without it. |
+| `build/build-css.sh` | Regenerates `klyroo-form.css` from the sources with the Tailwind CLI (see [The stylesheet](#the-stylesheet)). |
 | `src/Klyroo.Form.DataAnnotations` | The convention that turns attributes into a typed schema, and the validator that runs `IValidatableObject` at submit. |
 | `src/Klyroo.Form.Maui` | The native .NET MAUI views over `Klyroo.Form.Core` and `Klyroo.UI.Maui` (see below). |
 | `tests/Klyroo.Form.Tests` | bUnit tests of the components and xUnit tests of the core and of DataAnnotations. |
@@ -99,6 +100,10 @@ dotnet test --project tests/Klyroo.Form.Maui.Tests
 ```
 
 A change to a Blazor component that has a native counterpart should keep the two in line, or say in the pull request what differs; [its README](src/Klyroo.Form.Maui/README.md) lists the differences that are known today.
+
+## The stylesheet
+
+`src/Klyroo.Form/wwwroot/klyroo-form.css` is generated: the Tailwind CSS v4 theme variables and the utility classes that the sources of `src/Klyroo.Form` use, so an app needs no Tailwind build of its own. Do not edit it by hand. When your change adds or removes a utility class, run `build/build-css.sh` and commit the stylesheet with the change. The script compiles with the Tailwind CLI 4.3.5 that the Klyroo.UI build caches under `~/.klyroo/tailwind/` (building the documentation site fetches it), and its header explains how to point it at another binary.
 
 ## Documentation site
 
