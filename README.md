@@ -247,7 +247,7 @@ Klyroo.Form is built in the open, and a contribution of any size helps, from a t
 
 [CONTRIBUTING.md](https://github.com/klyroo/klyroo-form/blob/main/CONTRIBUTING.md) walks you from a fresh clone to an open pull request, with a map of the code. Please follow the [code of conduct](https://github.com/klyroo/klyroo-form/blob/main/CODE_OF_CONDUCT.md), and report security issues privately as described in [SECURITY.md](https://github.com/klyroo/klyroo-form/blob/main/SECURITY.md).
 
-Thanks to everyone who has contributed to Klyroo.Form:
+The [contributor graph](https://github.com/Klyroo/klyroo-form/graphs/contributors) lists everyone who has helped build Klyroo.Form, and new names appear below once a first pull request is merged:
 
 [![Contributors to Klyroo.Form](https://contrib.rocks/image?repo=Klyroo/klyroo-form)](https://github.com/Klyroo/klyroo-form/graphs/contributors)
 
