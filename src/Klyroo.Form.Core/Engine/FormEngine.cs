@@ -13,7 +13,7 @@ internal sealed partial class FormEngine : IDisposable
     private readonly HashSet<CellKey> _touchedCells = [];
     private readonly Dictionary<string, List<FormOptionItem>> _createdOptions = new(StringComparer.Ordinal);
     private bool _navigating;
-    private readonly Dictionary<string, (object? Value, string? Message)> _asyncResults = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AsyncResult> _asyncResults = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> _pendingValidations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BackgroundRun> _backgroundRuns = new(StringComparer.Ordinal);
 
@@ -652,6 +652,8 @@ internal sealed partial class FormEngine : IDisposable
                 && (_validationErrors.ContainsKey(field.Key) || DependsOnKey(field, changedKey)))
             {
                 ValidateFieldCore(field);
+                // The result of its asynchronous rules was for the old value of the field it reads: check again.
+                if (field.AsyncValidators is { Count: > 0 } && DependsOnKey(field, changedKey)) ScheduleAsyncValidation(field);
             }
             if (!isList) continue;
             var rows = GetArrayItems(field.Key);

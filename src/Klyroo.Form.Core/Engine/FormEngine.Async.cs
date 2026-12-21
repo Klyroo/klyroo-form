@@ -38,7 +38,7 @@ internal sealed partial class FormEngine
         {
             if (field.AsyncValidators is not { Count: > 0 }) continue;
             var value = GetValue(field.Key);
-            if (IsAsyncEligible(field, value) && CachedAsyncResult(field.Key, value) is null)
+            if (IsAsyncEligible(field, value) && CachedAsyncResult(field, value) is null)
             {
                 result.Add((field, CloneValue(value)));
             }
@@ -53,11 +53,36 @@ internal sealed partial class FormEngine
         && !IsEmptyValue(value)
         && CheckValueSync(field, value) is null;
 
-    private (object? Value, string? Message)? CachedAsyncResult(string key, object? value) =>
-        _asyncResults.TryGetValue(key, out var result) && ValuesEqual(result.Value, value) ? result : null;
+    // A result holds for the value it was computed for and for the values the rules read through DependsOn at that time: a username free in one domain
+    // may be taken in another.
+    private AsyncResult? CachedAsyncResult(FieldNode field, object? value) =>
+        _asyncResults.TryGetValue(field.Key, out var result) && ValuesEqual(result.Value, value) && DependenciesEqual(result.Dependencies, field)
+            ? result : null;
 
     private string? CachedAsyncError(FieldNode field, object? value) =>
-        field.AsyncValidators is { Count: > 0 } ? CachedAsyncResult(field.Key, value)?.Message : null;
+        field.AsyncValidators is { Count: > 0 } ? CachedAsyncResult(field, value)?.Message : null;
+
+    // The values of the fields the field depends on, in the order of DependsOn, or null when it depends on none.
+    private object?[]? DependencyValues(FieldNode field) =>
+        field.DependsOn is { Count: > 0 } keys ? keys.Select(k => CloneValue(GetValue(k))).ToArray() : null;
+
+    private bool DependenciesEqual(object?[]? seen, FieldNode field)
+    {
+        if (field.DependsOn is not { Count: > 0 } keys) return true;
+        if (seen is null || seen.Length != keys.Count) return false;
+        for (var i = 0; i < keys.Count; i++)
+        {
+            if (!ValuesEqual(seen[i], GetValue(keys[i]))) return false;
+        }
+        return true;
+    }
+
+    private sealed class AsyncResult(object? value, object?[]? dependencies, string? message)
+    {
+        public object? Value { get; } = value;
+        public object?[]? Dependencies { get; } = dependencies;
+        public string? Message { get; } = message;
+    }
 
     private static async ValueTask<string?> RunRulesAsync(FieldNode field, FormEngine form, object? value, CancellationToken cancellationToken)
     {
@@ -69,9 +94,9 @@ internal sealed partial class FormEngine
         return null;
     }
 
-    private void StoreAsyncResult(FieldNode field, object? value, string? message)
+    private void StoreAsyncResult(FieldNode field, object? value, object?[]? dependencies, string? message)
     {
-        _asyncResults[field.Key] = (value, message);
+        _asyncResults[field.Key] = new AsyncResult(value, dependencies, message);
         if (ActiveFields.Contains(field)) ValidateFieldCore(field);
     }
 
@@ -79,18 +104,20 @@ internal sealed partial class FormEngine
     // twice for one value and submission does not wait for the debounce), otherwise run the rules now.
     private async Task CheckNowAsync(FieldNode field, object? value, CancellationToken cancellationToken)
     {
-        if (_backgroundRuns.TryGetValue(field.Key, out var background) && ValuesEqual(background.Value, value))
+        if (_backgroundRuns.TryGetValue(field.Key, out var background) && ValuesEqual(background.Value, value)
+            && DependenciesEqual(background.Dependencies, field))
         {
             background.SkipDebounce.TrySetResult();
             await background.Done.WaitAsync(cancellationToken);
-            if (CachedAsyncResult(field.Key, value) is not null) return;
+            if (CachedAsyncResult(field, value) is not null) return;
         }
         await RunNowAsync(field, value, cancellationToken);
     }
 
-    private sealed class BackgroundRun(object? value, CancellationTokenSource cts)
+    private sealed class BackgroundRun(object? value, object?[]? dependencies, CancellationTokenSource cts)
     {
         public object? Value { get; } = value;
+        public object?[]? Dependencies { get; } = dependencies;
         public CancellationTokenSource Cts { get; } = cts;
         public TaskCompletionSource SkipDebounce { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource DoneSource { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -104,11 +131,12 @@ internal sealed partial class FormEngine
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _pendingValidations[field.Key] = cts;
         Changed?.Invoke();
+        var dependencies = DependencyValues(field);
         try
         {
             var message = await RunRulesAsync(field, this, value, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            StoreAsyncResult(field, value, message);
+            StoreAsyncResult(field, value, dependencies, message);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -133,7 +161,7 @@ internal sealed partial class FormEngine
     {
         if (!_disposed && _backgroundRuns.TryGetValue(field.Key, out var running)
             && _pendingValidations.TryGetValue(field.Key, out var pending) && ReferenceEquals(pending, running.Cts)
-            && ValuesEqual(running.Value, GetValue(field.Key)))
+            && ValuesEqual(running.Value, GetValue(field.Key)) && DependenciesEqual(running.Dependencies, field))
         {
             return;
         }
@@ -144,10 +172,10 @@ internal sealed partial class FormEngine
         if (!_disposed)
         {
             value = CloneValue(GetValue(field.Key));
-            if (ActiveFields.Contains(field) && IsAsyncEligible(field, value) && CachedAsyncResult(field.Key, value) is null)
+            if (ActiveFields.Contains(field) && IsAsyncEligible(field, value) && CachedAsyncResult(field, value) is null)
             {
                 cts = new CancellationTokenSource();
-                run = new BackgroundRun(value, cts);
+                run = new BackgroundRun(value, DependencyValues(field), cts);
                 _pendingValidations[field.Key] = cts;
                 _backgroundRuns[field.Key] = run;
             }
@@ -171,7 +199,7 @@ internal sealed partial class FormEngine
             }
             var message = await RunRulesAsync(field, this, value, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            StoreAsyncResult(field, value, message);
+            StoreAsyncResult(field, value, run.Dependencies, message);
             finished = true;
         }
         catch (OperationCanceledException)
