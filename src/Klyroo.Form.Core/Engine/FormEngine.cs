@@ -47,6 +47,9 @@ internal sealed partial class FormEngine : IDisposable
 
     internal event Action? Changed;
 
+    // Raises Changed for a change of what the components show that is not form data, such as the selected tab.
+    internal void NotifyChanged() => Changed?.Invoke();
+
     internal FormDefinition Schema { get; }
 
     private FormMessages? _messages;
