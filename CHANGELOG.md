@@ -33,6 +33,7 @@ All notable changes to this project are documented in this file. The format is b
 - `KlyrooFormOptions.CustomField` (dynamic) and `CustomField<TValue>` (typed) no longer overwrite each other when they use the same key: renderers are kept by key and value type, so a dynamic renderer, and typed renderers of different value types, coexist under one key.
 - A typed overlay opened in `Fullscreen` mode gets the same centered width wrapper as the runtime overlay.
 - A `KlyFormEngine<TModel>` or `KlyFormPage<TModel>` whose `Model` goes from an instance to `null` resets the form to the state of a new model, so what the form shows is what a submit then creates.
+- Number text is read with the invariant number syntax only (sign, digits, a point, an exponent). It was read with `NumberStyles.Any`, so in a number field, the text of a custom control and the number rules, `1,5` became 15, `1,000` became 1000 and `(5)` became -5 without a word: they are now refused as no number.
 
 ### Added
 

@@ -1214,7 +1214,7 @@ internal sealed partial class FormEngine : IDisposable
                 d = (double)m;
                 return true;
             default:
-                return double.TryParse(val?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out d);
+                return double.TryParse(val?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out d);
         }
     }
 

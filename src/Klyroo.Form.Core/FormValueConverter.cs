@@ -262,15 +262,16 @@ internal static class FormValueConverter
             : m;
     }
 
-    // What a Number input gives back: a double or a decimal as NumberToControl does, or null when the text is no number.
+    // What a Number input gives back: a double or a decimal as NumberToControl does, or null when the text is no number. Only the invariant number syntax is a
+    // number (sign, digits, a point, an exponent, white space around): with thousands separators "1,5" would read as 15, and with the other styles "(5)" as -5.
     internal static object? NumberFromInput(string text)
     {
-        if (decimal.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var m)
-            && (m != 0 || !double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var tiny) || tiny == 0))
+        if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var m)
+            && (m != 0 || !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var tiny) || tiny == 0))
         {
             return DoubleIfExact(m);
         }
-        return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var d) && !double.IsNaN(d) ? d : null;
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && !double.IsNaN(d) ? d : null;
     }
 
     private static bool IsIntegral(Type t) =>

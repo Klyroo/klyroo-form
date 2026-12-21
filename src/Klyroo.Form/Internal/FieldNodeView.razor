@@ -1223,7 +1223,7 @@
             case long l: d = l; return true;
             case float f: d = f; return true;
             case decimal m: d = (double)m; return true;
-            case string s when s.Length > 0: return double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out d);
+            case string s when s.Length > 0: return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d);
             default: d = 0; return false;
         }
     }
