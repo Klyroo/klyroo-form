@@ -32,6 +32,7 @@ public static partial class FormLocales
         RequirementMet = "(مستوفى)",
         RequirementNotMet = "(غير مستوفى)",
         Clear = "مسح",
+        ClearField = label => $"مسح {label}",
         StartDate = "تاريخ البدء",
         EndDate = "تاريخ الانتهاء",
         RatingStar = (star, count) => $"{star} من {count}",

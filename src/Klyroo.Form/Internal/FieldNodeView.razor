@@ -879,7 +879,7 @@
     private RenderFragment ClearButton(ControlBinding b, object? cleared) =>
         @<button type="button"
                  class="@ClearButtonClass"
-                 aria-label="@Texts.Clear"
+                 aria-label="@Texts.ClearField(b.Field.Label ?? b.Field.Key)"
                  disabled="@b.Disabled"
                  data-slot="form-control-clear"
                  @onclick="@(() => b.Commit(cleared))">✕</button>;

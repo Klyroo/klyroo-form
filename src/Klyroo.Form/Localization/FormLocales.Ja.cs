@@ -32,6 +32,7 @@ public static partial class FormLocales
         RequirementMet = "（満たしています）",
         RequirementNotMet = "（満たしていません）",
         Clear = "クリア",
+        ClearField = label => $"{label}をクリア",
         StartDate = "開始日",
         EndDate = "終了日",
         RatingStar = (star, count) => $"{count}段階中{star}",

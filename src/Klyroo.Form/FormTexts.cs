@@ -108,6 +108,9 @@ public sealed record FormTexts
     /// <summary>The accessible name of the clear button of a control (<c>"Clear"</c>).</summary>
     public string Clear { get; init; } = "Clear";
 
+    /// <summary>The accessible name of the clear button of a control, given the label of its field, or its key when it has no label (<c>"Clear Email"</c>). Change it with <see cref="Clear"/> when you change that one.</summary>
+    public Func<string, string> ClearField { get; init; } = label => $"Clear {label}";
+
     /// <summary>The accessible name of the first input of a date range (<c>"Start date"</c>).</summary>
     public string StartDate { get; init; } = "Start date";
 

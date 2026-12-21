@@ -1430,7 +1430,8 @@ The built-in texts of `KlyDynamicFormEngine`, `KlyDynamicFormPage`, `KlyFormProv
 | `Checking` (init) | `string` | The pending state of a field being validated asynchronously (`"Checking…"`). |
 | `ChooseFile` (init) | `string` | The button of a file field that takes one file (`"Choose file"`). |
 | `ChooseFiles` (init) | `string` | The button of a file field with `Multiple` (`"Choose files"`). |
-| `Clear` (init) | `string` | The accessible name of the clear button of a control (`"Clear"`). |
+| `Clear` (init) | `string` | The accessible name of the clear button of a control (`"Clear"`). The built-in controls use `ClearField`. |
+| `ClearField` (init) | `Func<string, string>` | The accessible name of the clear button of a control, given the label of its field, or its key when it has no label (`"Clear Email"`). Change it with `Clear`. |
 | `CloseForm` (init) | `string` | The accessible name of the close button of an overlay form (`"Close form"`). |
 | `Create` (init) | `string` | The button that creates an option (`"Create"`). |
 | `EndDate` (init) | `string` | The accessible name of the second input of a date range (`"End date"`). |

@@ -32,6 +32,7 @@ public static partial class FormLocales
         RequirementMet = "(atendido)",
         RequirementNotMet = "(não atendido)",
         Clear = "Limpar",
+        ClearField = label => $"Limpar {label}",
         StartDate = "Data de início",
         EndDate = "Data de término",
         RatingStar = (star, count) => $"{star} de {count}",
