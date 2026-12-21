@@ -72,9 +72,10 @@
 
         @* Fields Grid *@
         <div class="grid gap-4" style="@(FormLayout.GridStyle(FormLayout.Columns(form.Schema)))" data-slot="form-fields">
+            @* Keyed by node: a field that appears or disappears above another must not hand that one's component and elements (and the focus in them) to a neighbour. *@
             @foreach (var field in form.CurrentVisibleTopFields)
             {
-                <FieldNodeView Engine="@form" Node="@field" Templates="@Templates" />
+                <FieldNodeView @key="field" Engine="@form" Node="@field" Templates="@Templates" />
             }
         </div>
 
