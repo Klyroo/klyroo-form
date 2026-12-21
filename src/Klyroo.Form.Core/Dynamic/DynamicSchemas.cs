@@ -58,6 +58,10 @@ public sealed class DynamicFieldSchema
     public string? Help { get; init; }
     /// <summary>Placeholder of the control. For <see cref="FormFieldKind.Select"/> and <see cref="FormFieldKind.AutoComplete"/> it is the text of the empty option.</summary>
     public string? Placeholder { get; init; }
+    /// <summary>The <c>autocomplete</c> attribute of a text-like control (text, password, number, phone, one-time code, date, text area), which tells the browser and password managers what to fill in: <c>email</c>, <c>username</c>, <c>current-password</c>, <c>new-password</c>, <c>street-address</c>, <c>postal-code</c>... <c>null</c>, the default, keeps the attribute of the kind (<c>tel</c> for a phone number, <c>one-time-code</c> for a code, none otherwise).</summary>
+    public string? Autocomplete { get; init; }
+    /// <summary>The <c>inputmode</c> attribute of a text-like control, which chooses the keyboard of a phone: <c>email</c>, <c>numeric</c>, <c>decimal</c>, <c>tel</c>, <c>url</c>, <c>search</c>... <c>null</c>, the default, keeps the mode of the kind (<c>tel</c> for a phone number, <c>numeric</c> for a code, none otherwise).</summary>
+    public string? InputMode { get; init; }
     /// <summary>Initial value used when the initial input has no value for the key. Ignored when <see cref="DefaultFactory"/> is set.</summary>
     public object? DefaultValue { get; init; }
     /// <summary>Computes the initial value from the controller. It takes precedence over <see cref="DefaultValue"/> and also fills the cells of a new row of a repeatable list.</summary>

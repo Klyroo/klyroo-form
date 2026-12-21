@@ -579,6 +579,8 @@
                 return @<div class="flex items-start gap-1.5">
                     <textarea id="@b.Id"
                               rows="3"
+                              autocomplete="@field.Autocomplete"
+                              inputmode="@field.InputMode"
                               disabled="@b.Disabled"
                               maxlength="@field.MaxLength"
                               placeholder="@field.Placeholder"
@@ -603,6 +605,8 @@
                         <div class="relative flex flex-1 items-center">
                             <input id="@b.Id"
                                    type="@(revealed ? "text" : "password")"
+                                   autocomplete="@field.Autocomplete"
+                                   inputmode="@field.InputMode"
                                    disabled="@b.Disabled"
                                    maxlength="@field.MaxLength"
                                    placeholder="@field.Placeholder"
@@ -649,6 +653,8 @@
                            min="@field.Min?.ToString(CultureInfo.InvariantCulture)"
                            max="@field.Max?.ToString(CultureInfo.InvariantCulture)"
                            step="@field.Step?.ToString(CultureInfo.InvariantCulture)"
+                           autocomplete="@field.Autocomplete"
+                           inputmode="@field.InputMode"
                            disabled="@b.Disabled"
                            placeholder="@field.Placeholder"
                            value="@NumberText(b.Value, strVal)"
@@ -857,8 +863,8 @@
                 return @<div class="flex items-center gap-1.5">
                     <input id="@b.Id"
                            type="@inputType"
-                           autocomplete="@autocomplete"
-                           inputmode="@inputMode"
+                           autocomplete="@(field.Autocomplete ?? autocomplete)"
+                           inputmode="@(field.InputMode ?? inputMode)"
                            disabled="@b.Disabled"
                            maxlength="@(hasLength ? field.MaxLength : null)"
                            placeholder="@(isColor ? null : field.Placeholder)"

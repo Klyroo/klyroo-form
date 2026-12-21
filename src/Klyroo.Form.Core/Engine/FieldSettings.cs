@@ -26,6 +26,8 @@ internal sealed class FieldSettings
     public string? Hint { get; set; }
     public string? Help { get; set; }
     public string? Placeholder { get; set; }
+    public string? Autocomplete { get; set; }
+    public string? InputMode { get; set; }
     public object? DefaultValue { get; set; }
     public Func<FormEngine, object?>? DefaultFactory { get; set; }
     public bool Required { get; set; }
@@ -84,6 +86,8 @@ internal sealed class FieldSettings
         Hint = Hint,
         Help = Help,
         Placeholder = Placeholder,
+        Autocomplete = Autocomplete,
+        InputMode = InputMode,
         DefaultValue = DefaultValue,
         DefaultFactory = DefaultFactory,
         Required = Required,

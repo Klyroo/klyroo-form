@@ -71,6 +71,16 @@ public sealed class FormFieldBuilder<TModel, TValue>
     /// <returns>The builder.</returns>
     public FormFieldBuilder<TModel, TValue> Placeholder(string? placeholder) => Add(s => s.Placeholder = placeholder);
 
+    /// <summary>Sets the <c>autocomplete</c> attribute of a text-like control, which tells the browser and password managers what to fill in (<c>email</c>, <c>username</c>, <c>current-password</c>, <c>new-password</c>, <c>postal-code</c>...). Without it the control keeps the attribute of its kind.</summary>
+    /// <param name="autocomplete">The value of the attribute, or <c>null</c> for the one of the kind.</param>
+    /// <returns>The builder.</returns>
+    public FormFieldBuilder<TModel, TValue> Autocomplete(string? autocomplete) => Add(s => s.Autocomplete = autocomplete);
+
+    /// <summary>Sets the <c>inputmode</c> attribute of a text-like control, which chooses the keyboard of a phone (<c>email</c>, <c>numeric</c>, <c>decimal</c>, <c>tel</c>, <c>url</c>...). Without it the control keeps the mode of its kind.</summary>
+    /// <param name="inputMode">The value of the attribute, or <c>null</c> for the one of the kind.</param>
+    /// <returns>The builder.</returns>
+    public FormFieldBuilder<TModel, TValue> InputMode(string? inputMode) => Add(s => s.InputMode = inputMode);
+
     /// <summary>Sets the number of columns the field occupies in the grid of the form. Values are clamped between 1 and the column count.</summary>
     /// <param name="span">The number of columns.</param>
     /// <returns>The builder.</returns>

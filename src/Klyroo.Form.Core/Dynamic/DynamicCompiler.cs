@@ -172,6 +172,8 @@ internal static class DynamicCompiler
             Hint = f.Hint,
             Help = f.Help,
             Placeholder = f.Placeholder,
+            Autocomplete = f.Autocomplete,
+            InputMode = f.InputMode,
             DefaultValue = f.DefaultValue,
             DefaultFactory = Adapt(f.DefaultFactory),
             Required = f.Required,

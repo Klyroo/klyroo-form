@@ -52,6 +52,8 @@ internal sealed class FieldNode
     public string? Hint { get; init; }
     public string? Help { get; init; }
     public string? Placeholder { get; init; }
+    public string? Autocomplete { get; init; }
+    public string? InputMode { get; init; }
     public object? DefaultValue { get; init; }
     public Func<FormEngine, object?>? DefaultFactory { get; init; }
 
