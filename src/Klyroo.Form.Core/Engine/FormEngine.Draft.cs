@@ -48,6 +48,8 @@ internal sealed partial class FormEngine
         ClearValidationState();
         _customErrors.Clear();
         SubmitFailed = false;
+        // A check still running saw a value the draft just replaced: its result would be stored for nothing, and the field would show as validating.
+        CancelAllPendingValidations();
         if (IsStepped && Schema.Steps.Count > 0)
         {
             CurrentStepIndex = Math.Clamp(draft.StepIndex, 0, Schema.Steps.Count - 1);

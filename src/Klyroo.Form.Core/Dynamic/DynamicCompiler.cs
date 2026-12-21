@@ -77,7 +77,39 @@ internal static class DynamicCompiler
             OnBeforeNext = schema.OnBeforeNext is { } next ? (e, i) => next(Owner(e), i) : null,
             OnBeforePrevious = schema.OnBeforePrevious is { } previous ? (e, i) => previous(Owner(e), i) : null,
         };
+        CheckKeys(definition);
         return new CompiledDynamic { Definition = definition, Nodes = nodes };
+    }
+
+    // A key names one value of the state, so two different fields with one key would read and write the same value with different rules: refuse them.
+    // The columns of a list are keys of its rows, checked per list. Display items (info, divider) and containers hold no value and may repeat a key, and
+    // one field object placed in two containers is one field.
+    private static void CheckKeys(FormDefinition definition)
+    {
+        var seen = new Dictionary<string, object>(StringComparer.Ordinal);
+        var all = definition.Fields.Concat(definition.Steps.SelectMany(s => s.Fields)).Concat(definition.Sections.SelectMany(s => s.Fields));
+        CheckKeys(all, seen);
+    }
+
+    private static void CheckKeys(IEnumerable<FieldNode> fields, Dictionary<string, object> seen)
+    {
+        foreach (var field in fields)
+        {
+            if (field.Ignore) continue;
+            if (field.Tabs is { } tabs) CheckKeys(tabs.SelectMany(t => t.Fields), seen);
+            if (FormEngine.IsStateless(field.Kind)) continue;
+            if (FormEngine.IsContainer(field.Kind))
+            {
+                CheckKeys(field.Fields ?? [], seen);
+                continue;
+            }
+            if (seen.TryGetValue(field.Key, out var first) && !ReferenceEquals(first, field.Source))
+            {
+                throw new ArgumentException($"The schema has two fields with the key '{field.Key}'. Each field that holds a value needs its own key.", "schema");
+            }
+            seen[field.Key] = field.Source!;
+            if (field.Fields is { Count: > 0 } columns) CheckKeys(columns, new Dictionary<string, object>(StringComparer.Ordinal));
+        }
     }
 
     private static Func<FormEngine, T>? Adapt<T>(Func<DynamicFormController, T>? f) => f is null ? null : e => f(Owner(e));
