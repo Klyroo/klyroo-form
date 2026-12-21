@@ -451,4 +451,28 @@ public sealed class AsyncValidationTests : BunitContext
         await Until(() => !form.IsValidating("username"));
         Assert.Equal("Taken", form.GetError("username"));
     }
+
+    [Fact]
+    public async Task A_rule_that_times_out_at_submit_fails_the_submit_instead_of_retrying_silently()
+    {
+        var calls = 0;
+        var form = Form(new DynamicFieldSchema
+        {
+            Key = "username",
+            AsyncValidators =
+            [
+                new DynamicAsyncValidatorRule("free", (_, _, _) =>
+                {
+                    calls++;
+                    // What HttpClient throws when its own timeout elapses: the token of the rule is not cancelled.
+                    throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.");
+                }) { Debounce = TimeSpan.Zero },
+            ],
+        });
+        form.SetValue("username", "ada");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => form.SubmitAsync());
+        Assert.Equal(1, calls);
+        Assert.False(form.IsSubmitting);
+    }
 }

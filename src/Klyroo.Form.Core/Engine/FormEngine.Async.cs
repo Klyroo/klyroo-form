@@ -110,9 +110,10 @@ internal sealed partial class FormEngine
             cts.Token.ThrowIfCancellationRequested();
             StoreAsyncResult(field, value, message);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            // An edit or a reset replaced this run; ValidateAsync notices the missing result and runs the rule again.
+            // An edit or a reset replaced this run; ValidateAsync notices the missing result and runs the rule again. A cancellation the rule raised on its
+            // own (the timeout of an HTTP client) is a failure of the rule and reaches the caller, like any other exception.
         }
         finally
         {
