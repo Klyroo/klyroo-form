@@ -16,6 +16,8 @@ public static partial class FormMessageLocales
         FileTooLarge = (name, size) => $"{name} أكبر من {size}",
         FileTypeNotAllowed = (name, accept) => $"{name} ليس من الأنواع المقبولة ({accept})",
         SingleFileOnly = "اختر ملفًا واحدًا فقط",
+        TooManyFiles = n => $"اختر {n} ملفات على الأكثر",
+        FilesTooLarge = size => $"مجموع حجم الملفات أكبر من {size}",
         WholeNumber = "أدخل عددًا صحيحًا",
         NumberOutOfRange = (min, max) => $"أدخل رقمًا بين {Digits(min, ".")} و{Digits(max, ".")}",
         InvalidIdentifier = "أدخل معرّفًا صالحًا",

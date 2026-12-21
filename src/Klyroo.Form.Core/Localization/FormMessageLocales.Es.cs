@@ -16,6 +16,8 @@ public static partial class FormMessageLocales
         FileTooLarge = (name, size) => $"{name} supera {size}",
         FileTypeNotAllowed = (name, accept) => $"{name} no es de un tipo admitido ({accept})",
         SingleFileOnly = "Elige un solo archivo",
+        TooManyFiles = n => n == 1 ? "Elige como máximo 1 archivo" : $"Elige como máximo {n} archivos",
+        FilesTooLarge = size => $"Los archivos superan {size} en total",
         WholeNumber = "Introduce un número entero",
         NumberOutOfRange = (min, max) => $"Introduce un número entre {Digits(min, ",")} y {Digits(max, ",")}",
         InvalidIdentifier = "Introduce un identificador válido",

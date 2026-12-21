@@ -16,6 +16,8 @@ public static partial class FormMessageLocales
         FileTooLarge = (name, size) => $"{name} is groter dan {size}",
         FileTypeNotAllowed = (name, accept) => $"{name} is geen toegestaan type ({accept})",
         SingleFileOnly = "Kies slechts één bestand",
+        TooManyFiles = n => n == 1 ? "Kies hoogstens 1 bestand" : $"Kies hoogstens {n} bestanden",
+        FilesTooLarge = size => $"De bestanden zijn samen groter dan {size}",
         WholeNumber = "Voer een geheel getal in",
         NumberOutOfRange = (min, max) => $"Voer een getal in tussen {Digits(min, ",")} en {Digits(max, ",")}",
         InvalidIdentifier = "Voer een geldige id in",

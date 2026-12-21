@@ -16,6 +16,8 @@ public static partial class FormMessageLocales
         FileTooLarge = (name, size) => $"{name} 超过 {size}",
         FileTypeNotAllowed = (name, accept) => $"{name} 不是允许的类型（{accept}）",
         SingleFileOnly = "只能选择一个文件",
+        TooManyFiles = n => $"最多只能选择 {n} 个文件",
+        FilesTooLarge = size => $"文件总大小超过 {size}",
         WholeNumber = "请输入整数",
         NumberOutOfRange = (min, max) => $"请输入介于 {Digits(min, ".")} 和 {Digits(max, ".")} 之间的数字",
         InvalidIdentifier = "请输入有效的标识符",

@@ -48,6 +48,8 @@ internal sealed class FieldSettings
     public double? Step { get; set; }
     public string? Accept { get; set; }
     public long? MaxFileSize { get; set; }
+    public int? MaxFiles { get; set; }
+    public long? MaxTotalBytes { get; set; }
     public string? CustomKey { get; set; }
     public int? MaxLength { get; set; }
     public bool Multiple { get; set; }
@@ -104,6 +106,8 @@ internal sealed class FieldSettings
         Step = Step,
         Accept = Accept,
         MaxFileSize = MaxFileSize,
+        MaxFiles = MaxFiles,
+        MaxTotalBytes = MaxTotalBytes,
         CustomKey = CustomKey,
         MaxLength = MaxLength,
         Multiple = Multiple,

@@ -1021,12 +1021,23 @@
     {
         if (e.FileCount == 0) return;
         var limit = field.MaxFileSize ?? FormFileValue.DefaultMaxSize;
+        // Above MaxFiles nothing is read, and past MaxTotalBytes the rest is not: the files stay in the value, unread, so validation names the limit.
+        var tooMany = field.MaxFiles is { } most && e.FileCount > most;
+        var budget = field.MaxTotalBytes ?? long.MaxValue;
+        long read = 0;
         var picked = new List<FormFileValue>();
         try
         {
             foreach (var file in e.GetMultipleFiles(e.FileCount))
             {
-                picked.Add(await ReadAsync(file, limit));
+                if (tooMany || file.Size > budget - read)
+                {
+                    picked.Add(Unread(file, "it is beyond the limits of the field"));
+                    continue;
+                }
+                var value = await ReadAsync(file, limit);
+                if (file.Size <= limit) read += file.Size;
+                picked.Add(value);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -1040,16 +1051,18 @@
 
     private static async Task<FormFileValue> ReadAsync(IBrowserFile file, long limit)
     {
-        if (file.Size > limit)
-        {
-            var name = file.Name;
-            return new FormFileValue(name, file.Size, file.ContentType, _ => throw new InvalidOperationException($"'{name}' is larger than the limit of {limit} bytes and was not read."), file.LastModified);
-        }
+        if (file.Size > limit) return Unread(file, $"it is larger than the limit of {limit} bytes");
         await using var stream = file.OpenReadStream(limit);
         using var buffer = new MemoryStream(checked((int)Math.Min(file.Size, limit)));
         await stream.CopyToAsync(buffer);
         var bytes = buffer.ToArray();
         return new FormFileValue(file.Name, bytes.Length, file.ContentType, _ => ValueTask.FromResult<Stream>(new MemoryStream(bytes, writable: false)), file.LastModified);
+    }
+
+    private static FormFileValue Unread(IBrowserFile file, string reason)
+    {
+        var name = file.Name;
+        return new FormFileValue(name, file.Size, file.ContentType, _ => throw new InvalidOperationException($"'{name}' was not read: {reason}."), file.LastModified);
     }
 
     // The browser input keeps showing its selection and does not fire change for the same file again, so a removal gives it a new identity.

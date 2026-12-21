@@ -819,12 +819,14 @@ internal sealed partial class FormEngine : IDisposable
             _ => new List<FormFileValue>(),
         };
         if (!field.Multiple && files.Count > 1) return Messages.SingleFileOnly;
+        if (field.MaxFiles is { } most && files.Count > most) return Messages.TooManyFiles(most);
         foreach (var file in files)
         {
             if (!file.Matches(field.Accept)) return Messages.FileTypeNotAllowed(file.Name, field.Accept!);
             var max = field.MaxFileSize ?? FormFileValue.DefaultMaxSize;
             if (file.Size > max) return Messages.FileTooLarge(file.Name, Messages.FileSize(max));
         }
+        if (field.MaxTotalBytes is { } total && files.Sum(f => f.Size) > total) return Messages.FilesTooLarge(Messages.FileSize(total));
         return null;
     }
 

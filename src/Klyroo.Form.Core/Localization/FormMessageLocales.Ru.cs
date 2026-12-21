@@ -16,6 +16,8 @@ public static partial class FormMessageLocales
         FileTooLarge = (name, size) => $"{name} больше {size}",
         FileTypeNotAllowed = (name, accept) => $"{name}: недопустимый тип ({accept})",
         SingleFileOnly = "Выберите только один файл",
+        TooManyFiles = n => $"Выберите не более {n} " + RussianPlural(n, "файла", "файлов", "файлов"),
+        FilesTooLarge = size => $"Общий размер файлов больше {size}",
         WholeNumber = "Введите целое число",
         NumberOutOfRange = (min, max) => $"Введите число от {Digits(min, ",")} до {Digits(max, ",")}",
         InvalidIdentifier = "Введите корректный идентификатор",

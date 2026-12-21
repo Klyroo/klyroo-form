@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Added
 
 - `Klyroo.Form.Maui`, native .NET MAUI views with no WebView for the controllers of `Klyroo.Form.Core`, drawn with the inputs of `Klyroo.UI.Maui`: `KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView<TModel>`, `KlyFieldTemplate<TModel, TValue>`, `KlyFormProvider` (with a `FormService` for typed overlays), `KlyFormErrorSummary`, `KlyFormNavigationGuard` (through `Shell.Navigating`), and `KlyDynamicFormEngine`, `KlyDynamicFormPage` and `KlyDynamicFieldView` for runtime schemas. It is not in `Klyroo.Form.slnx` (it needs the MAUI workload). `Klyroo.Form.Core` shows its internals to it and to its tests, as it does to `Klyroo.Form`.
+- `MaxFiles` and `MaxTotalBytes` on a file field that takes several files (`DynamicFieldSchema.MaxFiles` and `MaxTotalBytes`, `.MaxFiles(n)` and `.MaxTotalBytes(bytes)` on the typed builder), with the messages `FormMessages.TooManyFiles` and `FilesTooLarge` in every language. Validation checks them, and the components read none of the files of a choice above `MaxFiles` and stop reading once the files add up above `MaxTotalBytes`, so a selection of many files cannot fill the memory of a Blazor Server host. Both are unset by default, which keeps the behavior of earlier versions. The documentation of `Accept` says that it is not a security check.
 
 ### Changed
 

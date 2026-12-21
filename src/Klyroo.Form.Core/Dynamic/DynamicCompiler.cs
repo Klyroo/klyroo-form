@@ -194,6 +194,8 @@ internal static class DynamicCompiler
             Step = f.Step,
             Accept = f.Accept,
             MaxFileSize = f.MaxFileSize,
+            MaxFiles = f.MaxFiles,
+            MaxTotalBytes = f.MaxTotalBytes,
             CustomKey = f.CustomKey,
             MaxLength = f.MaxLength,
             Multiple = f.Multiple,

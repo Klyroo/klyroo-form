@@ -79,6 +79,8 @@ internal sealed class FieldNode
     public double? Step { get; init; }
     public string? Accept { get; init; }
     public long? MaxFileSize { get; init; }
+    public int? MaxFiles { get; init; }
+    public long? MaxTotalBytes { get; init; }
     public string? CustomKey { get; init; }
     public int? MaxLength { get; init; }
     public bool Multiple { get; init; }

@@ -320,7 +320,7 @@ public static class FormFieldBuilderExtensions
         });
     }
 
-    /// <summary>Sets the accepted files of a file field, in the syntax of the HTML <c>accept</c> attribute: extensions (<c>.png</c>), content types (<c>image/png</c>) and wildcards (<c>image/*</c>). Validation checks it too.</summary>
+    /// <summary>Sets the accepted files of a file field, in the syntax of the HTML <c>accept</c> attribute: extensions (<c>.png</c>), content types (<c>image/png</c>) and wildcards (<c>image/*</c>). Validation checks it too. It is not a security check: the name and the content type come from the browser, so check the content on the server.</summary>
     /// <typeparam name="TModel">The model the form is declared for.</typeparam>
     /// <param name="field">The field builder.</param>
     /// <param name="accept">The accepted files.</param>
@@ -366,6 +366,36 @@ public static class FormFieldBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(field);
         return field.Add(s => s.MaxFileSize = bytes);
+    }
+
+    /// <summary>Sets the most files a field that takes several files accepts. Validation checks it, and when the user chooses more the components read none of them.</summary>
+    /// <typeparam name="TModel">The model the form is declared for.</typeparam>
+    /// <typeparam name="TValue">The collection of files.</typeparam>
+    /// <param name="field">The field builder.</param>
+    /// <param name="count">The most files, at least 1.</param>
+    /// <returns>The builder.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is less than 1.</exception>
+    public static FormFieldBuilder<TModel, TValue> MaxFiles<TModel, TValue>(this FormFieldBuilder<TModel, TValue> field, int count)
+        where TValue : IEnumerable<FormFileValue>
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        return field.Add(s => s.MaxFiles = count);
+    }
+
+    /// <summary>Sets the largest total size in bytes of the files of a field that takes several files. Validation checks it, and the components stop reading the files of a choice once their sizes add up above it, so it bounds the memory the field takes.</summary>
+    /// <typeparam name="TModel">The model the form is declared for.</typeparam>
+    /// <typeparam name="TValue">The collection of files.</typeparam>
+    /// <param name="field">The field builder.</param>
+    /// <param name="bytes">The largest total size in bytes, at least 1.</param>
+    /// <returns>The builder.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is less than 1.</exception>
+    public static FormFieldBuilder<TModel, TValue> MaxTotalBytes<TModel, TValue>(this FormFieldBuilder<TModel, TValue> field, long bytes)
+        where TValue : IEnumerable<FormFileValue>
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentOutOfRangeException.ThrowIfLessThan(bytes, 1);
+        return field.Add(s => s.MaxTotalBytes = bytes);
     }
 
     // Giving options makes a field a select list, unless another kind of choice control was asked for.
