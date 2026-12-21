@@ -110,7 +110,7 @@ internal sealed class FormFieldView : FormNodeView
         _disabledReason.Text = _disabledReason.IsVisible ? "🔒 " + Node.DisabledReason : null;
 
         _reset.Text = texts.Reset;
-        _reset.IsVisible = Node.DirtyCheck && Context.Engine.DirtyPaths.Contains(Node.Key);
+        _reset.IsVisible = Node.DirtyCheck && Context.Engine.IsFieldDirty(Node.Key);
         if (_create is not null)
         {
             _createInput!.Placeholder = texts.NewOption;
@@ -217,7 +217,7 @@ internal sealed class FormArrayView : FormNodeView
         _label.Text = (field.Label ?? field.Key) + (required ? " *" : "");
         _card.SetStroke(error is null ? KlyTheme.Border : KlyTheme.Resolve(KlyColor.Error).Fill);
         _reset.Text = texts.Reset;
-        _reset.IsVisible = field.DirtyCheck && engine.DirtyPaths.Contains(field.Key);
+        _reset.IsVisible = field.DirtyCheck && engine.IsFieldDirty(field.Key);
         _add.Text = "+ " + (field.AddItemLabel ?? texts.AddItem);
         _add.IsEnabled = !disabled;
         _empty.Text = texts.NoItemsYet;

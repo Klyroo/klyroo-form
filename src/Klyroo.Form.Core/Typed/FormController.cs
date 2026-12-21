@@ -185,7 +185,7 @@ public sealed class FormController<[DynamicallyAccessedMembers(FormModelTrim.Mem
     public bool IsFieldDirty(FormItem<TModel> item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return _engine.DirtyPaths.Contains(item.Key);
+        return _engine.IsFieldDirty(item.Key);
     }
 
     /// <summary>Tells whether an asynchronous rule of a field is waiting for its debounce or running.</summary>

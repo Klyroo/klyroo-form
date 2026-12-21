@@ -121,18 +121,11 @@ internal sealed partial class FormEngine : IDisposable
     {
         get
         {
-            var ignored = Schema.IgnoreDirtyPaths ?? [];
             var allKeys = _state.Keys.Union(_initialSnapshot.Keys, StringComparer.Ordinal);
             var dirty = new List<string>();
             foreach (var key in allKeys)
             {
-                if (ignored.Any(ig => key.Equals(ig, StringComparison.Ordinal) || key.StartsWith(ig + ".", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-                _state.TryGetValue(key, out var cur);
-                _initialSnapshot.TryGetValue(key, out var init);
-                if (!ValuesEqual(cur, init))
+                if (IsFieldDirty(key))
                 {
                     dirty.Add(key);
                 }
@@ -141,7 +134,40 @@ internal sealed partial class FormEngine : IDisposable
         }
     }
 
-    internal bool IsDirty => DirtyPaths.Count > 0;
+    internal bool IsDirty
+    {
+        get
+        {
+            foreach (var key in _state.Keys)
+            {
+                if (IsFieldDirty(key)) return true;
+            }
+            foreach (var key in _initialSnapshot.Keys)
+            {
+                if (!_state.ContainsKey(key) && IsFieldDirty(key)) return true;
+            }
+            return false;
+        }
+    }
+
+    // Whether one key is in DirtyPaths, without computing the others: the renderer asks it for every field on every render.
+    internal bool IsFieldDirty(string key)
+    {
+        if (IsDirtyIgnored(key)) return false;
+        _state.TryGetValue(key, out var cur);
+        _initialSnapshot.TryGetValue(key, out var init);
+        return !ValuesEqual(cur, init);
+    }
+
+    private bool IsDirtyIgnored(string key)
+    {
+        if (Schema.IgnoreDirtyPaths is not { Count: > 0 } ignored) return false;
+        foreach (var ig in ignored)
+        {
+            if (key.StartsWith(ig, StringComparison.Ordinal) && (key.Length == ig.Length || key[ig.Length] == '.')) return true;
+        }
+        return false;
+    }
 
     internal IReadOnlyDictionary<string, string> Errors
     {
@@ -187,15 +213,14 @@ internal sealed partial class FormEngine : IDisposable
         }
     }
 
-    internal IReadOnlyList<FieldNode> AllFields
-    {
-        get
-        {
-            if (IsStepped) return Schema.Steps.SelectMany(s => FlattenFields(s.Fields)).ToList();
-            if (Schema.Sections.Count > 0) return Schema.Sections.SelectMany(s => FlattenFields(s.Fields)).ToList();
-            return FlattenFields(Schema.Fields).ToList();
-        }
-    }
+    private IReadOnlyList<FieldNode>? _allFields;
+    private Dictionary<string, FieldNode>? _fieldsByKey;
+
+    // The definition is immutable, so its leaves are worked out once: SetValue looks a field up on every keystroke.
+    internal IReadOnlyList<FieldNode> AllFields => _allFields ??=
+        IsStepped ? Schema.Steps.SelectMany(s => FlattenFields(s.Fields)).ToList().AsReadOnly()
+        : Schema.Sections.Count > 0 ? Schema.Sections.SelectMany(s => FlattenFields(s.Fields)).ToList().AsReadOnly()
+        : FlattenFields(Schema.Fields).ToList().AsReadOnly();
 
     internal IReadOnlyList<FieldNode> ActiveFields
     {
@@ -348,8 +373,25 @@ internal sealed partial class FormEngine : IDisposable
         Changed?.Invoke();
     }
 
-    internal string? GetError(string path) =>
-        Errors.TryGetValue(path, out var err) ? err : null;
+    // The entry of Errors for one path, without building the others: the renderer asks it for every field on every render. A custom error wins, then the error
+    // of a touched cell in effect, then the validation error of a touched field, as in Errors.
+    internal string? GetError(string path)
+    {
+        if (_customErrors.TryGetValue(path, out var custom)) return custom.Message;
+        if (_cellErrors.Count > 0 && path.Contains('[', StringComparison.Ordinal))
+        {
+            string? cellError = null;
+            Dictionary<string, HashSet<string>>? columns = null;
+            foreach (var (cell, msg) in _cellErrors)
+            {
+                if (!path.StartsWith(cell.Array, StringComparison.Ordinal) || !_touchedCells.Contains(cell) || cell.ToString() != path) continue;
+                columns ??= ActiveCellColumns();
+                if (IsCellInEffect(columns, cell)) cellError = msg;
+            }
+            if (cellError is not null) return cellError;
+        }
+        return _validationErrors.TryGetValue(path, out var error) && _touchedPaths.Contains(path) ? error : null;
+    }
 
     internal bool ShouldRenderField(FieldNode field) =>
         !field.Ignore && (field.Condition is null || field.Condition(this));
@@ -1114,8 +1156,17 @@ internal sealed partial class FormEngine : IDisposable
         return 0;
     }
 
-    private FieldNode? FindField(string key) =>
-        AllFields.FirstOrDefault(f => f.Key == key);
+    // The first field with the key, as a search of AllFields in order would find it.
+    private FieldNode? FindField(string key)
+    {
+        if (_fieldsByKey is null)
+        {
+            var index = new Dictionary<string, FieldNode>(StringComparer.Ordinal);
+            foreach (var field in AllFields) index.TryAdd(field.Key, field);
+            _fieldsByKey = index;
+        }
+        return _fieldsByKey.GetValueOrDefault(key);
+    }
 
     private void CollectActive(IEnumerable<FieldNode> fields, List<FieldNode> result)
     {

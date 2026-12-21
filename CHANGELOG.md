@@ -37,6 +37,7 @@ All notable changes to this project are documented in this file. The format is b
 - `FormController<TModel>.SubmitAsync` (so `KlyFormEngine<TModel>` and `KlyFormPage<TModel>`) runs `OnBeforeSubmit`, `OnSubmit` and the save step on the context of its caller. It resumed with `ConfigureAwait(false)`, so once a hook had awaited real I/O the next hook and the save ran on a thread pool thread, where a Blazor component cannot render or navigate without `InvokeAsync` and a MAUI page cannot touch its views.
 - Leaving a field whose async rule is still checking the value it holds no longer cancels that check to start it again: the service was called twice for the same text, once on the last keystroke and once on blur.
 - An `OperationCanceledException` that an async rule raises on its own (the timeout of an `HttpClient`) is a failure of the rule and reaches the caller of the submit like any other exception (the components show their generic error). It was taken for the cancellation of a replaced run: the rule ran three times and `SubmitAsync` returned `false` with no message on any field.
+- Rendering a form no longer costs time in the square of its fields: each field looked up its error and dirty state by building the error dictionary and the dirty set of the whole form, and every `SetValue` listed all the fields of the definition again. The error and the dirty state of one field are now read directly and the field list is built once (for 500 fields, about 100 ms of CPU per render before, 0.1 ms after). The results are unchanged.
 
 ### Added
 

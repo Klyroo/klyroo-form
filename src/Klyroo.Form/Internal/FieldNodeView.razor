@@ -128,7 +128,7 @@
         var error = form.GetError(field.Key);
         var required = form.IsFieldRequired(field);
         var disabled = form.IsFieldDisabled(field);
-        var isDirty = form.DirtyPaths.Contains(field.Key);
+        var isDirty = form.IsFieldDirty(field.Key);
         var labelId = $"{fieldId}-label";
         var descriptionId = string.IsNullOrEmpty(field.Description) ? null : $"{fieldId}-description";
         var helpId = string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help";
@@ -379,7 +379,7 @@
         var error = form.GetError(field.Key);
         var required = form.IsFieldRequired(field);
         var disabled = form.IsFieldDisabled(field);
-        var isDirty = form.DirtyPaths.Contains(field.Key);
+        var isDirty = form.IsFieldDirty(field.Key);
         var labelId = $"{fieldId}-label";
         var descriptionId = string.IsNullOrEmpty(field.Description) ? null : $"{fieldId}-description";
         var helpId = string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help";
