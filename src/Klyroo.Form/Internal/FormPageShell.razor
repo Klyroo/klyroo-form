@@ -53,7 +53,7 @@
                                 FormPageSectionStatus.Optional => (Texts.SectionOptional, KlyColor.Neutral),
                                 _ => (Texts.SectionProgress(sec.RequiredCount - sec.MissingCount, sec.RequiredCount), KlyColor.Warning),
                             };
-                            <a href="@($"#{sec.Key}")"
+                            <a href="@($"#{SectionId(form, sec.Key)}")"
                                class="flex items-center justify-between gap-2 rounded-(--klyroo-radius) px-2.5 py-1.5 text-xs font-medium text-(--klyroo-text) hover:bg-(--klyroo-bg-muted)"
                                data-slot="form-page-nav-item"
                                data-section="@sec.Key"
@@ -72,7 +72,7 @@
                 @foreach (var sectionSchema in form.Schema.Sections.Where(form.IsSectionVisible))
                 {
                     var state = sectionStates.First(s => s.Key == sectionSchema.Key);
-                    <section id="@sectionSchema.Key"
+                    <section id="@SectionId(form, sectionSchema.Key)"
                              style="@($"--kly-section-span: span {Math.Clamp(sectionSchema.Span, 1, 12)} / span {Math.Clamp(sectionSchema.Span, 1, 12)}")"
                              class="col-span-12 @@3xl:[grid-column:var(--kly-section-span)] flex flex-col gap-3 rounded-(--klyroo-radius-md) border @(state.Dirty ? "border-(--klyroo-primary-text)" : "border-(--klyroo-border)") bg-(--klyroo-bg) p-4"
                              data-slot="form-page-section"
@@ -124,6 +124,9 @@
 }
 
 @code {
+    // Ids of the form like those of its fields (FormLayout.Id), so two forms of one schema on a page do not share the targets of their section links.
+    private static string SectionId(FormEngine form, string key) => FormLayout.Id(form, $"{key}-section");
+
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 
     private FormEngine? _subscribed;

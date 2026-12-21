@@ -708,7 +708,7 @@ One section of a sectioned form, declared in `DynamicFormSchema.Sections` and re
 | `Condition` (init) | `Func<DynamicFormController, bool>?` | Returns `false` to hide the section and leave it out of `DynamicFormController.GetSectionStates`. Its fields are skipped by validation and left out of `DynamicFormController.BuildOutput`, and their values stay in the state. |
 | `Description` (init) | `string?` | Text shown under the title. |
 | `Fields` (init) | `IReadOnlyList<DynamicFieldSchema>` | Fields of the section. |
-| `Key` (init) | `string` | Unique key of the section. It is also the anchor id of the section in `KlyFormPage`. |
+| `Key` (init) | `string` | Unique key of the section. The anchor id of the section in `KlyFormPage` is made from it, the number of the form and `-section` (`kly-ff-3-who-section`), like the ids of the fields, and the sidebar links point at it. |
 | `Label` (init) | `string` | Title of the section. |
 | `Optional` (init) | `bool` | `true` if the section may stay empty: it then reports `FormPageSectionStatus.Optional` until a field has a value. |
 | `Span` (init) | `int` | Number of columns, from 1 to 12, the section occupies in the 12-column grid of sections of `KlyFormPage`. Values outside the range are clamped. The default is 12, one section per row. |
