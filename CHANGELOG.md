@@ -35,6 +35,7 @@ All notable changes to this project are documented in this file. The format is b
 - A `KlyFormEngine<TModel>` or `KlyFormPage<TModel>` whose `Model` goes from an instance to `null` resets the form to the state of a new model, so what the form shows is what a submit then creates.
 - Number text is read with the invariant number syntax only (sign, digits, a point, an exponent). It was read with `NumberStyles.Any`, so in a number field, the text of a custom control and the number rules, `1,5` became 15, `1,000` became 1000 and `(5)` became -5 without a word: they are now refused as no number.
 - `FormController<TModel>.SubmitAsync` (so `KlyFormEngine<TModel>` and `KlyFormPage<TModel>`) runs `OnBeforeSubmit`, `OnSubmit` and the save step on the context of its caller. It resumed with `ConfigureAwait(false)`, so once a hook had awaited real I/O the next hook and the save ran on a thread pool thread, where a Blazor component cannot render or navigate without `InvokeAsync` and a MAUI page cannot touch its views.
+- Leaving a field whose async rule is still checking the value it holds no longer cancels that check to start it again: the service was called twice for the same text, once on the last keystroke and once on blur.
 
 ### Added
 

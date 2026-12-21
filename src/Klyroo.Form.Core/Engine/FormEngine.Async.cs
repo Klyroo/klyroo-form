@@ -88,9 +88,10 @@ internal sealed partial class FormEngine
         await RunNowAsync(field, value, cancellationToken);
     }
 
-    private sealed class BackgroundRun(object? value)
+    private sealed class BackgroundRun(object? value, CancellationTokenSource cts)
     {
         public object? Value { get; } = value;
+        public CancellationTokenSource Cts { get; } = cts;
         public TaskCompletionSource SkipDebounce { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource DoneSource { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task Done => DoneSource.Task;
@@ -123,11 +124,18 @@ internal sealed partial class FormEngine
         }
     }
 
-    // Starts the debounced background run for the current value, cancelling an older one. Does nothing when there is nothing to check.
+    // Starts the debounced background run for the current value, cancelling an older one. Does nothing when there is nothing to check, or when the run in
+    // progress already checks this value (leaving a field after typing in it must not call the service a second time for the same text).
     // The new run is registered before the old one is cancelled: cancelling runs the continuations of whoever awaited the old run, inline, and one of
     // them (ValidateAsync) must find the new run and wait for it instead of starting a second run for the same value.
     private void ScheduleAsyncValidation(FieldNode field)
     {
+        if (!_disposed && _backgroundRuns.TryGetValue(field.Key, out var running)
+            && _pendingValidations.TryGetValue(field.Key, out var pending) && ReferenceEquals(pending, running.Cts)
+            && ValuesEqual(running.Value, GetValue(field.Key)))
+        {
+            return;
+        }
         _pendingValidations.Remove(field.Key, out var previous);
         CancellationTokenSource? cts = null;
         BackgroundRun? run = null;
@@ -138,7 +146,7 @@ internal sealed partial class FormEngine
             if (ActiveFields.Contains(field) && IsAsyncEligible(field, value) && CachedAsyncResult(field.Key, value) is null)
             {
                 cts = new CancellationTokenSource();
-                run = new BackgroundRun(value);
+                run = new BackgroundRun(value, cts);
                 _pendingValidations[field.Key] = cts;
                 _backgroundRuns[field.Key] = run;
             }

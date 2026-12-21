@@ -432,4 +432,23 @@ public sealed class AsyncValidationTests : BunitContext
 
         cut.WaitForAssertion(() => Assert.Contains("Taken", cut.Find("[data-slot=form-error-summary]").TextContent, StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task Leaving_a_field_does_not_restart_the_check_of_the_value_it_already_runs()
+    {
+        var gate = new Gate();
+        var form = Form(Username(gate));
+
+        form.SetValue("username", "ada", markTouched: true);
+        Assert.Single(gate.Calls);
+
+        form.MarkTouched("username");
+
+        Assert.Single(gate.Calls);
+        Assert.False(gate.Tokens[0].IsCancellationRequested);
+        Assert.True(form.IsValidating("username"));
+        gate.Release("ada", "Taken");
+        await Until(() => !form.IsValidating("username"));
+        Assert.Equal("Taken", form.GetError("username"));
+    }
 }
