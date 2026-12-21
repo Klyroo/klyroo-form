@@ -175,7 +175,7 @@ var schema = StoredForms.Build("survey",
 var form = new DynamicFormController(schema);
 ```
 
-The controller validates, tracks dirty state and builds the output like any other, and `KlyDynamicFormEngine` renders it. Anything that cannot be stored as text, such as a rule written as a delegate (`Validators`, `Condition`, `RequiredWhen`), has to be chosen by your mapping code from a name or a small description in your data. If you also need to run the form from an agent, `DynamicFormController` implements `IFormRuntime` like the typed controller.
+The controller validates, tracks dirty state and builds the output like any other, and `KlyDynamicFormEngine` renders it. A schema built from data a user edits can be malformed: one whose containers, tabs or lists contain themselves, or nest more than 64 levels deep, is refused with an `ArgumentException` when the controller is created, instead of recursing until the process stops. Anything that cannot be stored as text, such as a rule written as a delegate (`Validators`, `Condition`, `RequiredWhen`), has to be chosen by your mapping code from a name or a small description in your data. If you also need to run the form from an agent, `DynamicFormController` implements `IFormRuntime` like the typed controller.
 
 ## Validate a field with custom rules
 
