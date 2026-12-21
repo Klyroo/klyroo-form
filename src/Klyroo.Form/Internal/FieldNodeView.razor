@@ -1,6 +1,8 @@
 @namespace Klyroo.Form.Internal
 @inherits KlyComponentBase
+@implements IAsyncDisposable
 @inject ILogger<FieldNodeView> Logger
+@inject IJSRuntime Js
 @using System.Globalization
 @using Microsoft.AspNetCore.Components.Forms
 
@@ -373,6 +375,36 @@
         </div>;
     }
 
+    private FormJs? _js;
+    private string? _focusAfterRender;
+
+    private static string RowId(FormEngine form, FieldNode field, int index) => FormLayout.Id(form, $"{field.Key}-item-{index}");
+
+    private static string AddButtonId(FormEngine form, FieldNode field) => FormLayout.Id(form, $"{field.Key}-add");
+
+    // The remove button goes with its row, so the focus would fall back to the page: it moves to the row that takes the place of the removed one, or to
+    // the add button when the removed row was the last.
+    private void RemoveRow(FormEngine form, FieldNode field, int index)
+    {
+        form.RemoveArrayItem(field.Key, index);
+        _focusAfterRender = index < form.GetArrayItems(field.Key).Count ? RowId(form, field, index) : AddButtonId(form, field);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAfterRender is { } target)
+        {
+            _focusAfterRender = null;
+            await (_js ??= new FormJs(Js)).FocusAsync(target);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        if (_js is not null) await _js.DisposeAsync();
+    }
+
     private RenderFragment RenderArrayField(FormEngine form, FieldNode field, string spanStyle, string fieldId, int cols)
     {
         var items = form.GetArrayItems(field.Key);
@@ -412,7 +444,7 @@
                             @Texts.Reset
                         </button>
                     }
-                    <button type="button"
+                    <button type="button" id="@AddButtonId(form, field)"
                             class="inline-flex h-7 items-center gap-1 rounded-(--klyroo-radius) border border-(--klyroo-border) bg-(--klyroo-bg-muted) px-2.5 text-xs font-medium text-(--klyroo-text-highlighted) hover:bg-(--klyroo-bg-elevated) disabled:opacity-50"
                             disabled="@disabled"
                             aria-describedby="@describedBy"
@@ -434,12 +466,16 @@
             }
             else
             {
+                var rowKeys = new HashSet<object>(ReferenceEqualityComparer.Instance);
                 <div class="flex flex-col gap-2" role="group" aria-labelledby="@labelId">
                     @for (var i = 0; i < items.Count; i++)
                     {
                         var idx = i;
                         var item = items[i];
-                        <div class="flex items-start gap-2 rounded-(--klyroo-radius) border border-(--klyroo-border) p-2" data-slot="form-array-item">
+                        @* Keyed by the row object, so the rows below a removed one keep their elements (and the focus and text in them). A row object
+                           listed twice falls back to its position. *@
+                        <div @key="@(rowKeys.Add(item) ? (object)item : idx)" id="@RowId(form, field, idx)"
+                             class="flex items-start gap-2 rounded-(--klyroo-radius) border border-(--klyroo-border) p-2" data-slot="form-array-item">
                             <div class="grid flex-1 gap-2" style="@gridStyle">
                                 @foreach (var child in cells)
                                 {
@@ -504,7 +540,7 @@
                                     aria-label="@Texts.RemoveItem(idx + 1)"
                                     disabled="@disabled"
                                     data-slot="form-array-remove"
-                                    @onclick="@(() => form.RemoveArrayItem(field.Key, idx))">
+                                    @onclick="@(() => RemoveRow(form, field, idx))">
                                 ✕
                             </button>
                         </div>

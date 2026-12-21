@@ -42,6 +42,7 @@ All notable changes to this project are documented in this file. The format is b
 - After a failed submit, and from a link of the error summary, focus reached nothing when the first invalid field sat in a tab that was not selected (its element was not rendered). The tab of the field is now selected before the focus moves, and a field inside a closed `<details>` is revealed by opening it.
 - The fields at the top level of a form are keyed by their definition: a field that appears or disappears above another (a condition) no longer hands its component, its element and the focus of the user to the field below it, and moving to another step of a wizard no longer reuses the components of the previous step by position.
 - The result of an asynchronous rule is kept for the value of its field and for the values of the fields named in `DependsOn` it saw. It was kept for the value of the field alone, so a username checked in one domain kept its "Taken" (or its success) after the domain changed, and submission reused it without calling the rule again. A change of such a field now runs the rule again on a touched field, and submission does when the result is stale.
+- The rows of a repeatable list are keyed by their row object, so removing a row no longer hands the elements of each row below it (and the focus or the text being typed in them) to the row above. After a row is removed the focus moves to the row that takes its place, or to the add button when it was the last row, instead of falling back to the page.
 
 ### Added
 
