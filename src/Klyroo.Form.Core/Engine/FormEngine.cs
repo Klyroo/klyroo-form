@@ -468,6 +468,14 @@ internal sealed partial class FormEngine : IDisposable
             list = [];
             _state[arrayField.Key] = list;
         }
+        list.Add(NewArrayRow(arrayField));
+        AfterListChanged(arrayField, list);
+        Changed?.Invoke();
+    }
+
+    // A row as Add makes it: every column at its default.
+    internal Dictionary<string, object?> NewArrayRow(FieldNode arrayField)
+    {
         var item = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (arrayField.Fields is not null)
         {
@@ -476,9 +484,7 @@ internal sealed partial class FormEngine : IDisposable
                 item[child.Key] = child.DefaultFactory is not null ? child.DefaultFactory(this) : child.DefaultValue;
             }
         }
-        list.Add(item);
-        AfterListChanged(arrayField, list);
-        Changed?.Invoke();
+        return item;
     }
 
     internal void RemoveArrayItem(string arrayKey, int index)
@@ -502,6 +508,8 @@ internal sealed partial class FormEngine : IDisposable
             && index >= 0 && index < list.Count)
         {
             list[index][childKey] = value;
+            // An error your code set on the cell goes with the value it was about, like the error of a field on Set.
+            _customErrors.Remove(CellPath(arrayKey, index, childKey));
             var arrayField = FindField(arrayKey);
             var child = arrayField?.Fields?.FirstOrDefault(f => f.Key == childKey);
             if (arrayField is not null && child is not null)
@@ -541,6 +549,8 @@ internal sealed partial class FormEngine : IDisposable
 
     internal string? GetArrayItemError(string arrayKey, int index, string childKey)
     {
+        // An error set on the cell path wins, as it does for a field.
+        if (_customErrors.Count > 0 && _customErrors.TryGetValue(CellPath(arrayKey, index, childKey), out var custom)) return custom.Message;
         var cell = new CellKey(arrayKey, index, childKey);
         return _touchedCells.Contains(cell) && _cellErrors.TryGetValue(cell, out var err) && IsCellInEffect(ActiveCellColumns(), cell) ? err : null;
     }
@@ -709,13 +719,35 @@ internal sealed partial class FormEngine : IDisposable
     {
         _cellErrors.Keys.Where(c => c.Array == arrayKey).ToList().ForEach(c => _cellErrors.Remove(c));
         _touchedCells.RemoveWhere(c => c.Array == arrayKey);
+        if (_customErrors.Count > 0)
+        {
+            foreach (var path in CustomCellErrors(arrayKey).Select(e => e.Path).ToList()) _customErrors.Remove(path);
+        }
+    }
+
+    // The errors your code set on the cells of a list, with the row and column their path names.
+    private IEnumerable<(string Path, int Row, string Column)> CustomCellErrors(string arrayKey)
+    {
+        foreach (var path in _customErrors.Keys)
+        {
+            if (path.Length > arrayKey.Length && path.StartsWith(arrayKey, StringComparison.Ordinal) && path[arrayKey.Length] == '['
+                && TryParseCellPath(path, out var list, out var row, out var column) && list == arrayKey)
+            {
+                yield return (path, row, column);
+            }
+        }
     }
 
     private void ShiftCellState(string arrayKey, int removedRow)
     {
         var errors = _cellErrors.Where(e => e.Key.Array == arrayKey).ToList();
         var touched = _touchedCells.Where(c => c.Array == arrayKey).ToList();
+        var custom = CustomCellErrors(arrayKey).Select(e => (e.Row, e.Column, Error: _customErrors[e.Path])).ToList();
         RemoveCellState(arrayKey);
+        foreach (var (row, column, error) in custom)
+        {
+            if (row != removedRow) _customErrors[CellPath(arrayKey, row > removedRow ? row - 1 : row, column)] = error;
+        }
         foreach (var (cell, msg) in errors)
         {
             if (cell.Row != removedRow) _cellErrors[cell.Row > removedRow ? cell with { Row = cell.Row - 1 } : cell] = msg;
@@ -1151,6 +1183,17 @@ internal sealed partial class FormEngine : IDisposable
         _touchedCells.Clear();
     }
 
+    // Puts the form on a step without validating, for a form whose step comes from outside (a static post says which step it showed). A step that does not
+    // exist or is skipped now is refused.
+    internal bool GoToStep(int index)
+    {
+        if (!IsStepped || index < 0 || index >= Schema.Steps.Count || IsStepSkipped(index)) return false;
+        if (index == CurrentStepIndex) return true;
+        CurrentStepIndex = index;
+        Changed?.Invoke();
+        return true;
+    }
+
     private bool IsStepSkipped(int index) =>
         Schema.Steps[index].SkipWhen?.Invoke(this) == true;
 
@@ -1293,7 +1336,7 @@ internal sealed partial class FormEngine : IDisposable
         return value;
     }
 
-    private static bool ValuesEqual(object? a, object? b)
+    internal static bool ValuesEqual(object? a, object? b)
     {
         if (ReferenceEquals(a, b)) return true;
         if (a is null || b is null) return false;

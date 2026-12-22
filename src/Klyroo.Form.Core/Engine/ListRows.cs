@@ -2,13 +2,23 @@ namespace Klyroo.Form;
 
 // The rows of a repeatable list of a typed form: the engine keeps them as dictionaries of control values by column key, and this turns items into rows (a row
 // remembers its item, see RowOrigin) and a row into an item with the bindings of the columns.
-internal sealed class ListRows<TItem>
+internal sealed class ListRows<TItem> : IListRows
 {
     private static readonly IReadOnlyDictionary<string, Func<object>> NoCreators = new Dictionary<string, Func<object>>();
 
     public List<IFieldBinding<TItem>> Columns { get; } = [];
 
     public Func<TItem>? Factory { get; set; }
+
+    public IReadOnlyList<System.Reflection.PropertyInfo>? ColumnPath(string column) => Columns.FirstOrDefault(c => c.Key == column)?.Member.Path;
+
+    public bool TryReadControl(object item, string column, out object? control)
+    {
+        control = null;
+        if (item is not TItem typed || Columns.FirstOrDefault(c => c.Key == column) is not { } binding) return false;
+        control = binding.ReadControl(typed);
+        return true;
+    }
 
     public Dictionary<string, object?> ToRow(TItem item)
     {

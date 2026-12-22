@@ -155,6 +155,9 @@ internal sealed class FormDefinition
 
     public object? Source { get; init; }
 
+    // A typed schema: the members of the model behind the fields. Set once by the schema that owns the definition.
+    public IFormModelMembers? Members { get; set; }
+
     public string FormKey { get; init; } = "form";
     public string? Title { get; init; }
     public string? Description { get; init; }

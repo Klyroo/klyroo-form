@@ -55,7 +55,7 @@ public class FormField<TModel, TValue> : FormItem<TModel>, ICodecSource<TValue>
 /// <summary>A repeatable list of rows of a typed form: a handle on a collection member of the model. A row is a <typeparamref name="TItem"/>; its columns are the fields declared in the <c>List</c> call, as <see cref="FormField{TModel, TValue}"/> of the item.</summary>
 /// <typeparam name="TModel">The model the form is declared for.</typeparam>
 /// <typeparam name="TItem">The type of a row.</typeparam>
-public sealed class FormListField<TModel, TItem> : FormField<TModel, IReadOnlyList<TItem>>
+public sealed class FormListField<TModel, TItem> : FormField<TModel, IReadOnlyList<TItem>>, IListHandle
 {
     internal FormListField(string key)
         : base(key)
@@ -63,6 +63,16 @@ public sealed class FormListField<TModel, TItem> : FormField<TModel, IReadOnlyLi
     }
 
     internal ListRows<TItem> Rows { get; set; } = default!;
+
+    IListRows IListHandle.Rows => Rows;
+}
+
+// A list handle without the type of its items.
+internal interface IListHandle
+{
+    string Key { get; }
+
+    IListRows Rows { get; }
 }
 
 /// <summary>One choice of a choice field of a typed form: the value stored in the model, and the text shown to the user.</summary>
