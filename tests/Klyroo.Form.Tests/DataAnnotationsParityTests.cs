@@ -132,6 +132,63 @@ public sealed class DataAnnotationsParityTests
         public string? Echo { get; set; } = "abc";
     }
 
+    // Uses what Validator gives an attribute: the display name, the member name and the object.
+    public sealed class NotSameAsAttribute(string other) : ValidationAttribute
+    {
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+        {
+            var otherValue = validationContext.ObjectType.GetProperty(other)!.GetValue(validationContext.ObjectInstance);
+            return Equals(value, otherValue)
+                ? new ValidationResult($"{validationContext.DisplayName} ({validationContext.MemberName}) must differ from {other}", [validationContext.MemberName!])
+                : ValidationResult.Success;
+        }
+    }
+
+    // Puts its error on another member.
+    public sealed class BlameAttribute(string member) : ValidationAttribute
+    {
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
+            value is "bad" ? new ValidationResult("Blamed", [member]) : ValidationResult.Success;
+    }
+
+    // Names no member.
+    public sealed class NamelessAttribute : ValidationAttribute
+    {
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
+            value is "bad" ? new ValidationResult("Nameless") : ValidationResult.Success;
+    }
+
+    public sealed class ClassCheckAttribute : ValidationAttribute
+    {
+        public override bool IsValid(object? value) => value is not Booking { Guests: 13 };
+
+        public override string FormatErrorMessage(string name) => $"{name}: not 13";
+    }
+
+    [ClassCheck]
+    public sealed class Booking : IValidatableObject
+    {
+        [Display(Name = "Login name")]
+        [NotSameAs(nameof(Email))]
+        public string? Login { get; set; } = "ada";
+
+        public string? Email { get; set; } = "ada@example.com";
+
+        [Blame(nameof(Email))]
+        public string? Code { get; set; } = "ok";
+
+        [Nameless]
+        public string? Tag { get; set; } = "ok";
+
+        public int Guests { get; set; } = 2;
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (Guests > 10) yield return new ValidationResult($"Too many guests for {validationContext.DisplayName}", [nameof(Guests)]);
+            if (Guests < 0) yield return new ValidationResult("Negative");
+        }
+    }
+
     private static async Task Check<TModel>(TModel model, bool messages = true) where TModel : class
     {
         var validator = Parity.Validator(model);
@@ -237,5 +294,41 @@ public sealed class DataAnnotationsParityTests
         {
             CultureInfo.CurrentUICulture = previous;
         }
+    }
+
+    [Fact]
+    public async Task A_custom_attribute_gets_the_display_name_member_name_and_object_of_its_member()
+    {
+        await Check(new Booking());
+        await Check(new Booking { Login = "ada@example.com" });
+        Assert.Equal("Login name (Login) must differ from Email", (await Parity.Klyroo(new Booking { Login = "ada@example.com" })).Single().Message);
+    }
+
+    [Fact]
+    public async Task The_error_of_a_custom_attribute_goes_to_the_members_its_result_names()
+    {
+        await Check(new Booking { Code = "bad" });
+        Assert.Equal("Email", (await Parity.Klyroo(new Booking { Code = "bad" })).Single().Member);
+    }
+
+    [Fact]
+    public async Task A_result_that_names_no_member_goes_to_the_member_of_the_attribute_as_in_mvc()
+    {
+        // Documented difference: Validator leaves the result without a member (the DataAnnotationsValidator of Blazor shows it in the summary only), MVC puts it
+        // on the property, and so does the form.
+        Assert.Equal(new Parity.Error("", "Nameless"), Assert.Single(Parity.Validator(new Booking { Tag = "bad" })));
+        Assert.Equal(new Parity.Error("Tag", "Nameless"), Assert.Single(await Parity.Klyroo(new Booking { Tag = "bad" })));
+    }
+
+    [Fact]
+    public async Task The_class_and_validatable_object_run_only_when_the_members_are_valid()
+    {
+        await Check(new Booking { Guests = 11 });
+        await Check(new Booking { Guests = -1 });
+        await Check(new Booking { Guests = 13 });
+        // A member error stops the checks of the class, which stops IValidatableObject.
+        await Check(new Booking { Guests = 11, Login = "ada@example.com" });
+        await Check(new Booking { Guests = -1, Code = "bad" });
+        Assert.Equal(new Parity.Error("", "Booking: not 13"), Assert.Single(await Parity.Klyroo(new Booking { Guests = 13 })));
     }
 }

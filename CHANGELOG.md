@@ -31,6 +31,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The submit checks of Klyroo.Form.DataAnnotations follow `Validator.TryValidateObject`: the attributes of the class run only when the attributes of the members pass, and `IValidatableObject` only when the class attributes pass, so a model with an invalid member no longer also shows the errors of its `Validate` method. The error of an attribute of a member goes to the members its `ValidationResult` names (it always went to the member of the attribute), and a member shows the error of its first failing attribute.
 - The message of `[Compare]` in Klyroo.Form.DataAnnotations names the other member by its `[Display]` name, as `Validator` and MVC do: `'Confirm password' and 'New password' do not match.` where it said `'NewPassword'`. This holds for the default message, an `ErrorMessage` with `{1}` and a resource message.
 - `[MinLength]`, `[MaxLength]` and `[Length]` of Klyroo.Form.DataAnnotations check an empty list: an empty list passed every attribute rule like an empty text, so `[MinLength(1)]` on tags or files accepted none. An empty or blank text still passes them, as with model binding in ASP.NET Core.
 - A redirect from a submit (`NavigationManager.NavigateTo` in static server rendering, which throws a `NavigationException`) is no longer turned into the "something went wrong" notice of the form.
