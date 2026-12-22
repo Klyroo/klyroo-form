@@ -1,13 +1,16 @@
 @namespace Klyroo.Form.Dynamic
 @inherits KlyComponentBase
 @implements IAsyncDisposable
+@using Microsoft.AspNetCore.Components.Forms
 
-@Content
+@_edit.Cascade(Content)
 
 @code {
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 
     private DynamicFormController? _internalController;
+
+    private readonly EditContextHost _edit = new();
 
     private RenderFragment Content => @<text>
         @if (EffectiveController is { } form)
@@ -48,6 +51,15 @@
     [Parameter] public EventCallback<IReadOnlyDictionary<string, object?>> OnCancel { get; set; }
 
 
+    /// <summary>A Blazor edit context to tie the form to (see <see cref="FormEditContext"/>): the errors of the form show in its <c>ValidationMessage</c> and <c>ValidationSummary</c>, inputs that report a change to it (<c>InputText</c>, the inputs of other libraries) write into the form, and its <c>Validate</c> validates the form. The component cascades it to what it renders. Its <c>Model</c> should be the model the form edits, so that fields are named by their members (<c>() =&gt; model.Address.City</c>). Do not add a <c>DataAnnotationsValidator</c>: the rules of the form already run. The default is <c>null</c>.</summary>
+    [Parameter] public EditContext? EditContext { get; set; }
+
+    /// <summary>Creates an edit context for the controller, ties the form to it as <see cref="EditContext"/> does, and cascades it to what the component renders. Ignored when <see cref="EditContext"/> is set. The default is <c>false</c>: no edit context is created or cascaded.</summary>
+    [Parameter] public bool CascadeEditContext { get; set; }
+
+    /// <summary>The edit context the form is tied to: <see cref="EditContext"/>, the one the component created for <see cref="CascadeEditContext"/>, or <c>null</c>.</summary>
+    public EditContext? EffectiveEditContext => _edit.Current;
+
     /// <summary>The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page (<c>method="post"</c>, an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit calls <see cref="OnSave"/>, then <see cref="OnSubmit"/>, which may redirect with <c>NavigationManager.NavigateTo</c> (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script.</summary>
     [Parameter] public string? FormName { get; set; }
 
@@ -70,6 +82,7 @@
         }
 
         EffectiveController?.UseLocaleMessages(Texts.Messages);
+        _edit.Update(EditContext, CascadeEditContext, EffectiveController, null, InvokeAsync);
     }
 
     private async Task<bool> SubmitAsync(CancellationToken cancellationToken)
@@ -90,6 +103,7 @@
 
     public ValueTask DisposeAsync()
     {
+        _edit.Dispose();
         // The controller the component created goes with it; one you passed stays yours, but nobody is left to show its pending checks.
         if (_internalController is not null) _internalController.Dispose();
         else Form?.CancelPendingValidations();
