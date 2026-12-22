@@ -866,7 +866,7 @@ Which attribute becomes which rule:
 | `[Range(18, 65)]` or `[Range(0.5, 2.5)]` (int or double bounds, inclusive) on a `Number` field | `Min` and `Max` of the engine | Localized by the engine |
 | `[Range]` with `typeof(decimal)` or text bounds, an exclusive bound, an `ErrorMessage`, or on a field that is not a `Number` | A validator rule | The message of the attribute |
 | `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule. An empty or blank text passes it (it is `[Required]`'s business), an empty list does not: `[MinLength]`, `[MaxLength]` and `[Length]` count the items of a list | The message of the attribute |
-| `[Compare]` | A validator rule, and the compared field in `DependsOn` | The message of the attribute |
+| `[Compare]` | A validator rule, and the compared field in `DependsOn` | The message of the attribute, which names the other member by its `[Display]` name, as `Validator` does |
 
 Your own `ValidationAttribute`, attributes on the class and `IValidatableObject` run at submit on the model, after the field rules passed. Their errors go to the field of the member they name, or to the form-level error summary when the result names none.
 

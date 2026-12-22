@@ -31,6 +31,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- The message of `[Compare]` in Klyroo.Form.DataAnnotations names the other member by its `[Display]` name, as `Validator` and MVC do: `'Confirm password' and 'New password' do not match.` where it said `'NewPassword'`. This holds for the default message, an `ErrorMessage` with `{1}` and a resource message.
 - `[MinLength]`, `[MaxLength]` and `[Length]` of Klyroo.Form.DataAnnotations check an empty list: an empty list passed every attribute rule like an empty text, so `[MinLength(1)]` on tags or files accepted none. An empty or blank text still passes them, as with model binding in ASP.NET Core.
 - A redirect from a submit (`NavigationManager.NavigateTo` in static server rendering, which throws a `NavigationException`) is no longer turned into the "something went wrong" notice of the form.
 - An error set on a cell of a list with `SetError("lines[0].sku", ...)` is shown by the cell, cleared when the cell changes, and moves with its row when a row above it is removed; it was listed by the error summary only.

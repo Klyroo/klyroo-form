@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Reflection;
 
 namespace Klyroo.Form;
 
@@ -21,7 +22,8 @@ internal static class DataAnnotationsConvention
     public static int? Order(FormMemberInfo member) =>
         member.Property.GetCustomAttributes(typeof(DisplayAttribute), true).OfType<DisplayAttribute>().FirstOrDefault()?.GetOrder();
 
-    public static void Apply(FormFieldConventionContext context)
+    // members finds the member of a field of the form by its key, once the form is built (for [Compare], whose other member may be declared later).
+    public static void Apply(FormFieldConventionContext context, Func<string, FormMemberInfo?> members)
     {
         var member = context.Member;
         var settings = context.Settings;
@@ -42,7 +44,7 @@ internal static class DataAnnotationsConvention
         var rules = new List<ValidatorRule>();
         foreach (var attribute in attributes.OfType<ValidationAttribute>())
         {
-            Map(member, settings, attribute, name, rules);
+            Map(member, settings, attribute, name, rules, members);
         }
         if (rules.Count > 0) settings.Validators = [.. settings.Validators ?? [], .. rules];
     }
@@ -71,7 +73,8 @@ internal static class DataAnnotationsConvention
         }
     }
 
-    private static void Map(FormMemberInfo member, FieldSettings settings, ValidationAttribute attribute, string display, List<ValidatorRule> rules)
+    private static void Map(FormMemberInfo member, FieldSettings settings, ValidationAttribute attribute, string display, List<ValidatorRule> rules,
+        Func<string, FormMemberInfo?> members)
     {
         var type = attribute.GetType();
         var custom = HasMessage(attribute);
@@ -103,7 +106,7 @@ internal static class DataAnnotationsConvention
             settings.DependsOn = [.. settings.DependsOn ?? [], other];
             rules.Add(new ValidatorRule("compare", attribute.FormatErrorMessage(display), (raw, form) => SameText(raw, form.GetValue(other)))
             {
-                LocalizedMessage = _ => attribute.FormatErrorMessage(DisplayName(member, display)),
+                LocalizedMessage = _ => CompareMessage(compare, DisplayName(member, display), members(other)),
             });
         }
         else if (ContextFree.Contains(type))
@@ -167,6 +170,41 @@ internal static class DataAnnotationsConvention
         if (typeof(System.Collections.IEnumerable).IsAssignableFrom(type)) return RequiredCheck.Never;
         return RequiredCheck.Engine;
     }
+
+    // The text of CompareAttribute.FormatErrorMessage when it has no message of its own (SR.CompareAttribute_MustMatch).
+    private const string CompareDefault = "'{0}' and '{1}' do not match.";
+
+    // The message Validator gives: CompareAttribute names the other member by its [Display] name, which it reads from the model in IsValid (OtherPropertyDisplayName),
+    // and by its member name before that. A rule that runs while the user types has no model to give it, so the name is put in the text of the message, found
+    // as the one of the attribute that FormatErrorMessage produces.
+    internal static string CompareMessage(CompareAttribute compare, string name, FormMemberInfo? other)
+    {
+        var formatted = compare.FormatErrorMessage(name);
+        var otherName = other is null ? null : DisplayName(other, compare.OtherProperty);
+        if (otherName is null || compare.OtherPropertyDisplayName is not null || otherName == compare.OtherProperty) return formatted;
+        foreach (var text in new[] { compare.ErrorMessage, ResourceText(compare), CompareDefault })
+        {
+            if (text is null) continue;
+            try
+            {
+                if (string.Format(CultureInfo.CurrentCulture, text, name, compare.OtherProperty) == formatted)
+                {
+                    return string.Format(CultureInfo.CurrentCulture, text, name, otherName);
+                }
+            }
+            catch (FormatException)
+            {
+                // Not the text of the message.
+            }
+        }
+        return formatted;
+    }
+
+    // The resource text of the message, as ValidationAttribute reads it: a static property of the resource type.
+    private static string? ResourceText(ValidationAttribute attribute) =>
+        attribute.ErrorMessageResourceType is { } type && attribute.ErrorMessageResourceName is { } name
+            ? type.GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as string
+            : null;
 
     private static bool IsInclusive(RangeAttribute range) => !range.MinimumIsExclusive && !range.MaximumIsExclusive;
 

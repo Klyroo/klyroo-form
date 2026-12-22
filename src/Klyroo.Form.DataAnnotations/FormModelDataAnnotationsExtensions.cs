@@ -27,10 +27,12 @@ public static class FormModelDataAnnotationsExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         var members = new List<FormMemberInfo>();
+        var byKey = new Dictionary<string, FormMemberInfo>(StringComparer.Ordinal);
         builder.Convention(field =>
         {
             members.Add(field.Member);
-            DataAnnotationsConvention.Apply(field);
+            byKey[field.Member.Key] = field.Member;
+            DataAnnotationsConvention.Apply(field, key => byKey.GetValueOrDefault(key));
         });
         builder.Order(DataAnnotationsConvention.Order);
         builder.Validate(new SubmitValidator<TModel>(members).Validate);

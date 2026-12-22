@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Xunit;
 
 namespace Klyroo.Form.Tests;
@@ -106,6 +107,31 @@ public sealed class DataAnnotationsParityTests
         public IReadOnlyList<string> Keys { get; set; } = ["a"];
     }
 
+    public static class CompareTexts
+    {
+        public static string Mismatch => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr" ? "{0} et {1} diffèrent" : "{0} and {1} differ";
+    }
+
+    public sealed class Passwords
+    {
+        [Display(Name = "New password")]
+        public string? Secret { get; set; } = "abc";
+
+        [Compare(nameof(Secret)), Display(Name = "Confirm password")]
+        public string? Confirm { get; set; } = "abc";
+
+        [Compare(nameof(Secret), ErrorMessage = "{0} must equal {1}")]
+        public string? Again { get; set; } = "abc";
+
+        [Compare(nameof(Secret), ErrorMessageResourceType = typeof(CompareTexts), ErrorMessageResourceName = nameof(CompareTexts.Mismatch))]
+        public string? Repeat { get; set; } = "abc";
+
+        public string? Plain { get; set; } = "abc";
+
+        [Compare(nameof(Plain))]
+        public string? Echo { get; set; } = "abc";
+    }
+
     private static async Task Check<TModel>(TModel model, bool messages = true) where TModel : class
     {
         var validator = Parity.Validator(model);
@@ -188,5 +214,28 @@ public sealed class DataAnnotationsParityTests
         await Check(new Tags { Keys = [] });
         await Check(new Tags { Keys = ["a", "b", "c", "d"] });
         Assert.False(FormSchema.For<Tags>(s => s.FromDataAnnotations()).Node("Topics").Required);
+    }
+
+    [Fact]
+    public async Task Compare_names_the_other_member_by_its_display_name()
+    {
+        await Check(new Passwords());
+        await Check(new Passwords { Confirm = "abd" });
+        await Check(new Passwords { Again = "abd" });
+        await Check(new Passwords { Repeat = "abd" });
+        await Check(new Passwords { Echo = "abd" });
+        Assert.Equal("'Confirm password' and 'New password' do not match.", (await Parity.Klyroo(new Passwords { Confirm = "x" })).Single().Message);
+
+        var previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
+        try
+        {
+            await Check(new Passwords { Repeat = "abd" });
+            Assert.Equal("Repeat et New password diffèrent", (await Parity.Klyroo(new Passwords { Repeat = "x" })).Single().Message);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 }
