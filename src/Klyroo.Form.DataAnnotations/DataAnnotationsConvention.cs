@@ -79,8 +79,7 @@ internal static class DataAnnotationsConvention
 
         if (type == typeof(RequiredAttribute))
         {
-            settings.Required = true;
-            if (custom) settings.RequiredMessage = attribute.FormatErrorMessage(display);
+            MapRequired(member, settings, (RequiredAttribute)attribute, display, custom, rules);
         }
         else if (attribute is StringLengthAttribute { } length && type == typeof(StringLengthAttribute) && isText)
         {
@@ -113,19 +112,76 @@ internal static class DataAnnotationsConvention
         }
     }
 
+    // [Required] means what RequiredAttribute.IsValid says of the value the member gets: not null, and for a string not empty or blank unless AllowEmptyStrings.
+    private static void MapRequired(FormMemberInfo member, FieldSettings settings, RequiredAttribute required, string display, bool custom, List<ValidatorRule> rules)
+    {
+        switch (Requirement(member, required))
+        {
+            case RequiredCheck.Engine:
+                settings.Required = true;
+                if (custom) settings.RequiredMessage = required.FormatErrorMessage(display);
+                break;
+            case RequiredCheck.NotNull:
+                var nullable = NullableReference(member, settings);
+                rules.Add(new ValidatorRule("required", custom ? required.FormatErrorMessage(display) : FormMessages.Default.Required,
+                    (raw, _) => FormModelRaw.ToMember(raw, member, nullable()) is not null)
+                {
+                    LocalizedMessage = custom ? _ => required.FormatErrorMessage(DisplayName(member, display)) : m => m.Required,
+                });
+                break;
+        }
+    }
+
+    // Whether an empty text gives the member null, read once the declaration is complete: NullWhenEmpty of the Field call is set after the conventions run.
+    private static Func<bool> NullableReference(FormMemberInfo member, FieldSettings settings)
+    {
+        bool? known = null;
+        return () => known ??= member.Type == typeof(string) && FormNullability.IsNullableReference(member.Property, settings.NullWhenEmpty);
+    }
+
+    private enum RequiredCheck
+    {
+        // The required check of the engine: a missing value is exactly what the attribute refuses.
+        Engine,
+
+        // A rule that refuses null only: the engine would also refuse a value the attribute accepts.
+        NotNull,
+
+        // The member never gets null, so the attribute always passes.
+        Never,
+    }
+
+    private static RequiredCheck Requirement(FormMemberInfo member, RequiredAttribute required)
+    {
+        var type = member.Type;
+        // A blank text is missing for both, unless AllowEmptyStrings, where only null is.
+        if (type == typeof(string)) return required.AllowEmptyStrings ? RequiredCheck.NotNull : RequiredCheck.Engine;
+        // A bool is never null, and false is a value: [Required] does not mean "checked" (that is [Range(typeof(bool), "true", "true")]).
+        if (type == typeof(bool)) return RequiredCheck.Never;
+        // A bool? is missing when null only; the engine would refuse false too.
+        if (type == typeof(bool?)) return RequiredCheck.NotNull;
+        // A number, a date or an enum: the member cannot be null, and an empty input is no value of it (ASP.NET Core model binding refuses it too), so it stays
+        // the required check of the engine.
+        if (type.IsValueType) return RequiredCheck.Engine;
+        // A list is written as an empty list, never as null, so the attribute passes; [MinLength(1)] asks for an item.
+        if (typeof(System.Collections.IEnumerable).IsAssignableFrom(type)) return RequiredCheck.Never;
+        return RequiredCheck.Engine;
+    }
+
     private static bool IsInclusive(RangeAttribute range) => !range.MinimumIsExclusive && !range.MaximumIsExclusive;
 
     // A message the developer chose: the engine one is used only when there is none.
     internal static bool HasMessage(ValidationAttribute attribute) =>
         !string.IsNullOrEmpty(attribute.ErrorMessage) || attribute.ErrorMessageResourceName is not null;
 
-    // The attribute checks the value as the member type, and an empty value is Required's business, as for model binding in ASP.NET Core. The message is the one of
+    // The attribute checks the value as the member type, and a missing or blank text is Required's business, as for model binding in ASP.NET Core (an empty list
+    // is a value, which [MinLength] checks). The message is the one of
     // the attribute, worked out again when the rule fails (with the [Display] name of that moment) so a resource message follows the UI culture of the validation,
     // not the one that was current when the form was built. The text computed now is only the default.
     private static ValidatorRule Rule(FormMemberInfo member, ValidationAttribute attribute, string display, string key) =>
         new(key, attribute.FormatErrorMessage(display), (raw, _) =>
         {
-            if (FormModelRaw.IsEmpty(raw)) return true;
+            if (FormModelRaw.IsNoText(raw)) return true;
             return attribute.IsValid(FormModelRaw.ToMember(raw, member));
         })
         {

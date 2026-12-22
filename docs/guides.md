@@ -857,13 +857,15 @@ Which attribute becomes which rule:
 
 | Attribute | Becomes | Message |
 | --- | --- | --- |
-| `[Required]` | `Required` of the engine | Localized by the engine, or the `ErrorMessage` you set (fixed when the form is built) |
+| `[Required]` on a string, a number, a date, an enum or a file | `Required` of the engine | Localized by the engine, or the `ErrorMessage` you set (fixed when the form is built) |
+| `[Required]` on a `bool?`, or with `AllowEmptyStrings = true` | A validator rule that refuses `null` only, as the attribute does (`false` and an empty or blank text are values) | Localized by the engine, or the `ErrorMessage` you set |
+| `[Required]` on a `bool` or a list | Nothing: a `bool` is never `null` and the form writes an empty list, not `null`, so the attribute always passes. A box that must be checked is `[Range(typeof(bool), "true", "true")]`, a list that needs an item `[MinLength(1)]` | |
 | `[StringLength(max)]`, `[MaxLength]` on a string | `MaxLength` of the engine | Localized by the engine |
 | `[StringLength(max, MinimumLength = n)]`, `n > 0` | `MaxLength` of the engine, and a validator rule that checks both bounds | Too long: the engine one. Too short: the English message of the attribute |
 | `[StringLength]` or `[MaxLength]` with an `ErrorMessage` | A validator rule only, with no `MaxLength` on the input | The message of the attribute |
 | `[Range(18, 65)]` or `[Range(0.5, 2.5)]` (int or double bounds, inclusive) on a `Number` field | `Min` and `Max` of the engine | Localized by the engine |
 | `[Range]` with `typeof(decimal)` or text bounds, an exclusive bound, an `ErrorMessage`, or on a field that is not a `Number` | A validator rule | The message of the attribute |
-| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule | The message of the attribute |
+| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule. An empty or blank text passes it (it is `[Required]`'s business), an empty list does not: `[MinLength]`, `[MaxLength]` and `[Length]` count the items of a list | The message of the attribute |
 | `[Compare]` | A validator rule, and the compared field in `DependsOn` | The message of the attribute |
 
 Your own `ValidationAttribute`, attributes on the class and `IValidatableObject` run at submit on the model, after the field rules passed. Their errors go to the field of the member they name, or to the form-level error summary when the result names none.

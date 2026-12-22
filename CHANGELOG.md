@@ -16,6 +16,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- **Behavior change (Klyroo.Form.DataAnnotations):** `[Required]` checks what `RequiredAttribute` checks, as `Validator`, ASP.NET Core MVC and the `DataAnnotationsValidator` of Blazor do. On a `bool` it no longer makes the box one that must be checked, and on a list (tags, files, a multiple choice) it no longer asks for an item: a `bool` is never `null` and the form writes an empty list, so the attribute always passes and the field is no longer marked required. Write `[Range(typeof(bool), "true", "true")]` for a box that must be checked (it gives the same result in MVC) and `[MinLength(1)]` for a list that needs an item, or `f.Required()` in the `Field` call. On a `bool?` it refuses `null` and accepts `false`, where it refused `false` too, and with `AllowEmptyStrings = true` it refuses `null` only and accepts an empty or blank text (a `string?` still gets `null` for an empty input, as in model binding; `f.NullWhenEmpty(false)` keeps the empty text).
 - The ecosystem table of the README describes Klyroo.Display by what it keeps (code highlighting, secret and file list components, media player controls and file preview), since its read-only display blocks are typed components of Klyroo.UI.
 - `Klyroo.Form.Core` is about 4 KB smaller: the four internal helper types that were records (`ValidatorRule`, `AsyncValidatorRule`, `RawNumber` and the write plan step) are plain classes, because nothing compared, printed or copied them and each record added ten members to the assembly. No public API changes.
 
@@ -30,6 +31,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- `[MinLength]`, `[MaxLength]` and `[Length]` of Klyroo.Form.DataAnnotations check an empty list: an empty list passed every attribute rule like an empty text, so `[MinLength(1)]` on tags or files accepted none. An empty or blank text still passes them, as with model binding in ASP.NET Core.
 - A redirect from a submit (`NavigationManager.NavigateTo` in static server rendering, which throws a `NavigationException`) is no longer turned into the "something went wrong" notice of the form.
 - An error set on a cell of a list with `SetError("lines[0].sku", ...)` is shown by the cell, cleared when the cell changes, and moves with its row when a row above it is removed; it was listed by the error summary only.
 - Text fields, selects and text areas have a 3:1 border in light and dark, checkboxes and radios have a 44 pixel row on phones, the section sidebar of a form page follows the width of the form rather than of the window, and the page title shares the baseline of its progress note.
