@@ -189,6 +189,103 @@ public sealed class DataAnnotationsParityTests
         }
     }
 
+    public sealed class Profile
+    {
+        [Required, StringLength(10, MinimumLength = 2)]
+        public string Name { get; set; } = "Ada";
+
+        [EmailAddress]
+        public string WorkEmail { get; set; } = "ada@example.com";
+
+        [EmailAddress]
+        public string? HomeEmail { get; set; }
+
+        [Url]
+        public string? Site { get; set; }
+
+        [Phone]
+        public string? Mobile { get; set; }
+
+        [MinLength(3)]
+        public string Code { get; set; } = "abc";
+
+        [MaxLength(4)]
+        public string? Short { get; set; }
+
+        [RegularExpression("^[A-Z]+$")]
+        public string? Letters { get; set; }
+
+        [Range(18, 65), Display(Name = "Age in years")]
+        public int Age { get; set; } = 30;
+
+        [Range(1, 5)]
+        public double Score { get; set; } = 3;
+
+        [Range(0.5, 2.5)]
+        public decimal Factor { get; set; } = 1m;
+
+        [Range(typeof(decimal), "1.5", "10.5", ParseLimitsInInvariantCulture = true)]
+        public decimal Price { get; set; } = 2m;
+
+        [Range(typeof(decimal), "1.5", "10.5", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+        public string PriceText { get; set; } = "2.5";
+
+        [Range(1, 5, MinimumIsExclusive = true)]
+        public int Exclusive { get; set; } = 2;
+
+        public string? Secret { get; set; } = "x";
+
+        [Compare(nameof(Secret))]
+        public string Confirm { get; set; } = "x";
+    }
+
+    // What the services of the ValidationContext give.
+    public sealed class Clock
+    {
+        public DateOnly Today { get; init; } = new(2027, 1, 1);
+    }
+
+    public sealed class NotInThePastAttribute : ValidationAttribute
+    {
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+        {
+            var clock = (Clock?)validationContext.GetService(typeof(Clock));
+            if (clock is null) return new ValidationResult("No clock", [validationContext.MemberName!]);
+            return value is DateOnly day && day < clock.Today ? new ValidationResult($"{validationContext.DisplayName} is in the past", [validationContext.MemberName!]) : null;
+        }
+    }
+
+    public sealed class Trip : IValidatableObject
+    {
+        [NotInThePast]
+        public DateOnly Start { get; set; } = new(2027, 6, 1);
+
+        public int Nights { get; set; } = 3;
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            var clock = (Clock?)validationContext.GetService(typeof(Clock));
+            if (clock is null) yield return new ValidationResult("No clock");
+            else if (Start.AddDays(Nights) > clock.Today.AddYears(1)) yield return new ValidationResult("Too far ahead", [nameof(Nights)]);
+        }
+    }
+
+    private sealed class Services(object service) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => serviceType == service.GetType() ? service : null;
+    }
+
+    private static Func<FormSchemaBuilder<TModel>, FormSchemaBuilder<TModel>> AsValidator<TModel>() where TModel : class =>
+        s => s.FromDataAnnotations(o =>
+        {
+            o.AttributeMessages = true;
+            o.ValidateEmptyText = true;
+        });
+
+    // With both options, the form reports what Validator reports, message for message.
+    private static async Task CheckAsValidator<TModel>(TModel model) where TModel : class =>
+        Parity.Same(Parity.Validator(model), await Parity.Klyroo(model, AsValidator<TModel>()));
+
     private static async Task Check<TModel>(TModel model, bool messages = true) where TModel : class
     {
         var validator = Parity.Validator(model);
@@ -330,5 +427,116 @@ public sealed class DataAnnotationsParityTests
         await Check(new Booking { Guests = 11, Login = "ada@example.com" });
         await Check(new Booking { Guests = -1, Code = "bad" });
         Assert.Equal(new Parity.Error("", "Booking: not 13"), Assert.Single(await Parity.Klyroo(new Booking { Guests = 13 })));
+    }
+
+    public static TheoryData<string> ProfileCases() => [.. ProfileEdits.Keys];
+
+    private static readonly Dictionary<string, Action<Profile>> ProfileEdits = new()
+    {
+        ["valid"] = _ => { },
+        ["missing name"] = p => p.Name = "",
+        ["blank name"] = p => p.Name = "   ",
+        ["short name"] = p => p.Name = "A",
+        ["long name"] = p => p.Name = "Ada Lovelace King",
+        ["bad email"] = p => p.WorkEmail = "nope",
+        ["empty email"] = p => p.WorkEmail = "",
+        ["blank email"] = p => p.HomeEmail = "  ",
+        ["bad url"] = p => p.Site = "not a url",
+        ["bad phone"] = p => p.Mobile = "abc",
+        ["empty code"] = p => p.Code = "",
+        ["short code"] = p => p.Code = "ab",
+        ["long short"] = p => p.Short = "12345",
+        ["blank letters"] = p => p.Letters = "  ",
+        ["lower letters"] = p => p.Letters = "abc",
+        ["young"] = p => p.Age = 12,
+        ["old"] = p => p.Age = 70,
+        ["score over"] = p => p.Score = 5.3,
+        ["score far over"] = p => p.Score = 6,
+        ["factor under"] = p => p.Factor = 0.4m,
+        ["price over"] = p => p.Price = 11m,
+        ["price text over"] = p => p.PriceText = "12.5",
+        ["exclusive bound"] = p => p.Exclusive = 1,
+        ["confirm differs"] = p => p.Confirm = "y",
+        ["confirm empty and secret null"] = p => { p.Confirm = ""; p.Secret = null; },
+    };
+
+    [Theory]
+    [MemberData(nameof(ProfileCases))]
+    public async Task With_attribute_messages_and_empty_text_checked_the_form_reports_what_validator_reports(string edit)
+    {
+        var model = new Profile();
+        ProfileEdits[edit](model);
+        await CheckAsValidator(model);
+
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+        try
+        {
+            model = new Profile();
+            ProfileEdits[edit](model);
+            await CheckAsValidator(model);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ProfileCases))]
+    public async Task By_default_the_form_reaches_the_verdict_of_validator_except_for_the_documented_cases(string edit)
+    {
+        var model = new Profile();
+        ProfileEdits[edit](model);
+        var validator = Parity.Validator(model);
+        var klyroo = await Parity.Klyroo(model);
+        switch (edit)
+        {
+            // An empty or blank text passes the attributes other than [Required], as with model binding in ASP.NET Core.
+            case "empty email" or "blank email" or "empty code" or "blank letters":
+                Assert.NotEmpty(validator);
+                Assert.Empty(klyroo);
+                break;
+            // [Range(1, 5)] on a double: Validator converts 5.3 to the int 5 and accepts it, the engine compares the number itself.
+            case "score over":
+                Assert.Empty(validator);
+                Assert.Equal("Score", Assert.Single(klyroo).Member);
+                break;
+            // [Compare] compares the texts of the fields: an empty text and null are both no text.
+            case "confirm empty and secret null":
+                Assert.NotEmpty(validator);
+                Assert.Empty(klyroo);
+                break;
+            default:
+                Parity.SameOutcome(validator, klyroo);
+                break;
+        }
+    }
+
+    [Fact]
+    public async Task By_default_the_engine_checks_show_the_localized_messages_and_the_attribute_messages_name_the_label()
+    {
+        Assert.Equal(FormMessages.Default.Required, (await Parity.Klyroo(new Profile { Name = "" })).Single().Message);
+        Assert.Equal(FormMessages.Default.MaxLength(10), (await Parity.Klyroo(new Profile { Name = "Ada Lovelace King" })).Single().Message);
+        Assert.Equal(FormMessages.Default.MinValue(18), (await Parity.Klyroo(new Profile { Age = 12 })).Single().Message);
+        Assert.Equal("The Work email field is not a valid e-mail address.", (await Parity.Klyroo(new Profile { WorkEmail = "nope" })).Single().Message);
+
+        Assert.Equal("The Name field is required.", (await Parity.Klyroo(new Profile { Name = "" }, AsValidator<Profile>())).Single().Message);
+        Assert.Equal("The WorkEmail field is not a valid e-mail address.",
+            (await Parity.Klyroo(new Profile { WorkEmail = "nope" }, AsValidator<Profile>())).Single().Message);
+        var form = FormSchema.For<Profile>(s => AsValidator<Profile>()(s));
+        Assert.Null(form.Node("Name").MaxLength);
+        Assert.NotEqual(18, form.Node("Age").Min);
+    }
+
+    [Fact]
+    public async Task The_submit_checks_get_the_services_of_the_options()
+    {
+        var services = new Services(new Clock());
+        foreach (var trip in new[] { new Trip(), new Trip { Start = new(2026, 1, 1) }, new Trip { Nights = 400 } })
+        {
+            Parity.Same(Parity.Validator(trip, services), await Parity.Klyroo(trip, s => s.FromDataAnnotations(o => o.Services = services)));
+        }
+        Assert.Equal("No clock", (await Parity.Klyroo(new Trip())).Single().Message);
     }
 }

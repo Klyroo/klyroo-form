@@ -873,6 +873,36 @@ Your own `ValidationAttribute`, attributes on the class and `IValidatableObject`
 The message of an attribute is English unless you give it an `ErrorMessage` or a resource (`ErrorMessageResourceType` and `ErrorMessageResourceName`). The messages of validator rules, and the `[Display]` name they put in them, are worked out when the rule fails, so a form built once and shared by several cultures shows the message of the culture of the validation (`CultureInfo.CurrentUICulture`). What is fixed when `FormSchema.For` runs is the label, description and placeholder from `[Display]` and the `[Required]` message: build the schema once per culture, or set them yourself, when those must change with the culture. The messages the engine produces follow the `Messages` of the controller, not the thread culture.
 
 
+### How the checks compare with Validator
+
+A model validates in the form as it does with `Validator.TryValidateObject`, which ASP.NET Core MVC and the `DataAnnotationsValidator` of Blazor run, on the model the form writes: the same values pass and fail, on the same members. A test suite runs each attribute through both and compares them. The defaults differ from `Validator` in a few places, on purpose:
+
+| Case | `Validator` | The form, by default | With `AttributeMessages` and `ValidateEmptyText` |
+| --- | --- | --- | --- |
+| Messages of `[Required]`, `[StringLength]`, `[MaxLength]` and an inclusive int or double `[Range]` | The English message of the attribute (`The Name field is required.`) | The localized message of the form (`FormMessages`), unless the attribute has an `ErrorMessage` or a resource | The message of the attribute |
+| The name in the message of the other attributes, with no `[Display]` | The member name (`WorkEmail`) | The label of the field (`Work email`) | The member name |
+| An empty or blank text, for an attribute other than `[Required]` (`[EmailAddress]` on `""`) | Checked: `""` is not an e-mail address | Passes, as with model binding in ASP.NET Core, which turns it into `null` | Checked |
+| `[Range(1, 5)]` on a `double` or a `decimal` | The value is converted to an `int` first, so 5.3 passes | The number itself is compared, so 5.3 fails | As `Validator` |
+| `[Compare]` of an empty text with `null` | Different | Equal: both are no text | Different |
+| An error of an attribute whose result names no member | Has no member (Blazor shows it in the summary only) | On the field of the member, as in MVC | On the field of the member |
+| A member shows | Every failing attribute | The first failing check | The first failing check |
+| A nested object (`Address.City`) | Not validated | Validated, as in MVC | Validated |
+| A member that is hidden, in a skipped step or not a field of the form | Validated | Not validated: its value is not the user's | Not validated |
+
+And some follow from the model the form writes rather than from the checks: a `string?` gets `null` for an empty input (`f.NullWhenEmpty(false)` keeps the empty text), an empty number input on a member that is not nullable fails `[Required]` (MVC refuses it too, where `Validator` only sees the `0` of the model), and the attributes of a member run in the form before the attributes of the class and `IValidatableObject`, which run at submit once every field is valid.
+
+To get, field by field, what `Validator` gives, with its messages:
+
+```csharp
+var schema = FormSchema.For<Signup>(s => s.FromDataAnnotations(o =>
+{
+    o.AttributeMessages = true;   // the messages and the comparisons of the attributes themselves
+    o.ValidateEmptyText = true;   // "" is checked as the model holds it
+}));
+```
+
+`AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check. The options take a third setting, `Services`: the `IServiceProvider` that the `ValidationContext` of your own attributes and of `IValidatableObject` offers through `GetService`, as the request services do in MVC (`o.Services = app.Services`). The schema keeps it as long as it lives, so give the root provider, or build the schema where the scope lives.
+
 ## Bind the form to an EditContext
 
 Goal: show the errors of a Klyroo form in Blazor's `ValidationMessage` and `ValidationSummary`, or put an input of another library (an `InputText`, a MudBlazor field) inside the form and have its changes reach the form.

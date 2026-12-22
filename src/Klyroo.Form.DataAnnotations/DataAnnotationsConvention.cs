@@ -23,13 +23,14 @@ internal static class DataAnnotationsConvention
         member.Property.GetCustomAttributes(typeof(DisplayAttribute), true).OfType<DisplayAttribute>().FirstOrDefault()?.GetOrder();
 
     // members finds the member of a field of the form by its key, once the form is built (for [Compare], whose other member may be declared later).
-    public static void Apply(FormFieldConventionContext context, Func<string, FormMemberInfo?> members)
+    public static void Apply(FormFieldConventionContext context, Func<string, FormMemberInfo?> members, DataAnnotationsOptions options)
     {
         var member = context.Member;
         var settings = context.Settings;
         var attributes = member.Property.GetCustomAttributes(true);
         var display = attributes.OfType<DisplayAttribute>().FirstOrDefault();
-        var name = display?.GetName() ?? settings.Label ?? member.Name;
+        // The name in the messages: the label of the field, or the name Validator gives (the [Display] name, else the member name).
+        var name = display?.GetName() ?? (options.AttributeMessages ? member.Name : settings.Label ?? member.Name);
         if (display?.GetName() is { } label) settings.Label = label;
         if (display?.GetDescription() is { } description) settings.Description = description;
         if (display?.GetPrompt() is { } prompt) settings.Placeholder = prompt;
@@ -42,9 +43,10 @@ internal static class DataAnnotationsConvention
         if (attributes.OfType<DataTypeAttribute>().FirstOrDefault() is { } dataType) ApplyDataType(member, dataType.DataType, settings);
 
         var rules = new List<ValidatorRule>();
+        var target = new Target(member, settings, name, rules, members, options);
         foreach (var attribute in attributes.OfType<ValidationAttribute>())
         {
-            Map(member, settings, attribute, name, rules, members);
+            Map(target, attribute);
         }
         if (rules.Count > 0) settings.Validators = [.. settings.Validators ?? [], .. rules];
     }
@@ -73,25 +75,52 @@ internal static class DataAnnotationsConvention
         }
     }
 
-    private static void Map(FormMemberInfo member, FieldSettings settings, ValidationAttribute attribute, string display, List<ValidatorRule> rules,
-        Func<string, FormMemberInfo?> members)
+    // What a mapping needs to know about the field it adds to.
+    private sealed class Target(FormMemberInfo member, FieldSettings settings, string name, List<ValidatorRule> rules, Func<string, FormMemberInfo?> members,
+        DataAnnotationsOptions options)
     {
+        public FormMemberInfo Member { get; } = member;
+
+        public FieldSettings Settings { get; } = settings;
+
+        public string Name { get; } = name;
+
+        public List<ValidatorRule> Rules { get; } = rules;
+
+        public Func<string, FormMemberInfo?> Members { get; } = members;
+
+        public DataAnnotationsOptions Options { get; } = options;
+
+        // Whether an empty text gives the member null, read once the declaration is complete: NullWhenEmpty of the Field call is set after the conventions run.
+        public Func<bool> NullableReference { get; } = Nullability(member, settings);
+    }
+
+    private static Func<bool> Nullability(FormMemberInfo member, FieldSettings settings)
+    {
+        bool? known = null;
+        return () => known ??= member.Type == typeof(string) && FormNullability.IsNullableReference(member.Property, settings.NullWhenEmpty);
+    }
+
+    private static void Map(Target target, ValidationAttribute attribute)
+    {
+        var (member, settings, display, rules, members, options) = (target.Member, target.Settings, target.Name, target.Rules, target.Members, target.Options);
         var type = attribute.GetType();
-        var custom = HasMessage(attribute);
+        // A message of the developer, or the messages of the attributes for every attribute: the attribute checks the value and the engine shows its message.
+        var custom = HasMessage(attribute) || options.AttributeMessages;
         var isText = member.UnderlyingType == typeof(string);
 
         if (type == typeof(RequiredAttribute))
         {
-            MapRequired(member, settings, (RequiredAttribute)attribute, display, custom, rules);
+            MapRequired(target, (RequiredAttribute)attribute, custom);
         }
         else if (attribute is StringLengthAttribute { } length && type == typeof(StringLengthAttribute) && isText)
         {
             if (!custom) settings.MaxLength = length.MaximumLength;
-            if (custom || length.MinimumLength > 0) rules.Add(Rule(member, attribute, display, "stringLength"));
+            if (custom || length.MinimumLength > 0) rules.Add(Rule(target, attribute, "stringLength"));
         }
         else if (attribute is MaxLengthAttribute { } max && type == typeof(MaxLengthAttribute) && isText && max.Length >= 0)
         {
-            if (custom) rules.Add(Rule(member, attribute, display, "maxLength"));
+            if (custom) rules.Add(Rule(target, attribute, "maxLength"));
             else settings.MaxLength = max.Length;
         }
         else if (attribute is RangeAttribute range && type == typeof(RangeAttribute) && settings.Kind == FormFieldKind.Number && !custom
@@ -104,20 +133,27 @@ internal static class DataAnnotationsConvention
         {
             var other = member.SiblingKey(compare.OtherProperty);
             settings.DependsOn = [.. settings.DependsOn ?? [], other];
-            rules.Add(new ValidatorRule("compare", attribute.FormatErrorMessage(display), (raw, form) => SameText(raw, form.GetValue(other)))
+            rules.Add(new ValidatorRule("compare", attribute.FormatErrorMessage(display), (raw, form) => options.ValidateEmptyText
+                ? Equals(FormModelRaw.ToMember(raw, member, target.NullableReference()), OtherValue(form.GetValue(other), members(other)))
+                : SameText(raw, form.GetValue(other)))
             {
                 LocalizedMessage = _ => CompareMessage(compare, DisplayName(member, display), members(other)),
             });
         }
         else if (ContextFree.Contains(type))
         {
-            rules.Add(Rule(member, attribute, display, type.Name.Replace("Attribute", "", StringComparison.Ordinal)));
+            rules.Add(Rule(target, attribute, type.Name.Replace("Attribute", "", StringComparison.Ordinal)));
         }
     }
 
+    // The value of the other member of [Compare] as that member gets it, or the value of the control when it has no field of the model.
+    private static object? OtherValue(object? raw, FormMemberInfo? other) =>
+        other is null ? raw : FormModelRaw.ToMember(raw, other, other.Type == typeof(string) && FormNullability.IsNullableReference(other.Property, null));
+
     // [Required] means what RequiredAttribute.IsValid says of the value the member gets: not null, and for a string not empty or blank unless AllowEmptyStrings.
-    private static void MapRequired(FormMemberInfo member, FieldSettings settings, RequiredAttribute required, string display, bool custom, List<ValidatorRule> rules)
+    private static void MapRequired(Target target, RequiredAttribute required, bool custom)
     {
+        var (member, settings, display, rules) = (target.Member, target.Settings, target.Name, target.Rules);
         switch (Requirement(member, required))
         {
             case RequiredCheck.Engine:
@@ -125,21 +161,13 @@ internal static class DataAnnotationsConvention
                 if (custom) settings.RequiredMessage = required.FormatErrorMessage(display);
                 break;
             case RequiredCheck.NotNull:
-                var nullable = NullableReference(member, settings);
                 rules.Add(new ValidatorRule("required", custom ? required.FormatErrorMessage(display) : FormMessages.Default.Required,
-                    (raw, _) => FormModelRaw.ToMember(raw, member, nullable()) is not null)
+                    (raw, _) => FormModelRaw.ToMember(raw, member, target.NullableReference()) is not null)
                 {
                     LocalizedMessage = custom ? _ => required.FormatErrorMessage(DisplayName(member, display)) : m => m.Required,
                 });
                 break;
         }
-    }
-
-    // Whether an empty text gives the member null, read once the declaration is complete: NullWhenEmpty of the Field call is set after the conventions run.
-    private static Func<bool> NullableReference(FormMemberInfo member, FieldSettings settings)
-    {
-        bool? known = null;
-        return () => known ??= member.Type == typeof(string) && FormNullability.IsNullableReference(member.Property, settings.NullWhenEmpty);
     }
 
     private enum RequiredCheck
@@ -212,19 +240,22 @@ internal static class DataAnnotationsConvention
     internal static bool HasMessage(ValidationAttribute attribute) =>
         !string.IsNullOrEmpty(attribute.ErrorMessage) || attribute.ErrorMessageResourceName is not null;
 
-    // The attribute checks the value as the member type, and a missing or blank text is Required's business, as for model binding in ASP.NET Core (an empty list
-    // is a value, which [MinLength] checks). The message is the one of
-    // the attribute, worked out again when the rule fails (with the [Display] name of that moment) so a resource message follows the UI culture of the validation,
-    // not the one that was current when the form was built. The text computed now is only the default.
-    private static ValidatorRule Rule(FormMemberInfo member, ValidationAttribute attribute, string display, string key) =>
-        new(key, attribute.FormatErrorMessage(display), (raw, _) =>
+    // The attribute checks the value the member gets. A missing or blank text is Required's business, as for model binding in ASP.NET Core, unless
+    // ValidateEmptyText; an empty list is a value, which [MinLength] checks. The message is the one of the attribute, worked out again when the rule fails (with
+    // the [Display] name of that moment) so a resource message follows the UI culture of the validation, not the one that was current when the form was built.
+    // The text computed now is only the default.
+    private static ValidatorRule Rule(Target target, ValidationAttribute attribute, string key)
+    {
+        var (member, display, options) = (target.Member, target.Name, target.Options);
+        return new(key, attribute.FormatErrorMessage(display), (raw, _) =>
         {
-            if (FormModelRaw.IsNoText(raw)) return true;
-            return attribute.IsValid(FormModelRaw.ToMember(raw, member));
+            if (!options.ValidateEmptyText && FormModelRaw.IsNoText(raw)) return true;
+            return attribute.IsValid(FormModelRaw.ToMember(raw, member, target.NullableReference()));
         })
         {
             LocalizedMessage = _ => attribute.FormatErrorMessage(DisplayName(member, display)),
         };
+    }
 
     private static string DisplayName(FormMemberInfo member, string fallback) =>
         member.Property.GetCustomAttributes(typeof(DisplayAttribute), true).OfType<DisplayAttribute>().FirstOrDefault()?.GetName() ?? fallback;

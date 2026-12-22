@@ -83,7 +83,7 @@ Text you write yourself is never translated: `Label`, `Hint`, `Help`, `Placehold
 
 ### Does it integrate with DataAnnotations or FluentValidation?
 
-DataAnnotations, yes, through the `Klyroo.Form.DataAnnotations` package: `FormSchema.For<TModel>(s => s.FromDataAnnotations())` reads `[Required]`, `[StringLength]`, `[MaxLength]`, `[MinLength]`, `[Range]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[Compare]`, `[Display]`, `[Editable]`, `[ReadOnly]` and `[DataType]`, and runs your own attributes and `IValidatableObject` at submit. FluentValidation, no: a `Rule` or `OnBeforeSubmit` can call any validator you already have, and `SetError` puts its errors on the fields.
+DataAnnotations, yes, through the `Klyroo.Form.DataAnnotations` package: `FormSchema.For<TModel>(s => s.FromDataAnnotations())` reads `[Required]`, `[StringLength]`, `[MaxLength]`, `[MinLength]`, `[Range]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[Compare]`, `[Display]`, `[Editable]`, `[ReadOnly]` and `[DataType]`, and runs your own attributes and `IValidatableObject` at submit. A model passes and fails as it does with `Validator` (MVC, the `DataAnnotationsValidator` of Blazor); [How the checks compare with Validator](guides.md#how-the-checks-compare-with-validator) lists what differs by default and the options that remove it. FluentValidation, no: a `Rule` or `OnBeforeSubmit` can call any validator you already have, and `SetError` puts its errors on the fields.
 
 ### Why do some attribute messages look different from the other ones?
 
