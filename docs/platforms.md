@@ -12,7 +12,7 @@ What runs where, what you must set up, and the limits that are known today. Ever
 | Blazor Interactive Server | Not applicable | Yes |
 | Blazor Interactive WebAssembly | Not applicable | Yes |
 | Blazor Interactive Auto | Not applicable | Yes |
-| Blazor Static SSR | Not applicable | Renders, not interactive |
+| Blazor Static SSR | Not applicable | Posts with `FormName`; renders, not interactive, without it |
 | .NET MAUI Blazor Hybrid | Not applicable | Supported platforms declared, not run on a device |
 | .NET MAUI without a `BlazorWebView` | Yes, from view models | Not applicable (use `Klyroo.Form.Maui` for native views) |
 
@@ -28,7 +28,7 @@ The three packages target `net10.0` and `net11.0`. `Klyroo.Form.Core` has no pac
 
 **Interactive WebAssembly and Auto.** Work. Components run in the browser, and in Auto also on the server for the first render, so call `AddKlyrooForm()` in both the server project and the `.Client` project. A scoped service in WebAssembly lives as long as the app.
 
-**Static SSR.** The components render their markup, but without a circuit or WebAssembly nothing handles the events, so typing, validation, steps and submit do nothing. There is no form-post fallback: the engine does not set a form name or post to the server. Render the form interactively.
+**Static SSR.** Give the component a `FormName` and the form posts to the page: `method="post"`, an antiforgery token and inputs named after the fields. The server reads the post back into the form, validates it, runs the button that was pressed (submit, Next, Back, add or remove a row) and renders the form again with its errors, or saves it. Errors then show after each post rather than while typing, and the few controls that need script (clear buttons, password reveal, removing one file) are left out: see [Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering). Without `FormName` the components render their markup but nothing handles the events, so typing, validation, steps and submit do nothing.
 
 **Prerendering.** Interactive pages are prerendered by default. The prerender produces the initial markup; when the page becomes interactive, the component starts again and `KlyFormEngine<TModel>` creates its own controller from `Schema` and `Model` (`KlyDynamicFormEngine` does the same from `Schema` and `Input`). Values typed before that moment are not carried over, and neither is state in a controller you created yourself unless you persist it with your own means, for example with a draft (`ExportDraft()` and `RestoreDraft()`).
 

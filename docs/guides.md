@@ -17,6 +17,8 @@ Task-oriented recipes. Each one states a goal, shows complete code and explains 
 - [Add your own control](#add-your-own-control)
 - [Upload files](#upload-files)
 - [Read the rules from data annotations](#read-the-rules-from-data-annotations)
+- [Bind the form to an EditContext](#bind-the-form-to-an-editcontext)
+- [Post a form from static server rendering](#post-a-form-from-static-server-rendering)
 - [Test your forms](#test-your-forms)
 - [Things to know when binding a model](#things-to-know-when-binding-a-model)
 
@@ -868,6 +870,99 @@ Your own `ValidationAttribute`, attributes on the class and `IValidatableObject`
 
 The message of an attribute is English unless you give it an `ErrorMessage` or a resource (`ErrorMessageResourceType` and `ErrorMessageResourceName`). The messages of validator rules, and the `[Display]` name they put in them, are worked out when the rule fails, so a form built once and shared by several cultures shows the message of the culture of the validation (`CultureInfo.CurrentUICulture`). What is fixed when `FormSchema.For` runs is the label, description and placeholder from `[Display]` and the `[Required]` message: build the schema once per culture, or set them yourself, when those must change with the culture. The messages the engine produces follow the `Messages` of the controller, not the thread culture.
 
+
+## Bind the form to an EditContext
+
+Goal: show the errors of a Klyroo form in Blazor's `ValidationMessage` and `ValidationSummary`, or put an input of another library (an `InputText`, a MudBlazor field) inside the form and have its changes reach the form.
+
+Set `CascadeEditContext` on the component. It creates an `EditContext` for the model, ties the form to it and cascades it to what it renders, including its `ChildContent`:
+
+```razor
+<KlyFormEngine Schema="schema" Model="order" OnSave="SaveAsync" CascadeEditContext="true">
+    <ValidationSummary />
+    <ValidationMessage For="() => order.Address.City" />
+    <ValidationMessage For="() => order.Lines[0].Sku" />
+    <InputText @bind-Value="order.Reference" />
+</KlyFormEngine>
+```
+
+- The errors the form shows, as the form shows them (after a field is left or a submit failed, see [Validate a field with custom rules](#validate-a-field-with-custom-rules)), are written to a `ValidationMessageStore` of the edit context. A field is named the way `FieldIdentifier.Create` names its member: `() => order.Address.City` is the member `City` of `order.Address`, and `() => order.Lines[0].Sku` the member `Sku` of the first item of the list. A form-level error (`SetFormError`) goes to the model itself, which `ValidationSummary` lists.
+- An input that reports a change with `EditContext.NotifyFieldChanged`, as `InputText` and the inputs of other component libraries do, changes the form: the new value of the model member is read into the form and the field is marked touched, so it validates as if the user had left it. `@bind-Value="order.Reference"` writes the model at once; the form writes the model again, all of it, on submit.
+- `EditContext.Validate()` and `ValidateAsync()` validate the whole form, as the submit button does, and return `false` while the form has errors. The rules run once.
+- The edit context is told (`OnValidationStateChanged`) only when a message changes, so typing that changes no error renders nothing more.
+- An asynchronous rule keeps its debounce and cancellation; its message reaches the edit context when the check ends. `ValidateAsync` of the edit context does not wait for it: await `controller.ValidateAsync()` or submit for that.
+
+To use your own edit context, for example the one of an `EditForm` around the component, pass it in `EditContext`. Its `Model` should be the model the form edits, for the fields to be named by their members. `EffectiveEditContext` returns the edit context in use. For a controller you render without the components, tie it yourself and dispose the tie with the page:
+
+```csharp
+var editContext = new EditContext(order);
+using var tie = FormEditContext.Attach(editContext, controller);
+FieldIdentifier city = tie.FieldIdentifierFor("Address.City");
+```
+
+Things to know:
+
+- Do not add a `DataAnnotationsValidator`: the rules of the form already run (read them from the attributes with [Klyroo.Form.DataAnnotations](#read-the-rules-from-data-annotations)), and the attributes would be checked twice.
+- A field with no member in the model of the edit context, such as a field of a runtime form, a row added in the form (it has no item until the submit), or a key that is not a member, is named by the model of the edit context and its path: `new FieldIdentifier(model, "lines[2].sku")`. In the runtime mode the model of the edit context is the controller.
+- The form does not call `NotifyFieldChanged` when its own controls change, so `EditContext.IsModified()` only knows about the inputs bound to the edit context. Read `controller.IsDirty` for the form.
+
+## Post a form from static server rendering
+
+Goal: let a form work on a page rendered with static server rendering, without a circuit or WebAssembly: the browser posts the form, the server validates it and renders it again with its errors, or saves it.
+
+Give the component a `FormName`, unique on the page, and add the antiforgery middleware to the app (`app.UseAntiforgery()`, which the Blazor Web App template has):
+
+```razor
+@page "/orders/new"
+@inject NavigationManager Navigation
+
+<KlyFormEngine Schema="schema" Model="order" FormName="new-order" OnSave="SaveAsync" OnSubmit="Done" TModel="Order" />
+
+@code {
+    private static readonly FormSchema<Order> schema = OrderForm.Create();
+    private readonly Order order = new();
+
+    private async Task<bool> SaveAsync(Order value, CancellationToken cancellationToken)
+    {
+        await orders.AddAsync(value, cancellationToken);
+        return true;
+    }
+
+    // Post, redirect, get: once the form is saved, the page moves on.
+    private void Done(Order value) => Navigation.NavigateTo($"/orders/{value.Id}");
+}
+```
+
+When the page renders without interactivity, the form renders with `method="post"`, the form name and an antiforgery token, and its inputs are named after the fields: `kf[Address.City]` for a field, `kf-rows[Lines][0][Sku]` for a cell of a list, `kf-files[Document]` for a file. On the post, a new instance of the page loads the model as on the first request, then the component reads the posted values into the form, puts back the step of a wizard and the open tabs, and runs the button that was pressed:
+
+| Button | On the server |
+| :--- | :--- |
+| Submit, or Enter in a field on the last step | Validates and submits: `OnSave`, then `OnSubmit`. On failure the page shows the form again with its errors and the error summary, whose entries link to the fields. |
+| Next and Back of a wizard, or Enter before the last step | Validates the step and moves on, or moves back. The values of the other steps travel in hidden inputs. |
+| Add and remove a row | Changes the list without validating. A row keeps the item of the model it was loaded from, so the members of the item the form does not edit survive. |
+| A tab, a button field | Opens the tab, runs `OnClick`. |
+| Reset, Cancel | Shows the form as loaded, raises `OnCancel`. |
+
+How the posted text is read:
+
+- Numbers and dates are read in the invariant form a browser posts (`1234.5`, `2026-12-31`), then in the culture of the request (`CultureInfo.CurrentCulture`, set by `UseRequestLocalization`): `1 234,5` and `31/12/2026` in French. A group separator must be in its place, so `1,5` in English is an error, not 15. Text that is no number or no date stays in the input with the "Enter a valid value" message (`FormMessages.InvalidValue`) and keeps the form from submitting.
+- A checkbox or a switch posts a hidden `false` and, when checked, `true`. Radios, ratings, multiple choices and selects post a hidden empty marker first, so a choice the user cleared is read as empty. A value that is not one of the options is an error.
+- Tags are one text input, comma separated. A date range posts two dates.
+- A file field posts as `multipart/form-data` (the component sets it). The files are read within `MaxFileSize`, `MaxFiles` and `MaxTotalBytes`, as in an interactive form.
+- A custom control or a `KlyFieldTemplate` posts its value when its input carries `name="@context.Name"`, as text the kind of the field reads.
+- `Enhance="true"` posts with Blazor's enhanced navigation, which updates the page in place.
+
+Without `FormName`, and once a page is interactive (Server, WebAssembly, Auto), the form renders and behaves as before. `FormName` is meant for the forms of static pages: on a page that is prerendered and then becomes interactive, the prerender has no way to know, so it renders the posting form until the page is interactive.
+
+What a posted form does not do, because it needs script:
+
+- Errors show after a post, not while typing; asynchronous rules run on the server when the form is submitted.
+- The clear button of a field, the show and hide button of a password, the reset link of a field or a section, the remove button of one file and the input that creates an option are left out. Clear an input by hand.
+- A password and a one-time code are never written into the page: after a failed post the user types them again. Put them on the last step of a wizard.
+- A file cannot be written back into a page either: after a failed post the user chooses the file again. A file column in a list is not posted.
+- A value of a custom field that is not text, a number, a date or a list of text cannot travel in a hidden input: on another step it keeps the value the form was loaded with.
+- Focus does not move to the first error; the error summary links to the fields instead.
+- The posted form is data from the browser. The form validates it on submit and never writes a field disabled with `Disabled()`, but check on the server what a user must not change, as you would for any form.
 
 ## Test your forms
 

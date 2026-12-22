@@ -14,7 +14,7 @@ Troubleshooting, known limitations and common questions. Each entry is something
 
 **Cause:** the page is rendered with Static SSR. The components rely on Blazor event handlers, which only run in an interactive render mode.
 
-**Fix:** add `@rendermode InteractiveServer` (or WebAssembly, or Auto) to the page, or enable interactivity globally. See [Platforms](platforms.md#render-modes).
+**Fix:** add `@rendermode InteractiveServer` (or WebAssembly, or Auto) to the page, or enable interactivity globally. See [Platforms](platforms.md#render-modes). To keep the page static, give the component a `FormName`: the form then posts to the server, which validates it and renders it again ([Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering)).
 
 ### `KlyFormEngine<TModel>` restarts from the defaults on every render, or the model type is `Order?`
 

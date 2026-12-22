@@ -128,7 +128,7 @@ False
 
 Three details to know:
 
-- `@rendermode InteractiveServer` is needed unless your app already renders interactively everywhere. In Static SSR the form appears but does not react to input.
+- `@rendermode InteractiveServer` is needed unless your app already renders interactively everywhere. In Static SSR the form appears but does not react to input, unless you give it a `FormName` so that it posts to the server ([Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering)).
 - Keep the schema in a field. `KlyDynamicFormEngine` creates a new controller whenever it receives a different `DynamicFormSchema` instance, which would discard what the user typed if the schema were built inline in the markup. To read or change the form from code, create a `DynamicFormController` and pass it through `Form`.
 - `OnSubmit` runs after validation, the schema hooks and `OnSave` succeed. It receives the same dictionary as `BuildOutput()`.
 
