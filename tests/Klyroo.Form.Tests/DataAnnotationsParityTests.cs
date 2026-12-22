@@ -539,4 +539,25 @@ public sealed class DataAnnotationsParityTests
         }
         Assert.Equal("No clock", (await Parity.Klyroo(new Trip())).Single().Message);
     }
+
+    [Fact]
+    public async Task Resource_messages_and_display_names_follow_the_culture_of_the_validation_as_with_validator()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        foreach (var culture in new[] { "en", "fr" })
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            try
+            {
+                var model = new Localized { Code = "ab", Other = "x", Confirm = "y", Must = "ok" };
+                var validator = Parity.Validator(model);
+                Parity.Same(validator, await Parity.Klyroo(model));
+                Parity.Same(validator, await Parity.Klyroo(model, AsValidator<Localized>()));
+            }
+            finally
+            {
+                CultureInfo.CurrentUICulture = previous;
+            }
+        }
+    }
 }
