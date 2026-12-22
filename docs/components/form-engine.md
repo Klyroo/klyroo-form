@@ -192,6 +192,130 @@ With Form the controller is yours: the page reads IsDirty and HasBlockingErrors 
 }
 ```
 
+### Post from static rendering
+
+With FormName, a form on a page rendered without interactivity posts to the page: method="post", the form name, an antiforgery token and inputs named after the fields (kf[Customer]). The server reads the post back into the form and validates it: an invalid post renders the form again with its errors and an error summary that links to the fields, a valid one runs OnSave, then OnSubmit, which redirects here (post, redirect, get), so a reload does not post again. Numbers are read in the invariant form, then in the culture of the request: 1 234,5 in French. The example is static on the ssr page of this site; in an interactive render mode the form works as before.
+
+```razor demo="FormEngineStaticPostExample"
+@inject NavigationManager Navigation
+
+<div class="flex w-full max-w-lg flex-col gap-4" data-testid="form-static-post">
+    @if (_saved is not null)
+    {
+        <p class="m-0 rounded-lg border border-(--klyroo-border) bg-(--klyroo-bg-muted) px-3 py-2 text-sm" role="status" data-testid="form-static-post-saved">@_saved</p>
+    }
+    @* FormName makes the statically rendered form post to this page: method="post", an antiforgery token and inputs named after the fields. *@
+    <KlyFormEngine TModel="Order" Schema="Schema" Model="_order" FormName="static-order" SubmitLabel="Place order" OnSave="SaveAsync" OnSubmit="Placed" />
+</div>
+
+@code {
+    private readonly Order _order = new();
+    private string? _saved;
+
+    // A static field: a new schema instance makes the component start a new controller and drop what was typed.
+    private static readonly FormSchema<Order> Schema = FormSchema.For<Order>(s =>
+    {
+        s.FormKey = "static-order";
+        s.Title = "New order";
+        s.Field(o => o.Customer, f => f.Label("Customer").Required());
+        s.Field(o => o.Amount, f => f.Label("Amount").Required().Range(1, 1_000_000));
+    });
+
+    // After the redirect: the address says what was saved.
+    protected override void OnInitialized()
+    {
+        var query = new Uri(Navigation.Uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2)).Where(p => p.Length == 2).ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1].Replace('+', ' ')));
+        if (query.TryGetValue("customer", out var customer) && query.TryGetValue("amount", out var amount))
+        {
+            _saved = $"Saved the order of {customer} for {amount}.";
+        }
+    }
+
+    // Runs on the server after the post validated. A real page writes the order to its database here.
+    private Task<bool> SaveAsync(Order order, CancellationToken cancellationToken) => Task.FromResult(true);
+
+    // Post, redirect, get: once saved, the page moves on, so a reload does not post the order again.
+    private void Placed(Order order)
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath;
+        Navigation.NavigateTo($"{path}?customer={Uri.EscapeDataString(order.Customer)}&amount={order.Amount?.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+    }
+
+    public sealed class Order
+    {
+        public string Customer { get; set; } = "";
+        public decimal? Amount { get; set; }
+    }
+}
+```
+
+### Enhanced post
+
+Enhance posts with the enhanced navigation of Blazor: the response is merged into the page instead of loading a new one, so the scroll position and the rest of the page stay. Without a redirect, OnSubmit sets the outcome and the page renders it.
+
+```razor demo="FormEngineEnhancedPostExample"
+<div class="flex w-full max-w-lg flex-col gap-4" data-testid="form-enhanced-post">
+    @* Enhance posts with the enhanced navigation of Blazor: the page is updated in place instead of loaded again. *@
+    <KlyFormEngine TModel="Subscription" Schema="Schema" Model="_subscription" FormName="enhanced-subscription" Enhance="true" SubmitLabel="Subscribe" OnSubmit="Subscribed" />
+    @if (_subscribed is not null)
+    {
+        <p class="m-0 text-sm text-(--klyroo-text-muted)" role="status" data-testid="form-enhanced-post-done">Subscribed @_subscribed.</p>
+    }
+</div>
+
+@code {
+    private readonly Subscription _subscription = new();
+    private string? _subscribed;
+
+    private static readonly FormSchema<Subscription> Schema = FormSchema.For<Subscription>(s =>
+    {
+        s.FormKey = "enhanced-subscription";
+        s.Title = "Newsletter";
+        s.Field(m => m.Email, f => f.Label("Email").Required().Rule(e => e.Contains('@'), "Enter a valid email address"));
+    });
+
+    // Without a redirect, the page renders again with the outcome, and the enhanced navigation merges it into the page.
+    private void Subscribed(Subscription subscription) => _subscribed = subscription.Email;
+
+    public sealed class Subscription
+    {
+        public string Email { get; set; } = "";
+    }
+}
+```
+
+### EditContext and ValidationMessage
+
+CascadeEditContext creates an EditContext for the model, ties the form to it and cascades it to the content of the component, so ValidationMessage and ValidationSummary show the errors of the form, after a post as well. Do not add a DataAnnotationsValidator: the rules of the form already run.
+
+```razor demo="FormEngineEditContextExample"
+<div class="flex w-full max-w-lg flex-col gap-4" data-testid="form-edit-context">
+    @* CascadeEditContext ties the form to a Blazor EditContext: ValidationMessage and ValidationSummary show the errors of the form. *@
+    <KlyFormEngine TModel="Shipment" Schema="Schema" Model="_shipment" FormName="edit-context-shipment" CascadeEditContext="true" SubmitLabel="Ship">
+        <div class="text-sm text-(--klyroo-error-text)" data-testid="form-edit-context-message">
+            <ValidationMessage For="() => _shipment.City" />
+        </div>
+    </KlyFormEngine>
+</div>
+
+@code {
+    private readonly Shipment _shipment = new();
+
+    private static readonly FormSchema<Shipment> Schema = FormSchema.For<Shipment>(s =>
+    {
+        s.FormKey = "edit-context-shipment";
+        s.Title = "Shipment";
+        s.Field(m => m.City, f => f.Label("City").Required());
+    });
+
+    public sealed class Shipment
+    {
+        public string City { get; set; } = "";
+    }
+}
+```
+
 ## API
 
 ### `KlyFormEngine<TModel>`
