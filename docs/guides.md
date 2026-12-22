@@ -945,7 +945,7 @@ When the page renders without interactivity, the form renders with `method="post
 
 How the posted text is read:
 
-- Numbers and dates are read in the invariant form a browser posts (`1234.5`, `2026-12-31`), then in the culture of the request (`CultureInfo.CurrentCulture`, set by `UseRequestLocalization`): `1 234,5` and `31/12/2026` in French. A group separator must be in its place, so `1,5` in English is an error, not 15. Text that is no number or no date stays in the input with the "Enter a valid value" message (`FormMessages.InvalidValue`) and keeps the form from submitting.
+- Numbers and dates are read in the invariant form a browser posts (`1234.5`, `2026-12-31`), then in the culture of the request (`CultureInfo.CurrentCulture`, set by `UseRequestLocalization`): `1 234,5` and `31/12/2026` in French. A group separator must be in its place, so `1,5` in English is an error, not 15. Text that is no number or no date gets the "Enter a valid value" message (`FormMessages.InvalidValue`) and keeps the form from submitting. The page sends the text back, but a number or date input shows it empty: the browser drops a value of that type it cannot read. A text input keeps it.
 - A checkbox or a switch posts a hidden `false` and, when checked, `true`. Radios, ratings, multiple choices and selects post a hidden empty marker first, so a choice the user cleared is read as empty. A value that is not one of the options is an error.
 - Tags are one text input, comma separated. A date range posts two dates.
 - A file field posts as `multipart/form-data` (the component sets it). The files are read within `MaxFileSize`, `MaxFiles` and `MaxTotalBytes`, as in an interactive form.
