@@ -35,6 +35,12 @@ public abstract class FormControlContext
     /// <summary>The id of the error element. It exists only while <see cref="Error"/> is not <c>null</c>.</summary>
     public string ErrorId => Binding.Id + "-error";
 
+    /// <summary>
+    /// The <c>name</c> the input of the control must carry for the value to reach the form when it posts from static server rendering (the <c>FormName</c>
+    /// parameter of the components), or <c>null</c> when the form does not post. The posted text is read as the kind of the field reads it (see the guide).
+    /// </summary>
+    public string? Name => Binding.Name;
+
     /// <summary>Tells the form the control lost focus: the field is marked touched and validated, which is what makes its error show.</summary>
     public void Blur() => Binding.Blur();
 

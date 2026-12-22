@@ -1,0 +1,20 @@
+@page "/upload"
+@inject Store Store
+
+<KlyFormEngine Schema="Schema" OnSave="SaveAsync" FormName="upload" />
+
+@code {
+    private static readonly FormSchema<Upload> Schema = FormSchema.For<Upload>(s =>
+    {
+        s.Field(m => m.Title, f => f.Required());
+        s.Field(m => m.Document, f => f.MaxFileSize(1024));
+    });
+
+    private async Task<bool> SaveAsync(Upload upload, CancellationToken cancellationToken)
+    {
+        await using var stream = await upload.Document!.OpenReadAsync(cancellationToken);
+        using var reader = new StreamReader(stream);
+        Store.Files.Add((upload.Document.Name, await reader.ReadToEndAsync(cancellationToken)));
+        return true;
+    }
+}

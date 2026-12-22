@@ -3,19 +3,21 @@
 @implements IDisposable
 @typeparam TModel
 
-<CascadingValue Value="@_host.Controller" IsFixed="false">
-    @ChildContent
-    @if (_host.Controller is { } form)
-    {
-        <FormShell Engine="@form.Engine" Shell="@Shell" SubmitLabel="@SubmitLabel" ShowReset="@ShowReset"
-                   Submit="@SubmitAction" Cancel="@CancelAction" Class="@Class" @attributes="AdditionalAttributes" />
-    }
-</CascadingValue>
+@Content
 
 @code {
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 
     private readonly TypedFormHost<TModel> _host = new();
+
+    private RenderFragment Content => @<CascadingValue Value="@_host.Controller" IsFixed="false">
+        @ChildContent
+        @if (_host.Controller is { } form)
+        {
+            <FormShell Engine="@form.Engine" Shell="@Shell" SubmitLabel="@SubmitLabel" ShowReset="@ShowReset"
+                       Submit="@SubmitAction" Cancel="@CancelAction" FormName="@FormName" Enhance="@Enhance" Class="@Class" @attributes="AdditionalAttributes" />
+        }
+    </CascadingValue>;
 
     /// <summary>The controller to render. Use it when you need to read or change the form from code. Takes precedence over <see cref="Schema"/>.</summary>
     [Parameter] public FormController<TModel>? Form { get; set; }
@@ -47,6 +49,12 @@
     /// <summary>Templates of the fields (<c>KlyFieldTemplate</c>). They draw nothing themselves: they hand their control to the field they name.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page (<c>method="post"</c>, an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit writes the model and calls <see cref="OnSave"/>, then <see cref="OnSubmit"/>, which may redirect with <c>NavigationManager.NavigateTo</c> (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script.</summary>
+    [Parameter] public string? FormName { get; set; }
+
+    /// <summary>Posts the form with the enhanced navigation of Blazor (<c>data-enhance</c>) when it posts from static server rendering: the page is updated in place instead of loaded again. The default is <c>false</c>.</summary>
+    [Parameter] public bool Enhance { get; set; }
+
     /// <summary>The controller in use: <see cref="Form"/> if set, otherwise the one the component created from <see cref="Schema"/>, or <c>null</c> when neither is set.</summary>
     public FormController<TModel>? EffectiveController => _host.Controller;
 
@@ -60,5 +68,8 @@
         _host.Controller?.UseLocaleMessages(Texts.Messages);
     }
 
-    public void Dispose() => _host.Dispose();
+    public void Dispose()
+    {
+        _host.Dispose();
+    }
 }

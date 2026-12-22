@@ -10,6 +10,11 @@
 {
     @RenderField(Engine, target)
 }
+else if (Engine is not null && Node is { } hidden && Posts)
+{
+    @* A field the page does not show still posts its value, or a post would bring it back empty. *@
+    @FormPostMarkup.Carry(Engine, [hidden])
+}
 
 @code {
     // Inputs that must not submit the enclosing form when the user presses Enter (tag and create-option inputs) point their
@@ -53,6 +58,32 @@
 
     private int Cols => FormLayout.Columns(Engine.Schema);
 
+    // True when the form posts from static server rendering: the controls carry names, the buttons post an action, and what needs script is left out.
+    private bool Posts => Ui.Posts;
+
+    // The attributes that make a button post the form with an action, when the form posts; splatted last, they replace type="button".
+    private Dictionary<string, object>? PostAction(string action) => Posts
+        ? new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["type"] = "submit",
+            ["name"] = FormPostNames.MetaField(FormPostNames.ActionMeta),
+            ["value"] = action,
+            ["formnovalidate"] = true,
+        }
+        : null;
+
+    // The hidden input that makes a control post even when nothing in it is on: an unchecked box posts "false", an empty choice "".
+    private static RenderFragment Marker(string? name, string value) => builder =>
+    {
+        if (name is not null) FormPostMarkup.Hidden(builder, name, value);
+    };
+
+    // A disabled control does not post: its value goes in hidden inputs.
+    private static RenderFragment CarryDisabled(ControlBinding b) => builder =>
+    {
+        if (b.Name is not null && b.Disabled && b.Field.Kind != FormFieldKind.File) FormPostMarkup.WriteValue(builder, b.Name, b.Value);
+    };
+
     private static bool HasInlineLabel(FormFieldKind kind) => kind is FormFieldKind.Checkbox or FormFieldKind.Switch;
 
     // Controls made of several inputs are labelled through aria-labelledby instead of a label element.
@@ -80,7 +111,7 @@
         switch (field.Kind)
         {
             case FormFieldKind.Hidden:
-                return @<input type="hidden" name="@field.Key" value="@(form.GetValue(field.Key)?.ToString())" data-form-field="@field.Key" />;
+                return @<input type="hidden" name="@(Posts ? FormPostNames.Field(field.Key) : field.Key)" value="@(form.GetValue(field.Key)?.ToString())" data-form-field="@field.Key" />;
 
             case FormFieldKind.Divider:
                 return @<div style="@spanStyle" class="my-1 border-t border-(--klyroo-border)" data-slot="form-divider"></div>;
@@ -105,7 +136,8 @@
                             disabled="@buttonDisabled"
                             aria-describedby="@(string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help")"
                             data-slot="form-button"
-                            @onclick="@(() => OnButtonClickAsync(form, field))">
+                            @onclick="@(() => OnButtonClickAsync(form, field))"
+                            @attributes="@PostAction($"button|{field.Key}")">
                         @(field.Label ?? field.Key)
                     </button>
                     @if (!string.IsNullOrEmpty(field.Help))
@@ -136,7 +168,7 @@
         var helpId = string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help";
         var errorId = error is null ? null : $"{fieldId}-error";
         var showLabel = !string.IsNullOrEmpty(field.Label) && !HasInlineLabel(field.Kind);
-        var showReset = field.DirtyCheck && isDirty;
+        var showReset = field.DirtyCheck && isDirty && !Posts;
         var showHeader = showLabel || !string.IsNullOrEmpty(field.Hint) || showReset;
         var groupControl = IsGroupControl(field);
         var validating = form.IsValidating(field.Key);
@@ -157,7 +189,10 @@
             groupControl && showLabel ? labelId : null,
             Join(descriptionId, helpId, errorId),
             "form-control",
-            isCell: false);
+            isCell: false)
+        {
+            Name = Posts ? FormPostNames.Field(field.Key) : null,
+        };
 
         return @<div style="@spanStyle" class="flex flex-col gap-1.5" data-slot="form-field" data-form-field="@field.Key"
                      data-kind="@field.Kind.ToString().ToLowerInvariant()" data-invalid="@(error is not null ? "true" : null)"
@@ -210,6 +245,7 @@
             }
 
             @RenderControl(form, field, binding)
+            @CarryDisabled(binding)
 
             @if (validating)
             {
@@ -219,7 +255,7 @@
                 </span>
             }
 
-            @if (field.OnCreateOption is not null && field.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete)
+            @if (field.OnCreateOption is not null && field.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete && !Posts)
             {
                 @RenderCreateOption(form, field, binding)
             }
@@ -360,7 +396,8 @@
                             aria-selected="@(isSelected ? "true" : "false")" aria-controls="@panelId"
                             class="rounded-(--klyroo-radius) px-3 py-1 text-xs font-semibold @(isSelected ? "bg-(--klyroo-bg-muted) text-(--klyroo-text-highlighted)" : "text-(--klyroo-text-muted) hover:text-(--klyroo-text)")"
                             data-slot="form-tab-trigger" data-tab="@tab.Key"
-                            @onclick="@(() => Ui.ActiveTabs[field.Key] = tabKey)">
+                            @onclick="@(() => Ui.ActiveTabs[field.Key] = tabKey)"
+                            @attributes="@PostAction($"tab|{field.Key}|{tab.Key}")">
                         @tab.Label
                     </button>
                 }
@@ -372,6 +409,11 @@
                     <FieldNodeView Engine="@form" Node="@child" Templates="@Templates" />
                 }
             </div>
+            @if (Posts)
+            {
+                <input type="hidden" name="@FormPostNames.MetaField(FormPostNames.TabMetaPrefix + field.Key)" value="@activeTab.Key" />
+                @FormPostMarkup.Carry(form, field.Tabs!.Where(t => t != activeTab).SelectMany(t => t.Fields))
+            }
         </div>;
     }
 
@@ -437,7 +479,7 @@
                     {
                         <span data-slot="form-field-hint">@field.Hint</span>
                     }
-                    @if (field.DirtyCheck && isDirty)
+                    @if (field.DirtyCheck && isDirty && !Posts)
                     {
                         <button type="button" class="text-(--klyroo-primary-text) hover:underline"
                                 data-slot="form-field-reset" @onclick="@(() => form.ResetField(field.Key))">
@@ -449,7 +491,8 @@
                             disabled="@disabled"
                             aria-describedby="@describedBy"
                             data-slot="form-array-add"
-                            @onclick="@(() => form.AddArrayItem(field))">
+                            @onclick="@(() => form.AddArrayItem(field))"
+                            @attributes="@PostAction($"add|{field.Key}")">
                         + @(field.AddItemLabel ?? Texts.AddItem)
                     </button>
                 </div>
@@ -458,6 +501,12 @@
             @if (descriptionId is not null)
             {
                 <p id="@descriptionId" class="m-0 text-xs text-(--klyroo-text-muted)" data-slot="form-field-description">@field.Description</p>
+            }
+
+            @if (Posts)
+            {
+                @* Names the list even when it has no row left, so that a post can empty it. *@
+                <input type="hidden" name="@FormPostNames.Field(field.Key)" value="" />
             }
 
             @if (items.Count == 0)
@@ -501,7 +550,10 @@
                                         cellGroup && cellShowLabel ? $"{cellId}-label" : null,
                                         cellError is null ? null : $"{cellId}-error",
                                         "form-array-input",
-                                        isCell: true);
+                                        isCell: true)
+                                    {
+                                        Name = Posts ? FormPostNames.Cell(field.Key, idx, child.Key) : null,
+                                    };
                                     <div style="@(FormLayout.SpanStyle(child.Span, cols))" class="flex flex-col gap-1" data-slot="form-array-cell"
                                          data-child="@child.Key" data-invalid="@(cellError is not null ? "true" : null)">
                                         @if (cellShowLabel)
@@ -528,11 +580,17 @@
                                             }
                                         }
                                         @RenderControl(form, child, cellBinding)
+                                        @CarryDisabled(cellBinding)
                                         @if (cellError is not null)
                                         {
                                             <p id="@($"{cellId}-error")" class="m-0 text-[11px] font-medium text-(--klyroo-error-text)" data-slot="form-array-cell-error">@cellError</p>
                                         }
                                     </div>
+                                }
+                                @if (Posts)
+                                {
+                                    <input type="hidden" name="@FormPostNames.Cell(field.Key, idx, FormPostNames.RowOrigin)" value="@FormPostMarkup.RowOrigin(form, field.Key, item)" />
+                                    @FormPostMarkup.CarryCells(form, field, idx, item, (field.Fields ?? []).Where(c => !cells.Contains(c)))
                                 }
                             </div>
                             <button type="button"
@@ -540,7 +598,8 @@
                                     aria-label="@Texts.RemoveItem(idx + 1)"
                                     disabled="@disabled"
                                     data-slot="form-array-remove"
-                                    @onclick="@(() => RemoveRow(form, field, idx))">
+                                    @onclick="@(() => RemoveRow(form, field, idx))"
+                                    @attributes="@PostAction($"remove|{field.Key}|{idx}")">
                                 ✕
                             </button>
                         </div>
@@ -578,6 +637,7 @@
             case FormFieldKind.Textarea:
                 return @<div class="flex items-start gap-1.5">
                     <textarea id="@b.Id"
+                              name="@b.Name"
                               rows="3"
                               autocomplete="@field.Autocomplete"
                               inputmode="@field.InputMode"
@@ -604,18 +664,21 @@
                     <div class="flex items-center gap-1.5">
                         <div class="relative flex flex-1 items-center">
                             <input id="@b.Id"
+                                   name="@b.Name"
                                    type="@(revealed ? "text" : "password")"
                                    autocomplete="@field.Autocomplete"
                                    inputmode="@field.InputMode"
                                    disabled="@b.Disabled"
                                    maxlength="@field.MaxLength"
                                    placeholder="@field.Placeholder"
-                                   value="@strVal"
+                                   value="@(b.Name is null ? strVal : null)"
                                    aria-invalid="@invalid" aria-required="@required" aria-describedby="@(Join(b.DescribedBy, requirementsId))"
                                    class="@(InputClass(b.Error, "pe-14"))"
                                    data-slot="@b.Slot"
                                    @oninput="@(e => b.Set(e.Value?.ToString()))"
                                    @onblur="@b.Blur" />
+                            @if (b.Name is null)
+                            {
                             <button type="button"
                                     class="absolute end-1.5 inline-flex min-h-6 min-w-6 items-center justify-center rounded-(--klyroo-radius) px-2 py-0.5 text-[11px] font-medium text-(--klyroo-text-muted) hover:text-(--klyroo-text)"
                                     aria-label="@(revealed ? Texts.HidePassword : Texts.ShowPassword)"
@@ -623,6 +686,7 @@
                                     @onclick="@(() => TogglePasswordReveal(b.Id))">
                                 @(revealed ? Texts.Hide : Texts.Show)
                             </button>
+                            }
                         </div>
                         @if (field.Clearable && strVal.Length > 0)
                         {
@@ -649,6 +713,7 @@
             case FormFieldKind.Number:
                 return @<div class="flex items-center gap-1.5">
                     <input id="@b.Id"
+                           name="@b.Name"
                            type="number"
                            min="@field.Min?.ToString(CultureInfo.InvariantCulture)"
                            max="@field.Max?.ToString(CultureInfo.InvariantCulture)"
@@ -674,6 +739,7 @@
                 var shownText = shown.ToString(CultureInfo.InvariantCulture);
                 return @<div class="flex items-center gap-3">
                     <input id="@b.Id"
+                           name="@b.Name"
                            type="range"
                            min="@field.Min?.ToString(CultureInfo.InvariantCulture)"
                            max="@field.Max?.ToString(CultureInfo.InvariantCulture)"
@@ -692,7 +758,10 @@
             case FormFieldKind.Switch:
                 var isChecked = b.Value is true;
                 return @<label for="@b.Id" class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-(--klyroo-text) max-sm:min-h-11 max-sm:text-sm">
+                    @Marker(b.Name, "false")
                     <input id="@b.Id"
+                           name="@b.Name"
+                           value="@(b.Name is null ? null : "true")"
                            type="checkbox"
                            role="@(field.Kind == FormFieldKind.Switch ? "switch" : null)"
                            checked="@isChecked"
@@ -724,6 +793,7 @@
                 var options = form.GetFieldOptions(field);
                 return @<div class="flex items-center gap-1.5">
                     <select id="@b.Id"
+                            name="@b.Name"
                             disabled="@b.Disabled"
                             value="@strVal"
                             aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
@@ -763,6 +833,7 @@
                 var listId = $"{b.Id}-options";
                 return @<div class="flex items-center gap-1.5">
                     <input id="@b.Id"
+                           name="@b.Name"
                            type="text"
                            list="@listId"
                            autocomplete="off"
@@ -793,7 +864,7 @@
                 var end = range.Count > 1 ? range[1] : "";
                 return @<div id="@b.Id" role="group" aria-labelledby="@b.LabelledBy" aria-describedby="@b.DescribedBy"
                              class="flex flex-wrap items-center gap-2" data-slot="@b.Slot" data-control="date-range">
-                    <input id="@($"{b.Id}-start")" type="date" aria-label="@Texts.StartDate"
+                    <input id="@($"{b.Id}-start")" name="@b.Name" type="date" aria-label="@Texts.StartDate"
                            disabled="@b.Disabled" value="@start" max="@(end.Length > 0 ? end : null)"
                            aria-invalid="@invalid" aria-required="@required"
                            class="@(InputClass(b.Error, "flex-1"))"
@@ -801,7 +872,7 @@
                            @oninput="@(e => b.Set(ToRange(e.Value?.ToString(), RangePart(b.Current(), 1))))"
                            @onblur="@b.Blur" />
                     <span aria-hidden="true" class="text-xs text-(--klyroo-text-muted)">–</span>
-                    <input id="@($"{b.Id}-end")" type="date" aria-label="@Texts.EndDate"
+                    <input id="@($"{b.Id}-end")" name="@b.Name" type="date" aria-label="@Texts.EndDate"
                            disabled="@b.Disabled" value="@end" min="@(start.Length > 0 ? start : null)"
                            aria-invalid="@invalid" aria-required="@required"
                            class="@(InputClass(b.Error, "flex-1"))"
@@ -814,6 +885,7 @@
                 var max = Math.Max(1, (int)Math.Round(field.Max ?? 5));
                 var current = TryDouble(b.Value, out var r) ? (int)Math.Round(r) : 0;
                 return @<div class="flex items-center gap-1.5">
+                    @Marker(b.Name, "")
                     <div id="@b.Id" role="radiogroup" aria-labelledby="@b.LabelledBy" aria-describedby="@b.DescribedBy"
                          aria-invalid="@invalid" aria-required="@required"
                          class="flex items-center gap-0.5" data-slot="@b.Slot" data-control="rating">
@@ -823,7 +895,7 @@
                             var on = current >= star;
                             <label class="cursor-pointer rounded-(--klyroo-radius) px-0.5 text-lg leading-none has-focus-visible:outline-2 has-focus-visible:outline-(--klyroo-primary) @(on ? "text-(--klyroo-warning-text)" : "text-(--klyroo-text-muted)")"
                                    data-slot="form-rating-star" data-active="@(on ? "true" : "false")">
-                                <input type="radio" class="sr-only" name="@b.Id" value="@star"
+                                <input type="radio" class="sr-only" name="@(b.Name ?? b.Id)" value="@star"
                                        checked="@(current == star)" disabled="@b.Disabled"
                                        aria-label="@Texts.RatingStar(star, max)"
                                        @onchange="@(() => b.Commit(star))"
@@ -862,6 +934,7 @@
                 var hasLength = field.Kind is FormFieldKind.Text or FormFieldKind.PhoneNumber or FormFieldKind.OneTimeCode;
                 return @<div class="flex items-center gap-1.5">
                     <input id="@b.Id"
+                           name="@b.Name"
                            type="@inputType"
                            autocomplete="@(field.Autocomplete ?? autocomplete)"
                            inputmode="@(field.InputMode ?? inputMode)"
@@ -882,7 +955,8 @@
         }
     }
 
-    private RenderFragment ClearButton(ControlBinding b, object? cleared) =>
+    // Without script a clear button could only post the whole form: a posting form leaves it out, the input is cleared by hand.
+    private RenderFragment ClearButton(ControlBinding b, object? cleared) => b.Name is not null ? _ => { } :
         @<button type="button"
                  class="@ClearButtonClass"
                  aria-label="@Texts.ClearField(b.Field.Label ?? b.Field.Key)"
@@ -901,6 +975,7 @@
                      aria-labelledby="@b.LabelledBy" aria-describedby="@b.DescribedBy"
                      aria-invalid="@(b.Error is not null ? "true" : null)" aria-required="@(!multiple && b.Required ? "true" : null)"
                      class="flex flex-col gap-2" data-slot="@b.Slot" data-control="@(multiple ? "checkbox-list" : "radio-list")">
+            @Marker(b.Name, "")
             @foreach (var (group, groupItems) in groups)
             {
                 <div class="flex flex-wrap gap-x-4 gap-y-2" role="@(group is null ? null : "group")" aria-label="@group" data-slot="form-option-group">
@@ -917,7 +992,7 @@
                         <label for="@optId" class="inline-flex cursor-pointer items-start gap-2 text-xs max-sm:min-h-11 max-sm:items-center max-sm:text-sm" data-slot="form-option" data-value="@opt.Value">
                             @if (multiple)
                             {
-                                <input id="@optId" type="checkbox" value="@opt.Value"
+                                <input id="@optId" type="checkbox" name="@b.Name" value="@opt.Value"
                                        checked="@isOn" disabled="@(b.Disabled || opt.Disabled)"
                                        aria-describedby="@optDescriptionId"
                                        class="mt-0.5 size-4 shrink-0 accent-(--klyroo-primary) max-sm:mt-0 max-sm:size-5"
@@ -926,7 +1001,7 @@
                             }
                             else
                             {
-                                <input id="@optId" type="radio" name="@b.Id" value="@opt.Value"
+                                <input id="@optId" type="radio" name="@(b.Name ?? b.Id)" value="@opt.Value"
                                        checked="@isOn" disabled="@(b.Disabled || opt.Disabled)"
                                        aria-describedby="@optDescriptionId"
                                        class="mt-0.5 size-4 shrink-0 accent-(--klyroo-primary) max-sm:mt-0 max-sm:size-5"
@@ -976,11 +1051,14 @@
     {
         var files = FilesOf(b.Value);
         var version = Ui.FileInputVersions.GetValueOrDefault(b.Id);
+        // A posting form sends the files under kf-files[key] (not in a cell of a list); the empty text of the same name makes the files bind.
+        var fileName = b.Name is not null && !b.IsCell ? FormPostNames.File(field.Key) : null;
         var invalid = b.Error is not null ? "true" : null;
         return @<div class="flex flex-col gap-1.5" data-control="file">
+            @Marker(fileName, "")
             <label class="@($"inline-flex w-fit cursor-pointer items-center rounded-(--klyroo-radius) border {(b.Error is not null ? "border-(--klyroo-error)" : "border-(--klyroo-border-accented)")} bg-(--klyroo-bg) px-3.5 h-9 text-xs font-semibold text-(--klyroo-text) hover:bg-(--klyroo-bg-muted) has-focus-visible:outline-2 has-focus-visible:outline-(--klyroo-primary) {(b.Disabled ? "opacity-50" : "")}")"
                    data-slot="form-file-picker">
-                <InputFile @key="version" id="@b.Id" class="sr-only"
+                <InputFile @key="version" id="@b.Id" class="sr-only" name="@fileName"
                            multiple="@field.Multiple" accept="@field.Accept" disabled="@b.Disabled"
                            aria-invalid="@invalid" aria-required="@(b.Required ? "true" : null)" aria-describedby="@b.DescribedBy"
                            data-slot="@b.Slot"
@@ -1000,12 +1078,15 @@
                         <li class="flex items-center gap-2 text-xs" data-slot="form-file" data-name="@file.Name">
                             <span class="min-w-0 truncate text-(--klyroo-text)">@file.Name</span>
                             <span class="shrink-0 text-[11px] text-(--klyroo-text-muted)">@b.Engine.Messages.FileSize(file.Size)</span>
+                            @if (b.Name is null)
+                            {
                             <button type="button"
                                     class="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] text-(--klyroo-text-muted) hover:text-(--klyroo-text) disabled:opacity-50"
                                     aria-label="@Texts.RemoveFile(file.Name)"
                                     disabled="@b.Disabled"
                                     data-slot="form-file-remove"
                                     @onclick="@(() => RemoveFile(field, b, chosen))">✕</button>
+                            }
                         </li>
                     }
                 </ul>
@@ -1038,10 +1119,10 @@
             {
                 if (tooMany || file.Size > budget - read)
                 {
-                    picked.Add(Unread(file, "it is beyond the limits of the field"));
+                    picked.Add(FormPostMarkup.Unread(file, "it is beyond the limits of the field"));
                     continue;
                 }
-                var value = await ReadAsync(file, limit);
+                var value = await FormPostMarkup.ReadAsync(file, limit);
                 if (file.Size <= limit) read += file.Size;
                 picked.Add(value);
             }
@@ -1053,22 +1134,6 @@
             return;
         }
         b.Commit(field.Multiple ? picked : picked[0]);
-    }
-
-    private static async Task<FormFileValue> ReadAsync(IBrowserFile file, long limit)
-    {
-        if (file.Size > limit) return Unread(file, $"it is larger than the limit of {limit} bytes");
-        await using var stream = file.OpenReadStream(limit);
-        using var buffer = new MemoryStream(checked((int)Math.Min(file.Size, limit)));
-        await stream.CopyToAsync(buffer);
-        var bytes = buffer.ToArray();
-        return new FormFileValue(file.Name, bytes.Length, file.ContentType, _ => ValueTask.FromResult<Stream>(new MemoryStream(bytes, writable: false)), file.LastModified);
-    }
-
-    private static FormFileValue Unread(IBrowserFile file, string reason)
-    {
-        var name = file.Name;
-        return new FormFileValue(name, file.Size, file.ContentType, _ => throw new InvalidOperationException($"'{name}' was not read: {reason}."), file.LastModified);
     }
 
     // The browser input keeps showing its selection and does not fire change for the same file again, so a removal gives it a new identity.
@@ -1087,6 +1152,21 @@
     private RenderFragment RenderTags(FieldNode field, ControlBinding b)
     {
         var tags = AsStringList(b.Value);
+        // Without script the tags are typed in one text input, comma separated.
+        if (b.Name is not null)
+        {
+            return @<div class="flex flex-col gap-1.5" data-control="tags">
+                <input id="@b.Id"
+                       name="@b.Name"
+                       type="text"
+                       disabled="@b.Disabled"
+                       placeholder="@(field.Placeholder ?? Texts.TagPlaceholder)"
+                       value="@string.Join(", ", tags)"
+                       aria-invalid="@(b.Error is not null ? "true" : null)" aria-required="@(b.Required ? "true" : null)" aria-describedby="@b.DescribedBy"
+                       class="@(InputClass(b.Error))"
+                       data-slot="@b.Slot" />
+            </div>;
+        }
         var draft = Ui.Drafts.GetValueOrDefault(b.Id, "");
         return @<div class="flex flex-col gap-1.5" data-control="tags">
             @if (tags.Count > 0)

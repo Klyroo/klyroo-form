@@ -1,0 +1,21 @@
+@page "/purchase"
+@inject Store Store
+@inject NavigationManager Navigation
+
+<KlyFormEngine TModel="Purchase" Schema="Schema" Model="_model" OnSave="SaveAsync" OnSubmit="Submitted" FormName="purchase" />
+
+@code {
+    private static readonly FormSchema<Purchase> Schema = PurchaseForm.Create();
+
+    // A new request loads the stored purchase, as a page would read it from a database.
+    private readonly Purchase _model = PurchaseForm.Sample();
+
+    private Task<bool> SaveAsync(Purchase purchase, CancellationToken cancellationToken)
+    {
+        Store.Saved.Add(purchase);
+        return Task.FromResult(true);
+    }
+
+    // Post, redirect, get: once the form is saved and clean, the page moves on.
+    private void Submitted(Purchase purchase) => Navigation.NavigateTo("/done");
+}

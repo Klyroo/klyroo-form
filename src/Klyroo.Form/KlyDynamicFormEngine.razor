@@ -2,16 +2,20 @@
 @inherits KlyComponentBase
 @implements IAsyncDisposable
 
-@if (EffectiveController is { } form)
-{
-    <FormShell Engine="@form.Engine" Templates="@FieldTemplates" Shell="@Shell" SubmitLabel="@SubmitLabel" ShowReset="@ShowReset"
-               Submit="@SubmitAction" Cancel="@CancelAction" Class="@Class" @attributes="AdditionalAttributes" />
-}
+@Content
 
 @code {
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 
     private DynamicFormController? _internalController;
+
+    private RenderFragment Content => @<text>
+        @if (EffectiveController is { } form)
+        {
+            <FormShell Engine="@form.Engine" Templates="@FieldTemplates" Shell="@Shell" SubmitLabel="@SubmitLabel" ShowReset="@ShowReset"
+                       Submit="@SubmitAction" Cancel="@CancelAction" FormName="@FormName" Enhance="@Enhance" Class="@Class" @attributes="AdditionalAttributes" />
+        }
+    </text>;
 
     /// <summary>The controller to render. Use it when you need to read or change the form from code. Takes precedence over <see cref="Schema"/>.</summary>
     [Parameter] public DynamicFormController? Form { get; set; }
@@ -43,6 +47,12 @@
     /// <summary>Called with the current output when the user presses Cancel or the close button. When bound, the Cancel button is shown.</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, object?>> OnCancel { get; set; }
 
+
+    /// <summary>The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page (<c>method="post"</c>, an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit calls <see cref="OnSave"/>, then <see cref="OnSubmit"/>, which may redirect with <c>NavigationManager.NavigateTo</c> (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script.</summary>
+    [Parameter] public string? FormName { get; set; }
+
+    /// <summary>Posts the form with the enhanced navigation of Blazor (<c>data-enhance</c>) when it posts from static server rendering: the page is updated in place instead of loaded again. The default is <c>false</c>.</summary>
+    [Parameter] public bool Enhance { get; set; }
 
     /// <summary>The controller in use: <see cref="Form"/> if set, otherwise the one the component created from <see cref="Schema"/>.</summary>
     public DynamicFormController? EffectiveController => Form ?? _internalController;

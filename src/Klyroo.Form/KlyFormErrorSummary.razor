@@ -29,6 +29,11 @@
                         {
                             <span class="text-(--klyroo-error-text)">@entry.Message</span>
                         }
+                        else if (FormUiState.For(engine).Posts)
+                        {
+                            @* Without script a link moves to the field (a field in a tab that is not open has no element to move to). *@
+                            <a href="@($"#{target}")" class="text-(--klyroo-error-text) underline" data-slot="form-error-summary-link">@Describe(engine, entry)</a>
+                        }
                         else
                         {
                             <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-start text-(--klyroo-error-text) underline"

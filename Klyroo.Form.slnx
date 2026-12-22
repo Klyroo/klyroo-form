@@ -5,6 +5,7 @@
     <Project Path="src/Klyroo.Form.DataAnnotations/Klyroo.Form.DataAnnotations.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Klyroo.Form.Server.Tests/Klyroo.Form.Server.Tests.csproj" />
     <Project Path="tests/Klyroo.Form.Tests/Klyroo.Form.Tests.csproj" />
   </Folder>
   <Folder Name="/examples/">
