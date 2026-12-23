@@ -9,8 +9,10 @@ namespace Klyroo.Form;
 /// <c>ValidationMessage</c> and <c>ValidationSummary</c> show them. A field an input reports with <see cref="EditContext.NotifyFieldChanged"/> is read back
 /// into the form: the new value of the member of the model when the field is bound to one, and the field is marked touched, which validates it as the user
 /// leaving it would. <c>ValidateAsync</c> of the edit context (on .NET 11, so the submit of an <c>EditForm</c>) validates the whole form as a submit does,
-/// waiting for its asynchronous rules; on .NET 10, where the edit context validates synchronously, <see cref="ValidateAsync(CancellationToken)"/> does. The components create one when you set their
-/// <c>EditContext</c> or <c>CascadeEditContext</c> parameter; create one yourself with <see cref="Attach(EditContext, IFormRuntime)"/> for a controller you render another way.
+/// waiting for its asynchronous rules; on .NET 10, where the edit context validates synchronously, <see cref="ValidateAsync(CancellationToken)"/> does.
+/// On .NET 11 the edit context also shows the asynchronous check of a field as pending while it runs, and as faulted when a rule threw. The components
+/// create one when you set their <c>EditContext</c> or <c>CascadeEditContext</c> parameter; create one yourself with
+/// <see cref="Attach(EditContext, IFormRuntime)"/> for a controller you render another way.
 /// </summary>
 /// <remarks>
 /// A field is named as <see cref="FieldIdentifier.Create{TField}"/> names the member it is bound to: <c>() =&gt; model.Address.City</c> is the member
@@ -29,6 +31,13 @@ public sealed class FormEditContext : IDisposable
     private Dictionary<FieldIdentifier, string[]> _shown = [];
     private Dictionary<FieldIdentifier, string>? _paths;
     private bool _disposed;
+#if NET11_0_OR_GREATER
+    // Ends the checks the edit context tracks for the form when the tie goes, so none stays pending.
+    private readonly TaskCompletionSource _untied = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // The fields whose last check the edit context shows as faulted.
+    private readonly HashSet<string> _faulted = new(StringComparer.Ordinal);
+#endif
 
     private FormEditContext(EditContext editContext, IFormRuntime form, Func<Action, Task>? dispatch)
     {
@@ -41,6 +50,9 @@ public sealed class FormEditContext : IDisposable
         editContext.OnFieldChanged += OnFieldChanged;
         editContext.OnValidationRequested += OnValidationRequested;
         form.Changed += OnFormChanged;
+#if NET11_0_OR_GREATER
+        _engine.AsyncCheckChanged += OnAsyncCheckChanged;
+#endif
         Sync();
     }
 
@@ -124,6 +136,10 @@ public sealed class FormEditContext : IDisposable
         if (_disposed) return;
         _disposed = true;
         Form.Changed -= OnFormChanged;
+#if NET11_0_OR_GREATER
+        _engine.AsyncCheckChanged -= OnAsyncCheckChanged;
+        _untied.TrySetResult();
+#endif
         EditContext.OnFieldChanged -= OnFieldChanged;
         EditContext.OnValidationRequested -= OnValidationRequested;
         EditContext.Properties.Remove(PropertyKey);
@@ -175,6 +191,38 @@ public sealed class FormEditContext : IDisposable
         {
             throw new InvalidOperationException("The form is not valid but has no message to show: a value changed while its asynchronous rules checked it, each time they ran.");
         }
+    }
+#endif
+
+#if NET11_0_OR_GREATER
+    private void OnAsyncCheckChanged(string path, Task<Exception?>? outcome)
+    {
+        if (_dispatch is null) Track(path, outcome);
+        else _ = _dispatch(() => Track(path, outcome));
+    }
+
+    // The check of a field is registered with the edit context, which shows it as pending (IsValidationPending, the "pending" class of an input) until it
+    // ends and as faulted when a rule threw. A field left with no check drops a fault shown for the last one.
+    private void Track(string path, Task<Exception?>? outcome)
+    {
+        if (_disposed) return;
+        bool faulted;
+        lock (_faulted) faulted = _faulted.Remove(path);
+        if (outcome is null)
+        {
+            if (faulted) EditContext.RegisterAsyncFieldValidator(FieldIdentifierFor(path), _ => Task.CompletedTask);
+            return;
+        }
+        EditContext.RegisterAsyncFieldValidator(FieldIdentifierFor(path), token => WaitForCheckAsync(path, outcome, token));
+    }
+
+    private async Task WaitForCheckAsync(string path, Task<Exception?> outcome, CancellationToken cancellationToken)
+    {
+        // The edit context cancels the token when it replaces the check (a newer one, a validation of the whole form): the run of the form goes on.
+        var ended = await Task.WhenAny(outcome, _untied.Task).WaitAsync(cancellationToken);
+        if (ended != outcome || await outcome is not { } fault || _disposed) return;
+        lock (_faulted) _faulted.Add(path);
+        throw new InvalidOperationException($"An asynchronous rule of '{path}' failed.", fault);
     }
 #endif
 

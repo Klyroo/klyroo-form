@@ -212,11 +212,11 @@ public sealed class EditContextAsyncRuleTests : BunitContext
         var cut = Render(model, checks.Schema(), Message(() => model.Customer, "customer"));
         var editContext = cut.Instance.EffectiveEditContext!;
         var customer = FieldIdentifier.Create(() => model.Customer);
-        var input = () => cut.Find("[data-form-field=Customer] input");
+        Task Type(string text) => cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Input(text));
 
-        input().Input("first");
-        input().Blur();
-        input().Input("second");
+        await Type("first");
+        await cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Blur());
+        await Type("second");
         cut.WaitForAssertion(() => Assert.Equal(["first", "second"], checks.Asked));
 
         await cut.InvokeAsync(() => checks.Answer("first").SetResult("First is taken"));
@@ -226,8 +226,88 @@ public sealed class EditContextAsyncRuleTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal(["Second is taken"], editContext.GetValidationMessages(customer)));
 
         // A new value clears the answer for the old one.
-        input().Input("third");
-        cut.WaitForAssertion(() => Assert.Empty(cut.Find("#customer").TextContent.Trim()));
+        await Type("third");
         Assert.Empty(editContext.GetValidationMessages(customer));
+        cut.WaitForAssertion(() => Assert.Empty(cut.Find("#customer").TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task The_edit_context_shows_a_field_as_pending_while_its_rule_checks_it()
+    {
+        var checks = new Checks();
+        var model = new Purchase();
+        var cut = Render(model, checks.Schema());
+        var editContext = cut.Instance.EffectiveEditContext!;
+        var customer = FieldIdentifier.Create(() => model.Customer);
+        Assert.False(editContext.IsValidationPending(customer));
+
+        await cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Input("taken"));
+        await cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Blur());
+
+        Assert.True(editContext.IsValidationPending(customer));
+        Assert.Contains("pending", editContext.FieldCssClass(customer));
+
+        await cut.InvokeAsync(() => checks.Answer("taken").SetResult("Already taken"));
+        await WaitUntil(() => !editContext.IsValidationPending(customer));
+        Assert.Equal(["Already taken"], editContext.GetValidationMessages(customer));
+        Assert.Contains("invalid", editContext.FieldCssClass(customer));
+    }
+
+    [Fact]
+    public async Task A_rule_that_throws_in_the_background_shows_the_field_as_faulted_until_it_changes()
+    {
+        var calls = 0;
+        var schema = FormSchema.For<Purchase>(s => s.Field(m => m.Customer, f => f.RuleAsync(async (_, _, _) =>
+        {
+            calls++;
+            await Task.Yield();
+            throw new HttpRequestException("The service is down");
+        })));
+        var model = new Purchase();
+        var cut = Render(model, schema);
+        var editContext = cut.Instance.EffectiveEditContext!;
+        var customer = FieldIdentifier.Create(() => model.Customer);
+
+        await cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Input("anyone"));
+        await cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Blur());
+        await WaitUntil(() => editContext.IsValidationFaulted(customer));
+        Assert.Empty(editContext.GetValidationMessages(customer));
+
+        // Emptied, the field has nothing to check: the fault of the last check goes.
+        await cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Input(""));
+        Assert.False(editContext.IsValidationFaulted(customer));
+        Assert.False(editContext.IsValidationPending(customer));
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task Untying_ends_the_checks_the_edit_context_shows_and_writes_no_late_answer()
+    {
+        var checks = new Checks();
+        var model = new Purchase();
+        using var controller = new FormController<Purchase>(checks.Schema(), model);
+        var editContext = new EditContext(model);
+        var customer = FieldIdentifier.Create(() => model.Customer);
+        var tie = FormEditContext.Attach(editContext, controller);
+
+        controller.Engine.SetValue("Customer", "taken", markTouched: true);
+        Assert.True(editContext.IsValidationPending(customer));
+
+        tie.Dispose();
+        await WaitUntil(() => !editContext.IsValidationPending(customer));
+
+        // The check of the controller goes on, and its answer stays in the controller.
+        Assert.True(controller.HasPendingValidation);
+        checks.Answer("taken").SetResult("Already taken");
+        await WaitUntil(() => !controller.HasPendingValidation);
+        Assert.Equal("Already taken", controller.Engine.Errors["Customer"]);
+        Assert.Empty(editContext.GetValidationMessages());
+    }
+
+    // Polls on the dispatcher: the state of the edit context settles without a render of the form.
+    private async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 300 && !await Renderer.Dispatcher.InvokeAsync(condition); i++) await Task.Delay(10, Ct);
+        Assert.True(await Renderer.Dispatcher.InvokeAsync(condition));
     }
 }

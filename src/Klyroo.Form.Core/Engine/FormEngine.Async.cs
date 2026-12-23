@@ -6,6 +6,11 @@ internal sealed partial class FormEngine
 
     internal bool IsValidating(string path) => _pendingValidations.ContainsKey(path);
 
+    // Raised when the asynchronous rules of a field start on a value, with a task that ends when they do: with the exception a rule threw, or null when they
+    // answered or were cancelled. Raised with no task when the field is left with no check of its value running (an edit to an empty value, a reset), so a
+    // listener can drop what it showed for the last one. Raised on the thread of the change.
+    internal event Action<string, Task<Exception?>?>? AsyncCheckChanged;
+
     internal async Task<bool> ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default)
     {
         var valid = Validate(currentStepOnly);
@@ -139,6 +144,8 @@ internal sealed partial class FormEngine
         public TaskCompletionSource SkipDebounce { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource DoneSource { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task Done => DoneSource.Task;
+        // What the run reports through AsyncCheckChanged: the exception a rule threw, else null.
+        public TaskCompletionSource<Exception?> Outcome { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     // Runs the rules of a field now, for submission, and records the result for the value they saw.
@@ -147,6 +154,12 @@ internal sealed partial class FormEngine
         CancelPendingValidation(field.Key);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _pendingValidations[field.Key] = cts;
+        TaskCompletionSource<Exception?>? outcome = null;
+        if (AsyncCheckChanged is { } listener)
+        {
+            outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            listener(field.Key, outcome.Task);
+        }
         Changed?.Invoke();
         var dependencies = DependencyValues(field);
         try
@@ -160,8 +173,15 @@ internal sealed partial class FormEngine
             // An edit or a reset replaced this run; ValidateAsync notices the missing result and runs the rule again. A cancellation the rule raised on its
             // own (the timeout of an HTTP client) is a failure of the rule and reaches the caller, like any other exception.
         }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A rule failed: the listener is told, and the exception reaches the caller.
+            outcome?.TrySetResult(ex);
+            throw;
+        }
         finally
         {
+            outcome?.TrySetResult(null);
             if (_pendingValidations.TryGetValue(field.Key, out var current) && ReferenceEquals(current, cts))
             {
                 _pendingValidations.Remove(field.Key);
@@ -198,7 +218,15 @@ internal sealed partial class FormEngine
             }
         }
         previous?.Cancel();
-        if (cts is not null && run is not null) _ = RunInBackgroundAsync(field, value, cts, run);
+        if (cts is not null && run is not null)
+        {
+            _ = RunInBackgroundAsync(field, value, cts, run);
+            AsyncCheckChanged?.Invoke(field.Key, run.Outcome.Task);
+        }
+        else
+        {
+            AsyncCheckChanged?.Invoke(field.Key, null);
+        }
     }
 
     private async Task RunInBackgroundAsync(FieldNode field, object? value, CancellationTokenSource cts, BackgroundRun run)
@@ -223,12 +251,14 @@ internal sealed partial class FormEngine
         {
             // A newer run or a reset replaced this one.
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // The service is unreachable, say: the value stays unchecked, and submission runs the rule again and reports the failure to its caller.
+            run.Outcome.TrySetResult(ex);
         }
         finally
         {
+            run.Outcome.TrySetResult(null);
             var current = _pendingValidations.TryGetValue(field.Key, out var registered) && ReferenceEquals(registered, cts);
             if (current) _pendingValidations.Remove(field.Key);
             if (_backgroundRuns.TryGetValue(field.Key, out var latest) && ReferenceEquals(latest, run)) _backgroundRuns.Remove(field.Key);
@@ -244,6 +274,7 @@ internal sealed partial class FormEngine
         {
             cts.Cancel();
         }
+        AsyncCheckChanged?.Invoke(key, null);
     }
 
     private bool _disposed;
@@ -259,5 +290,11 @@ internal sealed partial class FormEngine
     private void CancelAllPendingValidations()
     {
         foreach (var key in _pendingValidations.Keys.ToList()) CancelPendingValidation(key);
+        if (AsyncCheckChanged is null) return;
+        // The fields whose last check ended (and failed) are left with none too.
+        foreach (var field in AllFields)
+        {
+            if (field.AsyncValidators is { Count: > 0 }) AsyncCheckChanged.Invoke(field.Key, null);
+        }
     }
 }
