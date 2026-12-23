@@ -75,7 +75,7 @@ public sealed class EditContextAsyncRuleTests : BunitContext
 
         var pass = cut.InvokeAsync(() => editContext.ValidateAsync(Ct));
 
-        cut.WaitForAssertion(() => Assert.Equal(["taken"], checks.Asked));
+        await WaitUntil(() => checks.Asked.SequenceEqual(["taken"]));
         Assert.False(pass.IsCompleted);
         await cut.InvokeAsync(() => checks.Answer("taken").SetResult("Already taken"));
 
@@ -93,7 +93,7 @@ public sealed class EditContextAsyncRuleTests : BunitContext
         var editContext = cut.Instance.EffectiveEditContext!;
 
         var pass = cut.InvokeAsync(() => editContext.ValidateAsync(Ct));
-        cut.WaitForAssertion(() => Assert.Single(checks.Asked));
+        await WaitUntil(() => checks.Asked.Count == 1);
         await cut.InvokeAsync(() => checks.Answer("free").SetResult(null));
 
         Assert.True(await pass);
@@ -116,7 +116,7 @@ public sealed class EditContextAsyncRuleTests : BunitContext
             .Add(x => x.ChildContent, (RenderFragment<EditContext>)(_ => Message(() => model.Customer, "customer"))));
 
         var submit = cut.Find("form").SubmitAsync();
-        cut.WaitForAssertion(() => Assert.Single(checks.Asked));
+        await WaitUntil(() => checks.Asked.Count == 1);
         Assert.Empty(outcomes);
         await cut.InvokeAsync(() => checks.Answer("taken").SetResult("Already taken"));
         await submit;
@@ -157,7 +157,7 @@ public sealed class EditContextAsyncRuleTests : BunitContext
 #pragma warning disable CS0618 // Obsolete on .NET 11 in favour of ValidateAsync.
         Assert.True(await cut.InvokeAsync(editContext.Validate));
 #pragma warning restore CS0618
-        cut.WaitForAssertion(() => Assert.Equal(["taken"], checks.Asked));
+        await WaitUntil(() => checks.Asked.SequenceEqual(["taken"]));
 
         await cut.InvokeAsync(() => checks.Answer("taken").SetResult("Already taken"));
         cut.WaitForAssertion(() => Assert.Equal("Already taken", cut.Find("#customer").TextContent.Trim()));
@@ -217,7 +217,7 @@ public sealed class EditContextAsyncRuleTests : BunitContext
         await Type("first");
         await cut.InvokeAsync(() => cut.Find("[data-form-field=Customer] input").Blur());
         await Type("second");
-        cut.WaitForAssertion(() => Assert.Equal(["first", "second"], checks.Asked));
+        await WaitUntil(() => checks.Asked.SequenceEqual(["first", "second"]));
 
         await cut.InvokeAsync(() => checks.Answer("first").SetResult("First is taken"));
         Assert.Empty(editContext.GetValidationMessages(customer));
