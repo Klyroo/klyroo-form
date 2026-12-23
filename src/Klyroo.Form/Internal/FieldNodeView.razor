@@ -169,7 +169,10 @@ else if (Engine is not null && Node is { } hidden && Posts)
         var errorId = error is null ? null : $"{fieldId}-error";
         var showLabel = !string.IsNullOrEmpty(field.Label) && !HasInlineLabel(field.Kind);
         var showReset = field.DirtyCheck && isDirty && !Posts;
-        var showHeader = showLabel || !string.IsNullOrEmpty(field.Hint) || showReset;
+        // A field with asynchronous rules keeps a status element in its header whether a check runs or not, one line high, so starting or ending a check
+        // never moves what is below the field (a submit button pressed as the field is left would move under the pointer and lose the click).
+        var checksAsync = field.AsyncValidators is { Count: > 0 } && !Posts;
+        var showHeader = showLabel || !string.IsNullOrEmpty(field.Hint) || showReset || checksAsync;
         var groupControl = IsGroupControl(field);
         var validating = form.IsValidating(field.Key);
 
@@ -224,6 +227,18 @@ else if (Engine is not null && Node is { } hidden && Posts)
                         }
                     }
                     <div class="ms-auto flex items-center gap-2 text-xs text-(--klyroo-text-muted)">
+                        @if (checksAsync)
+                        {
+                            <span class="inline-flex min-h-4 items-center" role="status" data-slot="form-field-status">
+                                @if (validating)
+                                {
+                                    <span class="inline-flex items-center gap-1.5" data-slot="form-field-pending">
+                                        <span class="size-3 animate-spin rounded-full border-2 border-(--klyroo-border) border-t-(--klyroo-primary)" aria-hidden="true"></span>
+                                        @Texts.Checking
+                                    </span>
+                                }
+                            </span>
+                        }
                         @if (!string.IsNullOrEmpty(field.Hint))
                         {
                             <span data-slot="form-field-hint">@field.Hint</span>
@@ -246,14 +261,6 @@ else if (Engine is not null && Node is { } hidden && Posts)
 
             @RenderControl(form, field, binding)
             @CarryDisabled(binding)
-
-            @if (validating)
-            {
-                <span class="inline-flex items-center gap-1.5 text-xs text-(--klyroo-text-muted)" data-slot="form-field-pending">
-                    <span class="size-3 animate-spin rounded-full border-2 border-(--klyroo-border) border-t-(--klyroo-primary)" aria-hidden="true"></span>
-                    @Texts.Checking
-                </span>
-            }
 
             @if (field.OnCreateOption is not null && field.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete && !Posts)
             {

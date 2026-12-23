@@ -415,6 +415,40 @@ public sealed class AsyncValidationTests : BunitContext
         });
     }
 
+    // The slots of a field outside its status element, in document order: what decides where the field and what follows it sit.
+    private static string[] Layout(AngleSharp.Dom.IElement field) =>
+        field.QuerySelectorAll("[data-slot]").Where(e => e.Closest("[data-slot=form-field-status]") is null || e.GetAttribute("data-slot") == "form-field-status")
+            .Select(e => e.GetAttribute("data-slot")!).ToArray();
+
+    [Theory]
+    [InlineData("Username")]
+    [InlineData(null)]
+    public async Task Starting_and_ending_a_check_never_moves_what_follows_the_field(string? label)
+    {
+        var gate = new Gate();
+        var form = Form(new DynamicFieldSchema { Key = "username", Label = label, AsyncValidators = [gate.Rule(null)] }, new DynamicFieldSchema { Key = "next", Label = "Next", Kind = FormFieldKind.Text });
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, form));
+        var field = () => cut.Find("[data-form-field=username]");
+        var idle = Layout(field());
+        var status = field().QuerySelector("[data-slot=form-field-status]");
+        Assert.NotNull(status);
+        Assert.Equal("status", status.GetAttribute("role"));
+        Assert.Empty(status.TextContent.Trim());
+
+        await cut.Find("[id$='-username']").InputAsync("ada");
+        await cut.Find("[id$='-username']").BlurAsync();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-slot=form-field-status] [data-slot=form-field-pending]")));
+
+        // The indicator sits in the status element, which was there and one line high before the check: nothing is added above or below the control.
+        Assert.Equal(idle, Layout(field()));
+        Assert.Contains("Checking", field().QuerySelector("[data-slot=form-field-status]")!.TextContent, StringComparison.Ordinal);
+
+        await Until(() => gate.Calls.Count == 1);
+        gate.Release("ada", null);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-slot=form-field-pending]")));
+        Assert.Equal(idle, Layout(field()));
+    }
+
     [Fact]
     public async Task Component_submit_waits_for_the_rule_and_stays_busy()
     {
