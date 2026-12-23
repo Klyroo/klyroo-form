@@ -922,7 +922,7 @@ Set `CascadeEditContext` on the component. It creates an `EditContext` for the m
 - An input that reports a change with `EditContext.NotifyFieldChanged`, as `InputText` and the inputs of other component libraries do, changes the form: the new value of the model member is read into the form and the field is marked touched, so it validates as if the user had left it. `@bind-Value="order.Reference"` writes the model at once; the form writes the model again, all of it, on submit.
 - `EditContext.Validate()` and `ValidateAsync()` validate the whole form, as the submit button does, and return `false` while the form has errors. The rules run once.
 - The edit context is told (`OnValidationStateChanged`) only when a message changes, so typing that changes no error renders nothing more.
-- An asynchronous rule keeps its debounce and cancellation; its message reaches the edit context when the check ends. `ValidateAsync` of the edit context does not wait for it: await `controller.ValidateAsync()` or submit for that.
+- An asynchronous rule keeps its debounce and cancellation; its message reaches the edit context when the check ends, and only for the value it checked. See [Asynchronous rules and the edit context](#asynchronous-rules-and-the-edit-context).
 
 To use your own edit context, for example the one of an `EditForm` around the component, pass it in `EditContext`. Its `Model` should be the model the form edits, for the fields to be named by their members. `EffectiveEditContext` returns the edit context in use. For a controller you render without the components, tie it yourself and dispose the tie with the page:
 
@@ -937,6 +937,22 @@ Things to know:
 - Do not add a `DataAnnotationsValidator`: the rules of the form already run (read them from the attributes with [Klyroo.Form.DataAnnotations](#read-the-rules-from-data-annotations)), and the attributes would be checked twice.
 - A field with no member in the model of the edit context, such as a field of a runtime form, a row added in the form (it has no item until the submit), or a key that is not a member, is named by the model of the edit context and its path: `new FieldIdentifier(model, "lines[2].sku")`. In the runtime mode the model of the edit context is the controller.
 - The form does not call `NotifyFieldChanged` when its own controls change, so `EditContext.IsModified()` only knows about the inputs bound to the edit context. Read `controller.IsDirty` for the form.
+
+### Asynchronous rules and the edit context
+
+On .NET 11, `EditContext.ValidateAsync()` waits for the [asynchronous rules](#check-a-value-against-a-service-while-the-user-types) of the form, as a submit of the form does. The submit of an `EditForm` calls it, so `OnValidSubmit` runs only once the service has answered for the values it submits, and code that validates through the edit context waits the same way:
+
+```csharp
+// The form shows "This username is taken" and its ValidationMessage too, or the account is saved.
+if (await editContext.ValidateAsync())
+{
+    await accounts.SaveAsync(account);
+}
+```
+
+- A run that already checks the current value is joined, and an answer already known is reused, so the service is not called twice for one value.
+- A rule that throws (the service is unreachable) does not reach your code: the edit context contains it, as it does for any validator, so `ValidateAsync()` returns `false` and `editContext.IsValidationFaulted()` is `true`. A value that changes under its rule each time it runs also faults the validation rather than passing it.
+- On .NET 10 the edit context only validates synchronously: an `EditForm` calls `Validate()`, which uses the answers already known. Call `await FormEditContext.Find(editContext)!.ValidateAsync()` in `OnSubmit` (or submit the controller, which waits too) before you save.
 
 ## Post a form from static server rendering
 

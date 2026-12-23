@@ -8,7 +8,8 @@ namespace Klyroo.Form;
 /// other libraries work inside it. The errors the form shows are written to a <see cref="ValidationMessageStore"/> of the edit context, so
 /// <c>ValidationMessage</c> and <c>ValidationSummary</c> show them. A field an input reports with <see cref="EditContext.NotifyFieldChanged"/> is read back
 /// into the form: the new value of the member of the model when the field is bound to one, and the field is marked touched, which validates it as the user
-/// leaving it would. <see cref="EditContext.Validate"/> validates the whole form, as a submit does. The components create one when you set their
+/// leaving it would. <c>ValidateAsync</c> of the edit context (on .NET 11, so the submit of an <c>EditForm</c>) validates the whole form as a submit does,
+/// waiting for its asynchronous rules; on .NET 10, where the edit context validates synchronously, <see cref="ValidateAsync(CancellationToken)"/> does. The components create one when you set their
 /// <c>EditContext</c> or <c>CascadeEditContext</c> parameter; create one yourself with <see cref="Attach(EditContext, IFormRuntime)"/> for a controller you render another way.
 /// </summary>
 /// <remarks>
@@ -100,6 +101,23 @@ public sealed class FormEditContext : IDisposable
     /// <returns><c>true</c> when the identifier names a field or a cell of the form.</returns>
     public bool TryGetPath(in FieldIdentifier field, [NotNullWhen(true)] out string? path) => Paths().TryGetValue(field, out path);
 
+    /// <summary>
+    /// Validates the whole form as a submit does, waiting for its asynchronous rules, and writes its errors to the edit context. On .NET 11,
+    /// <c>ValidateAsync</c> of the edit context does the same; call this on .NET 10, where the edit context only validates synchronously, before you save
+    /// what an <c>EditForm</c> submitted.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait for the asynchronous rules.</param>
+    /// <returns><c>true</c> when the form has no error. An exception an asynchronous rule throws reaches the caller.</returns>
+    /// <exception cref="ObjectDisposedException">The tie was disposed.</exception>
+    public async Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var valid = await _engine.ValidateAsync(currentStepOnly: false, cancellationToken);
+        if (_dispatch is null) Sync();
+        else await _dispatch(Sync);
+        return valid;
+    }
+
     /// <summary>Unties the form and the edit context, and removes the messages written to it.</summary>
     public void Dispose()
     {
@@ -127,9 +145,36 @@ public sealed class FormEditContext : IDisposable
 
     private void OnValidationRequested(object? sender, ValidationRequestedEventArgs e)
     {
+#if NET11_0_OR_GREATER
+        // ValidateAsync of the edit context awaits the validation of the form with its asynchronous rules. The synchronous Validate refuses async work by
+        // throwing (whether the request is async is not public): the form is then validated with the results already known, as on .NET 10.
+        try
+        {
+            e.AddAsyncValidator(ValidatePassAsync);
+            return;
+        }
+        catch (InvalidOperationException)
+        {
+        }
+#endif
         _engine.Validate();
         Sync();
     }
+
+#if NET11_0_OR_GREATER
+    // One validation pass of the edit context. ValidateAsync of the edit context is valid when it holds no message and no validator faulted, so a form the
+    // engine refuses with no message to show (a value that changed under its rules every time they ran) faults the pass rather than letting it pass.
+    private async Task ValidatePassAsync(CancellationToken cancellationToken)
+    {
+        var valid = await _engine.ValidateAsync(currentStepOnly: false, cancellationToken);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        Sync();
+        if (!valid && _shown.Count == 0)
+        {
+            throw new InvalidOperationException("The form is not valid but has no message to show: a value changed while its asynchronous rules checked it, each time they ran.");
+        }
+    }
+#endif
 
     private void OnFieldChanged(object? sender, FieldChangedEventArgs e)
     {
