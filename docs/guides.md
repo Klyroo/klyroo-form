@@ -922,6 +922,7 @@ Set `CascadeEditContext` on the component. It creates an `EditContext` for the m
 - An input that reports a change with `EditContext.NotifyFieldChanged`, as `InputText` and the inputs of other component libraries do, changes the form: the new value of the model member is read into the form and the field is marked touched, so it validates as if the user had left it. `@bind-Value="order.Reference"` writes the model at once; the form writes the model again, all of it, on submit.
 - `EditContext.Validate()` and `ValidateAsync()` validate the whole form, as the submit button does, and return `false` while the form has errors. The rules run once.
 - The edit context is told (`OnValidationStateChanged`) only when a message changes, so typing that changes no error renders nothing more.
+- A value the form changes is reported with `EditContext.NotifyFieldChanged`, as the inputs of Blazor report theirs: a control of the form (on every change of its value, so on each keystroke in a text field, as the form itself sees it), a row added or removed (the list member), a restored draft or your code (`Set`, `SetValue`). So `EditContext.IsModified()`, `OnFieldChanged` and the `modified` class follow the form, and `MarkAsUnmodified()` holds until the next change. A change an input reports itself (an `InputText` bound to the model or to the controller) is reported once, and the report never reads the model back into the form. A reset of the form, of a field or the load of a new model marks the fields of the form unmodified. A save does not: call `editContext.MarkAsUnmodified()` after it, as with an `EditForm`.
 - An asynchronous rule keeps its debounce and cancellation; its message reaches the edit context when the check ends, and only for the value it checked. See [Asynchronous rules and the edit context](#asynchronous-rules-and-the-edit-context).
 
 To use your own edit context, for example the one of an `EditForm` around the component, pass it in `EditContext`. Its `Model` should be the model the form edits, for the fields to be named by their members. `EffectiveEditContext` returns the edit context in use. For a controller you render without the components, tie it yourself and dispose the tie with the page:
@@ -936,7 +937,6 @@ Things to know:
 
 - Do not add a `DataAnnotationsValidator`: the rules of the form already run (read them from the attributes with [Klyroo.Form.DataAnnotations](#read-the-rules-from-data-annotations)), and the attributes would be checked twice.
 - A field with no member in the model of the edit context, such as a field of a runtime form, a row added in the form (it has no item until the submit), or a key that is not a member, is named by the model of the edit context and its path: `new FieldIdentifier(model, "lines[2].sku")`. In the runtime mode the model of the edit context is the controller.
-- The form does not call `NotifyFieldChanged` when its own controls change, so `EditContext.IsModified()` only knows about the inputs bound to the edit context. Read `controller.IsDirty` for the form.
 
 ### Asynchronous rules and the edit context
 

@@ -50,6 +50,17 @@ internal sealed partial class FormEngine : IDisposable
     // Raises Changed for a change of what the components show that is not form data, such as the selected tab.
     internal void NotifyChanged() => Changed?.Invoke();
 
+    // Raised after the value of a field (its key) or of a cell of a list (its path, see CellPath) changes, before Changed, and with the key of a list when
+    // a row is added or removed. A write of the value the field already holds raises nothing.
+    internal event Action<string>? ValueChanged;
+
+    // Raised, before Changed, when values go back to their baseline: with the key of a field reset alone, or null for the whole form (a reset, a new model).
+    internal event Action<string?>? ValuesReset;
+
+    // A list written back as the same instance may have been changed in place, so it counts as a change.
+    private static bool ValueDiffers(object? before, object? after) =>
+        !ValuesEqual(before, after) || (ReferenceEquals(before, after) && after is System.Collections.IList);
+
     internal FormDefinition Schema { get; }
 
     private FormMessages? _messages;
@@ -277,6 +288,7 @@ internal sealed partial class FormEngine : IDisposable
 
     internal void SetValue(string path, object? value, bool markTouched = false)
     {
+        var changed = ValueChanged is not null && (!_state.TryGetValue(path, out var before) || ValueDiffers(before, value));
         _state[path] = value;
         _customErrors.Remove(path);
         RemoveCellState(path);
@@ -303,6 +315,7 @@ internal sealed partial class FormEngine : IDisposable
             if (field.Trigger != FormValidationTrigger.Submit && _touchedPaths.Contains(path)) ScheduleAsyncValidation(field);
             else CancelPendingValidation(path);
         }
+        if (changed) ValueChanged?.Invoke(path);
         Changed?.Invoke();
     }
 
@@ -335,6 +348,7 @@ internal sealed partial class FormEngine : IDisposable
             FindField(path)?.Watch?.Invoke(restored, this);
             RevalidateDependents(path);
         }
+        ValuesReset?.Invoke(path);
         Changed?.Invoke();
     }
 
@@ -470,6 +484,7 @@ internal sealed partial class FormEngine : IDisposable
         }
         list.Add(NewArrayRow(arrayField));
         AfterListChanged(arrayField, list);
+        ValueChanged?.Invoke(arrayField.Key);
         Changed?.Invoke();
     }
 
@@ -498,6 +513,7 @@ internal sealed partial class FormEngine : IDisposable
             {
                 AfterListChanged(arrayField, list);
             }
+            ValueChanged?.Invoke(arrayKey);
             Changed?.Invoke();
         }
     }
@@ -507,6 +523,7 @@ internal sealed partial class FormEngine : IDisposable
         if (_state.TryGetValue(arrayKey, out var val) && val is List<Dictionary<string, object?>> list
             && index >= 0 && index < list.Count)
         {
+            var changed = ValueChanged is not null && (!list[index].TryGetValue(childKey, out var before) || ValueDiffers(before, value));
             list[index][childKey] = value;
             // An error your code set on the cell goes with the value it was about, like the error of a field on Set.
             _customErrors.Remove(CellPath(arrayKey, index, childKey));
@@ -530,6 +547,7 @@ internal sealed partial class FormEngine : IDisposable
                 child.Watch?.Invoke(value, this);
                 AfterListChanged(arrayField, list);
             }
+            if (changed) ValueChanged?.Invoke(CellPath(arrayKey, index, childKey));
             Changed?.Invoke();
         }
     }
@@ -1062,6 +1080,7 @@ internal sealed partial class FormEngine : IDisposable
         CurrentStepIndex = 0;
         InitializeState(newInput);
         CurrentStepIndex = FirstReachableStepIndex();
+        ValuesReset?.Invoke(null);
         Changed?.Invoke();
     }
 
@@ -1172,6 +1191,7 @@ internal sealed partial class FormEngine : IDisposable
         _state.Clear();
         foreach (var (k, v) in _initialSnapshot) _state[k] = CloneValue(v);
         CurrentStepIndex = FirstReachableStepIndex();
+        ValuesReset?.Invoke(null);
         Changed?.Invoke();
     }
 

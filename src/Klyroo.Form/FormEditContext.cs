@@ -8,7 +8,9 @@ namespace Klyroo.Form;
 /// other libraries work inside it. The errors the form shows are written to a <see cref="ValidationMessageStore"/> of the edit context, so
 /// <c>ValidationMessage</c> and <c>ValidationSummary</c> show them. A field an input reports with <see cref="EditContext.NotifyFieldChanged"/> is read back
 /// into the form: the new value of the member of the model when the field is bound to one, and the field is marked touched, which validates it as the user
-/// leaving it would. <c>ValidateAsync</c> of the edit context (on .NET 11, so the submit of an <c>EditForm</c>) validates the whole form as a submit does,
+/// leaving it would. A value the form changes itself is reported with <see cref="EditContext.NotifyFieldChanged"/>, so
+/// <see cref="EditContext.IsModified()"/> and the <c>modified</c> class follow the form, and a reset of the form marks its fields unmodified.
+/// <c>ValidateAsync</c> of the edit context (on .NET 11, so the submit of an <c>EditForm</c>) validates the whole form as a submit does,
 /// waiting for its asynchronous rules; on .NET 10, where the edit context validates synchronously, <see cref="ValidateAsync(CancellationToken)"/> does.
 /// On .NET 11 the edit context also shows the asynchronous check of a field as pending while it runs, and as faulted when a rule threw. The components
 /// create one when you set their <c>EditContext</c> or <c>CascadeEditContext</c> parameter; create one yourself with
@@ -31,6 +33,16 @@ public sealed class FormEditContext : IDisposable
     private Dictionary<FieldIdentifier, string[]> _shown = [];
     private Dictionary<FieldIdentifier, string>? _paths;
     private bool _disposed;
+
+    // The paths whose change the form made and the edit context is told of once the work in progress on the dispatcher ends, unless an input reports it
+    // first; whether that report is planned; the path an input reported that is being written into the form; whether the tie is reporting a change.
+    private readonly List<string> _unannounced = [];
+    private bool _flushScheduled;
+    private string? _applying;
+    private bool _announcing;
+
+    // The fields the tie reported as changed, so a reset of the form marks them unmodified even when their row is gone.
+    private readonly HashSet<FieldIdentifier> _announced = [];
 #if NET11_0_OR_GREATER
     // Ends the checks the edit context tracks for the form when the tie goes, so none stays pending.
     private readonly TaskCompletionSource _untied = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -50,6 +62,8 @@ public sealed class FormEditContext : IDisposable
         editContext.OnFieldChanged += OnFieldChanged;
         editContext.OnValidationRequested += OnValidationRequested;
         form.Changed += OnFormChanged;
+        _engine.ValueChanged += OnValueChanged;
+        _engine.ValuesReset += OnValuesReset;
 #if NET11_0_OR_GREATER
         _engine.AsyncCheckChanged += OnAsyncCheckChanged;
 #endif
@@ -136,6 +150,9 @@ public sealed class FormEditContext : IDisposable
         if (_disposed) return;
         _disposed = true;
         Form.Changed -= OnFormChanged;
+        _engine.ValueChanged -= OnValueChanged;
+        _engine.ValuesReset -= OnValuesReset;
+        _unannounced.Clear();
 #if NET11_0_OR_GREATER
         _engine.AsyncCheckChanged -= OnAsyncCheckChanged;
         _untied.TrySetResult();
@@ -228,18 +245,103 @@ public sealed class FormEditContext : IDisposable
 
     private void OnFieldChanged(object? sender, FieldChangedEventArgs e)
     {
+        // The tie reporting a change of the form: the model has not been written yet, so reading it back would undo the edit.
+        if (_announcing) return;
         if (!TryGetPath(e.FieldIdentifier, out var path)) return;
+        // An input reported the change itself: the tie does not report it a second time.
+        _unannounced.Remove(path);
         var isCell = FormEngine.TryParseCellPath(path, out var list, out var row, out var column);
-        // An input bound to the member of the model changed the model: its value goes into the form. An input bound to the form (or a field with no
-        // member) already wrote its value: the field is only marked touched.
-        if (_engine.TryReadModelControl(EditContext.Model, path, out var control) && !FormEngine.ValuesEqual(control, CurrentValue(path)))
+        _applying = path;
+        try
         {
-            if (isCell) _engine.SetArrayItemValue(list, row, column, control, markTouched: true);
-            else _engine.SetValue(path, control, markTouched: true);
+            // An input bound to the member of the model changed the model: its value goes into the form. An input bound to the form (or a field with no
+            // member) already wrote its value: the field is only marked touched.
+            if (_engine.TryReadModelControl(EditContext.Model, path, out var control) && !FormEngine.ValuesEqual(control, CurrentValue(path)))
+            {
+                if (isCell) _engine.SetArrayItemValue(list, row, column, control, markTouched: true);
+                else _engine.SetValue(path, control, markTouched: true);
+                return;
+            }
+            if (isCell) _engine.MarkArrayItemTouched(list, row, column);
+            else _engine.MarkTouched(path);
+        }
+        finally
+        {
+            _applying = null;
+        }
+    }
+
+    // A value the form changed (a control of the form, a row added or removed, a draft, your code) is reported to the edit context with NotifyFieldChanged,
+    // as an input of Blazor reports its own, so IsModified, OnFieldChanged and the "modified" class follow the form. The report waits for the work in
+    // progress on the dispatcher to end: an input bound to the form writes the value and then reports it itself, and the field is then reported once.
+    private void OnValueChanged(string path)
+    {
+        // The value an input reported, written into the form by the tie.
+        if (path == _applying) return;
+        if (_dispatch is null) Announce(path);
+        else _ = _dispatch(() => Defer(path));
+    }
+
+    private void Defer(string path)
+    {
+        if (_disposed) return;
+        if (!_unannounced.Contains(path)) _unannounced.Add(path);
+        if (_flushScheduled) return;
+        _flushScheduled = true;
+        if (SynchronizationContext.Current is { } context) context.Post(_ => Flush(), null);
+        else Flush();
+    }
+
+    private void Flush()
+    {
+        _flushScheduled = false;
+        var paths = _unannounced.ToArray();
+        _unannounced.Clear();
+        foreach (var path in paths) Announce(path);
+    }
+
+    private void Announce(string path)
+    {
+        if (_disposed) return;
+        var field = FieldIdentifierFor(path);
+        _announced.Add(field);
+        _announcing = true;
+        try
+        {
+            EditContext.NotifyFieldChanged(field);
+        }
+        finally
+        {
+            _announcing = false;
+        }
+    }
+
+    // Values back at their baseline (a reset of the form or of a field, a new model) are unmodified for the edit context too.
+    private void OnValuesReset(string? path)
+    {
+        if (_dispatch is null) Unmodify(path);
+        else _ = _dispatch(() => Unmodify(path));
+    }
+
+    private void Unmodify(string? path)
+    {
+        if (_disposed) return;
+        // Rows may have come or gone with the values.
+        _paths = null;
+        var paths = Paths();
+        if (path is null)
+        {
+            _unannounced.Clear();
+            foreach (var field in paths.Keys) EditContext.MarkAsUnmodified(field);
+            foreach (var field in _announced) EditContext.MarkAsUnmodified(field);
+            _announced.Clear();
             return;
         }
-        if (isCell) _engine.MarkArrayItemTouched(list, row, column);
-        else _engine.MarkTouched(path);
+        _unannounced.RemoveAll(p => p == path || p.StartsWith(path + "[", StringComparison.Ordinal));
+        foreach (var (field, fieldPath) in paths)
+        {
+            if (fieldPath == path || fieldPath.StartsWith(path + "[", StringComparison.Ordinal)) EditContext.MarkAsUnmodified(field);
+        }
     }
 
     private object? CurrentValue(string path)
