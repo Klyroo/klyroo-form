@@ -316,6 +316,117 @@ CascadeEditContext creates an EditContext for the model, ties the form to it and
 }
 ```
 
+### EditForm, an async rule and IsModified
+
+FormEditContext.Attach ties a controller to the EditContext of an EditForm around fields placed with KlyFormFieldView. The submit of the EditForm calls ValidateAsync of the edit context, which waits for the asynchronous rules of the form: OnValidSubmit runs only once the service has answered for the submitted value, and for ada or admin OnInvalidSubmit runs instead and ValidationMessage and ValidationSummary show the answer. The EditForm validates the form without submitting the controller, so OnValidSubmit writes the values into the model with ApplyTo before saving it. While the rule runs, IsValidationPending is true and the inputs of Blazor get the pending class. The form reports its changes with NotifyFieldChanged, so IsModified and the modified class follow the typing. The rule needs an interactive render mode.
+
+```razor demo="FormEditFormAsyncExample"
+@implements IDisposable
+
+@* An EditForm of Blazor around the fields of a Klyroo form: FormEditContext.Attach ties the controller to the EditContext of the EditForm. *@
+<div class="flex w-full max-w-lg flex-col gap-4" data-testid="form-edit-form-async">
+    <EditForm EditContext="_editContext" OnValidSubmit="Created" OnInvalidSubmit="Refused">
+        <CascadingValue Value="_form">
+            <div class="flex flex-col gap-3">
+                <KlyFormFieldView Field="_username" />
+                <div class="text-sm text-(--klyroo-error-text)" data-testid="form-edit-form-async-message">
+                    <ValidationMessage For="() => _account.Username" />
+                </div>
+                <div class="text-sm text-(--klyroo-error-text)" data-testid="form-edit-form-async-summary">
+                    <ValidationSummary />
+                </div>
+                <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-(--klyroo-text-muted)">
+                    <dt>Modified</dt>
+                    <dd class="m-0" data-testid="form-edit-form-async-modified" data-modified="@(_editContext.IsModified(_usernameField) ? "true" : "false")">@(_editContext.IsModified(_usernameField) ? "Yes" : "No")</dd>
+                    <dt>Check</dt>
+                    <dd class="m-0" data-testid="form-edit-form-async-pending">@(_editContext.IsValidationPending(_usernameField) ? "Checking the username…" : "Idle")</dd>
+                    <dt>Field classes</dt>
+                    <dd class="m-0 font-mono" data-testid="form-edit-form-async-classes">@_editContext.FieldCssClass(_usernameField)</dd>
+                    <dt>Service calls</dt>
+                    <dd class="m-0 tabular-nums" data-testid="form-edit-form-async-calls">@_calls</dd>
+                </dl>
+                <div class="flex items-center gap-3">
+                    <KlyButton Type="ButtonType.Submit" Label="Create account" />
+                    <span class="text-sm" role="status" data-testid="form-edit-form-async-outcome">@_outcome</span>
+                </div>
+            </div>
+        </CascadingValue>
+    </EditForm>
+</div>
+
+@code {
+    // The names the simulated service says are taken.
+    private static readonly HashSet<string> Taken = new(StringComparer.OrdinalIgnoreCase) { "ada", "admin" };
+
+    private readonly Account _account = new();
+    private EditContext _editContext = default!;
+    private FormController<Account> _form = default!;
+    private FormEditContext _tie = default!;
+    private FormField<Account, string> _username = default!;
+    private FieldIdentifier _usernameField;
+    private int _calls;
+    private string _outcome = "";
+
+    protected override void OnInitialized()
+    {
+        var schema = FormSchema.For<Account>(s =>
+        {
+            s.FormKey = "edit-form-account";
+            s.Field(m => m.Username, f => f.Label("Username").Required().RuleAsync(IsTakenAsync, debounce: TimeSpan.FromMilliseconds(400)));
+        });
+        _username = schema.Field(m => m.Username);
+        _form = new FormController<Account>(schema, _account);
+        _editContext = new EditContext(_account);
+        _tie = FormEditContext.Attach(_editContext, _form);
+        _usernameField = FieldIdentifier.Create(() => _account.Username);
+        // The page shows what the edit context knows: it renders again when the form, a field or a message changes.
+        _form.Changed += Render;
+        _editContext.OnFieldChanged += OnFieldChanged;
+        _editContext.OnValidationStateChanged += OnValidationStateChanged;
+    }
+
+    // A service call that takes a moment, as a request to the server would.
+    private async ValueTask<string?> IsTakenAsync(string username, FormController<Account> form, CancellationToken cancellationToken)
+    {
+        _calls++;
+        Render();
+        await Task.Delay(800, cancellationToken);
+        return Taken.Contains(username.Trim()) ? "This username is taken" : null;
+    }
+
+    // OnValidSubmit runs only once the service has answered for the submitted value: the submit of the EditForm waits for the async rule.
+    // The EditForm validates the form but does not submit the controller: ApplyTo writes the values into the model before it is saved.
+    private void Created(EditContext context)
+    {
+        _form.ApplyTo(_account);
+        _outcome = $"Account {_account.Username} created.";
+        context.MarkAsUnmodified();
+    }
+
+    private void Refused(EditContext context) => _outcome = "Fix the errors above.";
+
+    private void Render() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => Render();
+
+    private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs e) => Render();
+
+    public void Dispose()
+    {
+        _form.Changed -= Render;
+        _editContext.OnFieldChanged -= OnFieldChanged;
+        _editContext.OnValidationStateChanged -= OnValidationStateChanged;
+        _tie.Dispose();
+        _form.Dispose();
+    }
+
+    public sealed class Account
+    {
+        public string Username { get; set; } = "";
+    }
+}
+```
+
 ## API
 
 ### `KlyFormEngine<TModel>`

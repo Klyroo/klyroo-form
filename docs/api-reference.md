@@ -1403,7 +1403,7 @@ Dependency injection registration for Klyroo.Form.
 
 `Klyroo.Form` · class
 
-Ties a Klyroo form to a Blazor `EditContext`, so that the validation components and inputs of Blazor and of other libraries work inside it. The errors the form shows are written to a `ValidationMessageStore` of the edit context, so `ValidationMessage` and `ValidationSummary` show them. A field an input reports with `EditContext.NotifyFieldChanged` is read back into the form: the new value of the member of the model when the field is bound to one, and the field is marked touched, which validates it as the user leaving it would. `EditContext.Validate` validates the whole form, as a submit does. The components create one when you set their `EditContext` or `CascadeEditContext` parameter; create one yourself with `FormEditContext.Attach` for a controller you render another way.
+Ties a Klyroo form to a Blazor `EditContext`, so that the validation components and inputs of Blazor and of other libraries work inside it. The errors the form shows are written to a `ValidationMessageStore` of the edit context, so `ValidationMessage` and `ValidationSummary` show them. A field an input reports with `EditContext.NotifyFieldChanged` is read back into the form: the new value of the member of the model when the field is bound to one, and the field is marked touched, which validates it as the user leaving it would. A value the form changes itself is reported with `EditContext.NotifyFieldChanged`, so `EditContext.IsModified` and the `modified` class follow the form, and a reset of the form marks its fields unmodified. `ValidateAsync` of the edit context (on .NET 11, so the submit of an `EditForm`) validates the whole form as a submit does, waiting for its asynchronous rules; on .NET 10, where the edit context validates synchronously, `FormEditContext.ValidateAsync` does. On .NET 11 the edit context also shows the asynchronous check of a field as pending while it runs, and as faulted when a rule threw. The components create one when you set their `EditContext` or `CascadeEditContext` parameter; create one yourself with `FormEditContext.Attach` for a controller you render another way.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
@@ -1418,6 +1418,7 @@ Ties a Klyroo form to a Blazor `EditContext`, so that the validation components 
 | `FieldIdentifierFor<TModel>(FormItem<TModel> field)` | `FieldIdentifier` | The `FieldIdentifier` of a field of a typed form. |
 | `static Find(EditContext editContext)` | `FormEditContext?` | The tie of an edit context to a form, or `null` when it has none. A component inside a form reaches the form through its cascading edit context with it. |
 | `TryGetPath(in FieldIdentifier field, out string? path)` | `bool` | The path of the field or cell an identifier names, when it names one of this form. |
+| `ValidateAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Validates the whole form as a submit does, waiting for its asynchronous rules, and writes its errors to the edit context. On .NET 11, `ValidateAsync` of the edit context does the same; call this on .NET 10, where the edit context only validates synchronously, before you save what an `EditForm` submitted. |
 
 #### `FormService`
 
