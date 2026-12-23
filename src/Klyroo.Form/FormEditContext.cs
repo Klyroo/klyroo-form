@@ -147,7 +147,7 @@ public sealed class FormEditContext : IDisposable
     {
 #if NET11_0_OR_GREATER
         // ValidateAsync of the edit context awaits the validation of the form with its asynchronous rules. The synchronous Validate refuses async work by
-        // throwing (whether the request is async is not public): the form is then validated with the results already known, as on .NET 10.
+        // throwing (whether the request is async is not public): the form is then validated as on .NET 10, below.
         try
         {
             e.AddAsyncValidator(ValidatePassAsync);
@@ -158,6 +158,8 @@ public sealed class FormEditContext : IDisposable
         }
 #endif
         _engine.Validate();
+        // The request cannot wait for the asynchronous rules: they start now, and their messages arrive when they end.
+        _engine.StartAsyncChecks();
         Sync();
     }
 

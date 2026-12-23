@@ -146,6 +146,28 @@ public sealed class EditContextAsyncRuleTests : BunitContext
     }
 
     [Fact]
+    public async Task Validate_of_the_edit_context_starts_the_async_rules_it_cannot_wait_for()
+    {
+        var checks = new Checks();
+        var model = new Purchase { Customer = "taken" };
+        var cut = Render(model, checks.Schema(debounce: TimeSpan.FromMinutes(10)), Message(() => model.Customer, "customer"));
+        var editContext = cut.Instance.EffectiveEditContext!;
+
+        // The synchronous Validate (what an EditForm calls on .NET 10) uses the answers already known, and starts the rules that have none at once.
+#pragma warning disable CS0618 // Obsolete on .NET 11 in favour of ValidateAsync.
+        Assert.True(await cut.InvokeAsync(editContext.Validate));
+#pragma warning restore CS0618
+        cut.WaitForAssertion(() => Assert.Equal(["taken"], checks.Asked));
+
+        await cut.InvokeAsync(() => checks.Answer("taken").SetResult("Already taken"));
+        cut.WaitForAssertion(() => Assert.Equal("Already taken", cut.Find("#customer").TextContent.Trim()));
+
+        // The answer is known now: a submit does not ask again.
+        Assert.False(await cut.InvokeAsync(() => cut.Instance.EffectiveController!.SubmitAsync()));
+        Assert.Single(checks.Asked);
+    }
+
+    [Fact]
     public async Task A_rule_that_throws_faults_the_validation_of_the_edit_context()
     {
         var schema = FormSchema.For<Purchase>(s => s.Field(m => m.Customer, f => f.RuleAsync(async (_, _, ct) =>

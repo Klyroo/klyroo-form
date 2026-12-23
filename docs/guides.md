@@ -952,7 +952,7 @@ if (await editContext.ValidateAsync())
 
 - A run that already checks the current value is joined, and an answer already known is reused, so the service is not called twice for one value.
 - A rule that throws (the service is unreachable) does not reach your code: the edit context contains it, as it does for any validator, so `ValidateAsync()` returns `false` and `editContext.IsValidationFaulted()` is `true`. A value that changes under its rule each time it runs also faults the validation rather than passing it.
-- On .NET 10 the edit context only validates synchronously: an `EditForm` calls `Validate()`, which uses the answers already known. Call `await FormEditContext.Find(editContext)!.ValidateAsync()` in `OnSubmit` (or submit the controller, which waits too) before you save.
+- On .NET 10 the edit context only validates synchronously: an `EditForm` calls `Validate()`, which uses the answers already known and starts, without their debounce, the rules of the fields that have none, so their messages show when the service answers. `Validate()` cannot wait for them and returns `true` meanwhile. Call `await FormEditContext.Find(editContext)!.ValidateAsync()` in `OnSubmit` (or submit the controller, which waits too) before you save.
 
 ## Post a form from static server rendering
 
