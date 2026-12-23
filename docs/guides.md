@@ -946,9 +946,12 @@ On .NET 11, `EditContext.ValidateAsync()` waits for the [asynchronous rules](#ch
 // The form shows "This username is taken" and its ValidationMessage too, or the account is saved.
 if (await editContext.ValidateAsync())
 {
+    form.ApplyTo(account);   // the values are in the form, not yet in the model
     await accounts.SaveAsync(account);
 }
 ```
+
+Validating does not write the values into the model: the form holds them, and writes them into the model when it submits (its own submit button, `OnSave`, `SubmitAsync`). Outside that submit, as in the `OnValidSubmit` or `OnSubmit` of an `EditForm`, write them yourself with `ApplyTo(account)` of the `FormController<Account>` (the one you pass in `Form`, or `EffectiveController` of the component), or `CreateModel()` for a new model; without it `account` still holds what it held when the form was loaded. Better still, submit the controller there: `await form.SubmitAsync((account, ct) => accounts.SaveAsync(account, ct), account)` validates with the asynchronous rules, writes the model, runs the model checks and `OnBeforeSubmit`, which a validation does not run, saves, puts the members back if the save fails, and leaves the form clean. In the runtime mode read the values with `BuildOutput()` of the `DynamicFormController`.
 
 - A run that already checks the current value is joined, and an answer already known is reused, so the service is not called twice for one value.
 - While a rule checks the value of a field, as the user leaves it or types, the edit context shows the check: `editContext.IsValidationPending(() => account.Username)` is `true`, and the inputs of Blazor get the `pending` class instead of `valid` or `invalid`. A rule that throws then marks the field faulted (`IsValidationFaulted(() => account.Username)`, the `faulted` class) until its value is checked again or has nothing to check, such as an empty value. A check the edit context stops tracking (a `ValidateAsync()` of the whole form supersedes the checks of its fields) goes on in the form, and the validation joins it. Disposing the tie ends what the edit context tracks.
