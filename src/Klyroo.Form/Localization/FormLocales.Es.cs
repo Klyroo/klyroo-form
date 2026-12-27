@@ -15,7 +15,7 @@ public static partial class FormLocales
         Saving = "Guardando…",
         FormSections = "Secciones del formulario",
         AllReady = "Todo listo.",
-        LeftToComplete = n => $"Faltan {n} por completar.",
+        LeftToComplete = n => n == 1 ? "Falta 1 por completar." : $"Faltan {n} por completar.",
         SectionComplete = "Completada",
         SectionInvalid = "Por corregir",
         SectionOptional = "Opcional",
