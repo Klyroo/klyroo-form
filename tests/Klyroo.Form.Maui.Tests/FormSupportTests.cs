@@ -11,17 +11,20 @@ public class FormSupportTests
     // ---- texts
 
     [Fact]
-    public void The_default_texts_are_english_with_the_validation_messages_of_the_ui_culture()
+    public void The_texts_and_the_validation_messages_follow_the_ui_culture_until_the_app_sets_them()
     {
         var culture = CultureInfo.CurrentUICulture;
         try
         {
             FormTexts.ResetCurrent();
             CultureInfo.CurrentUICulture = new CultureInfo("fr-FR");
-            Assert.Equal("Submit", FormTexts.Current.Submit);
+            Assert.Same(FormLocales.Fr, FormTexts.Current);
             Assert.Same(FormMessageLocales.Fr, FormTexts.Current.Messages);
+            var engine = new KlyDynamicFormEngine { Schema = FormKit.Schema(FormKit.Field("a")) };
+            Assert.Equal(FormLocales.Fr.Submit, engine.ShellView!.SubmitButton.Text);
 
             CultureInfo.CurrentUICulture = new CultureInfo("en-US");
+            Assert.Equal("Submit", FormTexts.Current.Submit);
             Assert.Same(FormMessageLocales.En, FormTexts.Current.Messages);
         }
         finally

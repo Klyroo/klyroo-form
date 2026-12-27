@@ -77,7 +77,7 @@ Nothing is required: `KlyFormProvider` serves `FormService.Default` and `FormSer
 builder.Services.AddKlyrooFormMaui();
 ```
 
-Keep one `KlyFormProvider` around the content of the page (or of the shell page): it is the `KlyOverlayHost` the form overlays, and the other overlay controls of Klyroo.UI.Maui, draw in. The texts follow `FormTexts.Current` (English, with the validation messages of the UI culture of the device); replace it at startup to translate the views.
+Keep one `KlyFormProvider` around the content of the page (or of the shell page): it is the `KlyOverlayHost` the form overlays, and the other overlay controls of Klyroo.UI.Maui, draw in. The texts follow `FormTexts.Current`: the set of the UI culture of the app in `FormLocales` (12 locales, English and French reviewed by a native speaker), until you set it at startup to change a text or to pin a language.
 
 ## Differences from the Blazor views
 
