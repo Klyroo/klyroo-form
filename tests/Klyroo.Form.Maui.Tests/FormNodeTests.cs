@@ -354,16 +354,28 @@ public class FormNodeTests
         }));
         var view = engine.FieldView("u");
         Assert.False(view.IsPending);
+        // The line keeps its place in the layout while no check runs, so a check never moves what follows the field.
+        Assert.True(view.PendingLine.IsVisible);
 
         engine.Control<FormTextControl>("u").Input.Text = "ada";
         await Task.Delay(50, TestContext.Current.CancellationToken);
         Assert.True(view.IsPending);
+        Assert.True(view.PendingLine.IsVisible);
 
         gate.SetResult("Taken");
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         Assert.False(view.IsPending);
+        Assert.True(view.PendingLine.IsVisible);
         Assert.Equal("Taken", view.Field.Error);
+    }
+
+    [Fact]
+    public void A_field_without_async_rules_has_no_pending_line()
+    {
+        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "u" }));
+
+        Assert.False(engine.FieldView("u").PendingLine.IsVisible);
     }
 
     // ---- ids and focus

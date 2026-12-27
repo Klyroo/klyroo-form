@@ -58,6 +58,10 @@ public sealed class DynamicFieldSchema
     public string? Help { get; init; }
     /// <summary>Placeholder of the control. For <see cref="FormFieldKind.Select"/> and <see cref="FormFieldKind.AutoComplete"/> it is the text of the empty option.</summary>
     public string? Placeholder { get; init; }
+    /// <summary>The <c>autocomplete</c> attribute of a text-like control (text, password, number, phone, one-time code, date, text area), which tells the browser and password managers what to fill in: <c>email</c>, <c>username</c>, <c>current-password</c>, <c>new-password</c>, <c>street-address</c>, <c>postal-code</c>... <c>null</c>, the default, keeps the attribute of the kind (<c>tel</c> for a phone number, <c>one-time-code</c> for a code, none otherwise).</summary>
+    public string? Autocomplete { get; init; }
+    /// <summary>The <c>inputmode</c> attribute of a text-like control, which chooses the keyboard of a phone: <c>email</c>, <c>numeric</c>, <c>decimal</c>, <c>tel</c>, <c>url</c>, <c>search</c>... <c>null</c>, the default, keeps the mode of the kind (<c>tel</c> for a phone number, <c>numeric</c> for a code, none otherwise).</summary>
+    public string? InputMode { get; init; }
     /// <summary>Initial value used when the initial input has no value for the key. Ignored when <see cref="DefaultFactory"/> is set.</summary>
     public object? DefaultValue { get; init; }
     /// <summary>Computes the initial value from the controller. It takes precedence over <see cref="DefaultValue"/> and also fills the cells of a new row of a repeatable list.</summary>
@@ -103,10 +107,14 @@ public sealed class DynamicFieldSchema
     public double? Max { get; init; }
     /// <summary>The <c>step</c> attribute of number and slider inputs. It is not validated.</summary>
     public double? Step { get; init; }
-    /// <summary>The accepted files of a <see cref="FormFieldKind.File"/> field, in the syntax of the HTML <c>accept</c> attribute: comma-separated extensions (<c>.png</c>), content types (<c>image/png</c>) and wildcards (<c>image/*</c>). It is the <c>accept</c> attribute of the input, which only filters the picker, so validation checks it too (see <see cref="FormFileValue.Matches"/>).</summary>
+    /// <summary>The accepted files of a <see cref="FormFieldKind.File"/> field, in the syntax of the HTML <c>accept</c> attribute: comma-separated extensions (<c>.png</c>), content types (<c>image/png</c>) and wildcards (<c>image/*</c>). It is the <c>accept</c> attribute of the input, which only filters the picker, so validation checks it too (see <see cref="FormFileValue.Matches"/>). It is a help for the user, not a security check: the name and the content type are what the browser reports, so a client can send any content under them. Check the content itself on the server before you trust it.</summary>
     public string? Accept { get; init; }
     /// <summary>The largest accepted size in bytes of each file of a <see cref="FormFieldKind.File"/> field. The components read a chosen file into memory when it is chosen, so this is also the most memory one file can take (times the number of files with <see cref="Multiple"/>, per field, for as long as the value is held). It is enforced on validation and when the content is read or opened. <c>null</c> means <see cref="FormFileValue.DefaultMaxSize"/> (10 MiB); set a larger value on purpose if you accept larger files.</summary>
     public long? MaxFileSize { get; init; }
+    /// <summary>The most files a <see cref="FormFieldKind.File"/> field with <see cref="Multiple"/> accepts, checked on validation. When the user chooses more, the components read none of them, so a choice of thousands of files takes no memory. <c>null</c>, the default, sets no limit.</summary>
+    public int? MaxFiles { get; init; }
+    /// <summary>The largest total size in bytes of the files of a <see cref="FormFieldKind.File"/> field with <see cref="Multiple"/>, checked on validation. The components stop reading the files of a choice once their sizes add up above it, so it bounds the memory the field takes, where <see cref="MaxFileSize"/> bounds each file. <c>null</c>, the default, sets no limit.</summary>
+    public long? MaxTotalBytes { get; init; }
     /// <summary>Names the renderer of a <see cref="FormFieldKind.Custom"/> field: the key it was registered under with <c>KlyrooFormOptions.CustomField</c>, or the key in the <c>FieldTemplates</c> parameter. Keys are case sensitive. A custom field without a registered renderer shows a notice instead of a control.</summary>
     public string? CustomKey { get; init; }
     /// <summary>Largest accepted number of characters of a text value, enforced on validation. Also the <c>maxlength</c> attribute of text-like inputs, including textareas, passwords and one-time codes.</summary>

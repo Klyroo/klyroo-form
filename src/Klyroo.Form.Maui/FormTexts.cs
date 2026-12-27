@@ -4,19 +4,20 @@ namespace Klyroo.Form.Maui;
 /// <summary>
 /// The built-in texts of the native views of Klyroo.Form: <see cref="KlyFormEngine{TModel}"/>, <see cref="KlyFormPage{TModel}"/>, <see cref="KlyDynamicFormEngine"/>, <see cref="KlyDynamicFormPage"/>, <see cref="KlyFormProvider"/>,
 /// <see cref="KlyFormErrorSummary"/> and <see cref="KlyFormNavigationGuard"/>: button labels, accessible names, empty states, counters and the built-in validation messages. The views read <see cref="Current"/> when they are built or
-/// refreshed, so set it once at startup (the way <c>KlyTheme.Register</c> is used) to translate them. Text you put in the schema (labels, help, placeholders, <see cref="DynamicFieldSchema.RequiredMessage"/>)
+/// refreshed: the set of the UI culture of the app among <see cref="FormLocales"/> (the 12 locales of the Blazor package) until you set it. Set it once at startup (the way <c>KlyTheme.Register</c> is used)
+/// to change a text or to pin a language. Text you put in the schema (labels, help, placeholders, <see cref="DynamicFieldSchema.RequiredMessage"/>)
 /// and the messages of your own validators are never translated.
 /// </summary>
 /// <remarks>
 /// A text that contains a number or a name is a function, so a language can choose its own plural forms and word order. Build a variant with a <c>with</c> expression:
-/// <c>FormTexts.Current = FormTexts.Current with { Submit = "Envoyer" };</c>. The Blazor package ships a set per locale; this one holds the English texts, and its
-/// <see cref="Messages"/> (the validation messages the controllers show) follow the UI culture of the device through <see cref="FormMessageLocales"/> until you replace <see cref="Current"/>.
+/// <c>FormTexts.Current = FormLocales.Fr with { Submit = "Valider" };</c>. A new instance holds the English texts; the <see cref="Messages"/> of a set
+/// (the validation messages the controllers show) are those of its language in <see cref="FormMessageLocales"/>.
 /// </remarks>
 /// <example>
 /// <code>
-/// FormTexts.Current = FormTexts.Current with
+/// FormTexts.Current = FormLocales.Fr with
 /// {
-///     Submit = "Envoyer",
+///     Submit = "Valider",
 ///     Messages = FormMessageLocales.Fr with { Required = "Merci de renseigner ce champ" },
 /// };
 /// </code>
@@ -24,8 +25,6 @@ namespace Klyroo.Form.Maui;
 public sealed record FormTexts
 {
     private static FormTexts? _current;
-    private static FormTexts? _byCulture;
-    private static string? _byCultureName;
 
     /// <summary>Creates the texts with their English defaults.</summary>
     public FormTexts()
@@ -33,28 +32,17 @@ public sealed record FormTexts
     }
 
     /// <summary>
-    /// The texts the views use. Replace it at startup to translate them. Until it is replaced, the texts are the English ones with the validation <see cref="Messages"/> of the
-    /// UI culture of the device (<see cref="FormMessageLocales.Resolve"/>).
+    /// The texts the views use. Until you set it, they are the set of the UI culture of the app (<see cref="FormLocales.Resolve"/>), validation <see cref="Messages"/> included.
+    /// Set it at startup to change a text or to pin a language.
     /// </summary>
     public static FormTexts Current
     {
-        get => _current ?? ForCulture();
+        get => _current ?? FormLocales.Resolve();
         set => _current = value ?? throw new ArgumentNullException(nameof(value));
     }
 
-    /// <summary>Puts <see cref="Current"/> back to its default. Tests use it.</summary>
+    /// <summary>Puts <see cref="Current"/> back to the set of the UI culture. Tests use it.</summary>
     internal static void ResetCurrent() => _current = null;
-
-    private static FormTexts ForCulture()
-    {
-        var name = System.Globalization.CultureInfo.CurrentUICulture.Name;
-        if (_byCulture is null || _byCultureName != name)
-        {
-            _byCulture = new FormTexts { Messages = FormMessageLocales.Resolve(name) };
-            _byCultureName = name;
-        }
-        return _byCulture;
-    }
 
     /// <summary>The built-in validation messages the views give to the controller they show (see <see cref="DynamicFormController.Messages"/>), unless the schema or the code chose its own.</summary>
     public FormMessages Messages { get; init; } = FormMessages.Default;

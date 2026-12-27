@@ -32,6 +32,7 @@ public static partial class FormLocales
         RequirementMet = "(voldaan)",
         RequirementNotMet = "(niet voldaan)",
         Clear = "Wissen",
+        ClearField = label => $"{label} wissen",
         StartDate = "Startdatum",
         EndDate = "Einddatum",
         RatingStar = (star, count) => $"{star} van {count}",

@@ -74,6 +74,7 @@ public sealed class DynamicControlContext
             binding.Slot,
             binding.IsCell)
     {
+        Name = binding.Name;
     }
 
     internal DynamicControlContext(
@@ -153,6 +154,12 @@ public sealed class DynamicControlContext
 
     /// <summary><c>true</c> when the control is a cell of a repeatable list.</summary>
     public bool IsCell { get; }
+
+    /// <summary>
+    /// The <c>name</c> the input of the control must carry for the value to reach the form when it posts from static server rendering (the <c>FormName</c>
+    /// parameter of the components), or <c>null</c> when the form does not post.
+    /// </summary>
+    public string? Name { get; }
 
     /// <summary>Gets the live value, which may be newer than <see cref="Value"/>. In a cell, the value of the cell.</summary>
     /// <returns>The current value.</returns>

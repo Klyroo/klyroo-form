@@ -164,7 +164,7 @@ Run the app and open `/contact`. Press Send with the form empty: each required f
 
 Four details to know:
 
-- `@rendermode InteractiveServer` is needed unless your app already renders interactively everywhere. In Static SSR the form appears but does not react to input.
+- `@rendermode InteractiveServer` is needed unless your app already renders interactively everywhere. In Static SSR the form appears but does not react to input, unless you give it a `FormName` so that it posts to the server ([Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering)).
 - Keep the schema in a field or a static member. `KlyFormEngine<TModel>` creates a new controller whenever it receives a different `FormSchema<TModel>` instance, which would discard what the user typed if the schema were built inline in the markup.
 - Razor infers `TModel` from `Schema`, `Model`, `Form` or `OnSave`, so the markup usually names no type. A method given to `OnSubmit` stops the inference with a conversion error, so this page writes `TModel="Contact"`. A lambda or a bound `EventCallback<Contact>` has the same effect.
 - `OnSave` runs after validation and the schema hooks succeed, while the form shows its saving state, and returns `true` on success. `OnSubmit` is raised afterwards with the same model, once the form is clean, so it is the place to navigate. See [Save from the component](guides.md#save-from-the-component-and-keep-the-form-busy).

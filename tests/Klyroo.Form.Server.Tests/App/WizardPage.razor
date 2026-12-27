@@ -1,0 +1,20 @@
+@page "/wizard"
+@inject Store Store
+
+<KlyFormEngine Schema="Schema" Model="_model" OnSave="SaveAsync" FormName="wizard" />
+
+@code {
+    private static readonly FormSchema<Purchase> Schema = FormSchema.For<Purchase>(s =>
+    {
+        s.Step("who", "Who", g => g.Field(m => m.Customer, f => f.Required()));
+        s.Step("where", "Where", g => g.Field(m => m.Address.City, f => f.Required()));
+    });
+
+    private readonly Purchase _model = new();
+
+    private Task<bool> SaveAsync(Purchase purchase, CancellationToken cancellationToken)
+    {
+        Store.Saved.Add(purchase);
+        return Task.FromResult(true);
+    }
+}

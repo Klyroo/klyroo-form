@@ -185,7 +185,7 @@ public sealed class FormController<[DynamicallyAccessedMembers(FormModelTrim.Mem
     public bool IsFieldDirty(FormItem<TModel> item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return _engine.DirtyPaths.Contains(item.Key);
+        return _engine.IsFieldDirty(item.Key);
     }
 
     /// <summary>Tells whether an asynchronous rule of a field is waiting for its debounce or running.</summary>
@@ -363,15 +363,17 @@ public sealed class FormController<[DynamicallyAccessedMembers(FormModelTrim.Mem
                 model = Schema.Create(values);
             }
         }
+        // No ConfigureAwait(false): the hooks and the save step are code of the app, which must run on the context of the caller (the renderer of a circuit, the
+        // UI thread of MAUI) where it may render, navigate or change the form, even when the hook before it completed on another thread.
         try
         {
             if (model is not null)
             {
                 if (!CheckModel(model)) return Rollback(plan);
-                if (state.BeforeSubmit is { } before && !await before(model, this).ConfigureAwait(false)) return Rollback(plan);
-                if (state.OnSubmit is { } submit) await submit(model, this).ConfigureAwait(false);
+                if (state.BeforeSubmit is { } before && !await before(model, this)) return Rollback(plan);
+                if (state.OnSubmit is { } submit) await submit(model, this);
             }
-            if (save is not null && !await save(model!, cancellationToken).ConfigureAwait(false)) return Rollback(plan);
+            if (save is not null && !await save(model!, cancellationToken)) return Rollback(plan);
             AdoptRows(plan);
             return true;
         }

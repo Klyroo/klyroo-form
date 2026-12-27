@@ -19,6 +19,32 @@ internal static class DynamicCompiler
 {
     private static readonly ConditionalWeakTable<DynamicFormSchema, CompiledDynamic> Cache = new();
 
+    // How deep containers, tabs and lists may nest. A schema can come from data a user edits: a field that contains itself, or a nesting deeper than any form
+    // needs, would otherwise recurse until the stack overflows, which ends the process (the whole server, on Blazor Server) instead of throwing.
+    internal const int MaxDepth = 64;
+
+    // The schema objects on the path from the root to the one being compiled, to tell a cycle from an object used in two places.
+    private sealed class Walk
+    {
+        public Dictionary<object, object> Nodes { get; } = new(ReferenceEqualityComparer.Instance);
+
+        public HashSet<object> Path { get; } = new(ReferenceEqualityComparer.Instance);
+
+        public void Enter(object item, string key)
+        {
+            if (Path.Count >= MaxDepth)
+            {
+                throw new ArgumentException($"The schema nests fields more than {MaxDepth} levels deep, at '{key}'.", "schema");
+            }
+            if (!Path.Add(item))
+            {
+                throw new ArgumentException($"The schema contains '{key}' inside itself.", "schema");
+            }
+        }
+
+        public void Leave(object item) => Path.Remove(item);
+    }
+
     public static CompiledDynamic Compile(DynamicFormSchema schema)
     {
         ArgumentNullException.ThrowIfNull(schema);
@@ -29,7 +55,8 @@ internal static class DynamicCompiler
 
     private static CompiledDynamic Build(DynamicFormSchema schema)
     {
-        var nodes = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
+        var walk = new Walk();
+        var nodes = walk.Nodes;
         var definition = new FormDefinition
         {
             Source = schema,
@@ -42,33 +69,65 @@ internal static class DynamicCompiler
             ValidateMode = schema.ValidateMode,
             Messages = schema.Messages,
             IgnoreDirtyPaths = schema.IgnoreDirtyPaths,
-            Fields = Fields(schema.Fields, nodes),
-            Steps = schema.Steps.Select(s => Step(s, nodes)).ToList(),
-            Sections = schema.Sections.Select(s => Section(s, nodes)).ToList(),
+            Fields = Fields(schema.Fields, walk),
+            Steps = schema.Steps.Select(s => Step(s, walk)).ToList(),
+            Sections = schema.Sections.Select(s => Section(s, walk)).ToList(),
             OnBeforeSubmit = Adapt(schema.OnBeforeSubmit),
             OnSubmit = Adapt(schema.OnSubmit),
             OnBeforeNext = schema.OnBeforeNext is { } next ? (e, i) => next(Owner(e), i) : null,
             OnBeforePrevious = schema.OnBeforePrevious is { } previous ? (e, i) => previous(Owner(e), i) : null,
         };
+        CheckKeys(definition);
         return new CompiledDynamic { Definition = definition, Nodes = nodes };
+    }
+
+    // A key names one value of the state, so two different fields with one key would read and write the same value with different rules: refuse them.
+    // The columns of a list are keys of its rows, checked per list. Display items (info, divider) and containers hold no value and may repeat a key, and
+    // one field object placed in two containers is one field.
+    private static void CheckKeys(FormDefinition definition)
+    {
+        var seen = new Dictionary<string, object>(StringComparer.Ordinal);
+        var all = definition.Fields.Concat(definition.Steps.SelectMany(s => s.Fields)).Concat(definition.Sections.SelectMany(s => s.Fields));
+        CheckKeys(all, seen);
+    }
+
+    private static void CheckKeys(IEnumerable<FieldNode> fields, Dictionary<string, object> seen)
+    {
+        foreach (var field in fields)
+        {
+            if (field.Ignore) continue;
+            if (field.Tabs is { } tabs) CheckKeys(tabs.SelectMany(t => t.Fields), seen);
+            if (FormEngine.IsStateless(field.Kind)) continue;
+            if (FormEngine.IsContainer(field.Kind))
+            {
+                CheckKeys(field.Fields ?? [], seen);
+                continue;
+            }
+            if (seen.TryGetValue(field.Key, out var first) && !ReferenceEquals(first, field.Source))
+            {
+                throw new ArgumentException($"The schema has two fields with the key '{field.Key}'. Each field that holds a value needs its own key.", "schema");
+            }
+            seen[field.Key] = field.Source!;
+            if (field.Fields is { Count: > 0 } columns) CheckKeys(columns, new Dictionary<string, object>(StringComparer.Ordinal));
+        }
     }
 
     private static Func<FormEngine, T>? Adapt<T>(Func<DynamicFormController, T>? f) => f is null ? null : e => f(Owner(e));
 
-    private static List<FieldNode> Fields(IReadOnlyList<DynamicFieldSchema>? fields, Dictionary<object, object> nodes) =>
-        (fields ?? []).Select(f => Field(f, nodes)).ToList();
+    private static List<FieldNode> Fields(IReadOnlyList<DynamicFieldSchema>? fields, Walk walk) =>
+        (fields ?? []).Select(f => Field(f, walk)).ToList();
 
-    private static StepNode Step(DynamicStepSchema step, Dictionary<object, object> nodes) => new()
+    private static StepNode Step(DynamicStepSchema step, Walk walk) => new()
     {
         Source = step,
         Key = step.Key,
         Title = step.Title,
         Description = step.Description,
-        Fields = Fields(step.Fields, nodes),
+        Fields = Fields(step.Fields, walk),
         SkipWhen = Adapt(step.SkipWhen),
     };
 
-    private static SectionNode Section(DynamicSectionSchema section, Dictionary<object, object> nodes)
+    private static SectionNode Section(DynamicSectionSchema section, Walk walk)
     {
         var node = new SectionNode
         {
@@ -79,23 +138,30 @@ internal static class DynamicCompiler
             Optional = section.Optional,
             Span = section.Span,
             Condition = Adapt(section.Condition),
-            Fields = Fields(section.Fields, nodes),
+            Fields = Fields(section.Fields, walk),
         };
-        nodes[section] = node;
+        walk.Nodes[section] = node;
         return node;
     }
 
-    private static TabNode Tab(DynamicTabSchema tab, Dictionary<object, object> nodes) => new()
+    private static TabNode Tab(DynamicTabSchema tab, Walk walk)
     {
-        Source = tab,
-        Key = tab.Key,
-        Label = tab.Label,
-        Fields = Fields(tab.Fields, nodes),
-        Condition = Adapt(tab.Condition),
-    };
+        walk.Enter(tab, tab.Key);
+        var node = new TabNode
+        {
+            Source = tab,
+            Key = tab.Key,
+            Label = tab.Label,
+            Fields = Fields(tab.Fields, walk),
+            Condition = Adapt(tab.Condition),
+        };
+        walk.Leave(tab);
+        return node;
+    }
 
-    private static FieldNode Field(DynamicFieldSchema f, Dictionary<object, object> nodes)
+    private static FieldNode Field(DynamicFieldSchema f, Walk walk)
     {
+        walk.Enter(f, f.Key);
         var node = new FieldNode
         {
             Source = f,
@@ -106,6 +172,8 @@ internal static class DynamicCompiler
             Hint = f.Hint,
             Help = f.Help,
             Placeholder = f.Placeholder,
+            Autocomplete = f.Autocomplete,
+            InputMode = f.InputMode,
             DefaultValue = f.DefaultValue,
             DefaultFactory = Adapt(f.DefaultFactory),
             Required = f.Required,
@@ -128,6 +196,8 @@ internal static class DynamicCompiler
             Step = f.Step,
             Accept = f.Accept,
             MaxFileSize = f.MaxFileSize,
+            MaxFiles = f.MaxFiles,
+            MaxTotalBytes = f.MaxTotalBytes,
             CustomKey = f.CustomKey,
             MaxLength = f.MaxLength,
             Multiple = f.Multiple,
@@ -145,11 +215,12 @@ internal static class DynamicCompiler
             DisplayKind = f.DisplayKind,
             DisplayText = f.DisplayText,
             DisplayTone = f.DisplayTone,
-            Fields = f.Fields is null ? null : Fields(f.Fields, nodes),
-            Tabs = f.Tabs?.Select(t => Tab(t, nodes)).ToList(),
+            Fields = f.Fields is null ? null : Fields(f.Fields, walk),
+            Tabs = f.Tabs?.Select(t => Tab(t, walk)).ToList(),
             AddItemLabel = f.AddItemLabel,
         };
-        nodes[f] = node;
+        walk.Leave(f);
+        walk.Nodes[f] = node;
         return node;
     }
 

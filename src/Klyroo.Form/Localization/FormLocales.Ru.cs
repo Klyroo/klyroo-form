@@ -32,6 +32,7 @@ public static partial class FormLocales
         RequirementMet = "(выполнено)",
         RequirementNotMet = "(не выполнено)",
         Clear = "Очистить",
+        ClearField = label => $"Очистить поле «{label}»",
         StartDate = "Дата начала",
         EndDate = "Дата окончания",
         RatingStar = (star, count) => $"{star} из {count}",

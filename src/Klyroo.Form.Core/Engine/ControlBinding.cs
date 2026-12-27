@@ -34,6 +34,9 @@ internal sealed class ControlBinding(
     public string Slot { get; } = slot;
     public bool IsCell { get; } = isCell;
 
+    // The name of the input when the form posts from static server rendering (kf[key], or kf-rows[list][row][column] in a cell), else null.
+    public string? Name { get; init; }
+
     public object? Current() => current();
 
     public void Set(object? value) => set(value);

@@ -54,6 +54,9 @@ public sealed class FormSchema<[DynamicallyAccessedMembers(FormModelTrim.Members
         _nodes = [];
         foreach (var node in definition.AllNodes()) _nodes[node.Key] = node;
         Writable = bindings.Where(b => b.CanWrite).ToList();
+        definition.Members = new ModelMembers<TModel>(
+            bindings,
+            handles.Values.OfType<IListHandle>().GroupBy(l => l.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Rows, StringComparer.Ordinal));
     }
 
     internal FormDefinition Definition { get; }

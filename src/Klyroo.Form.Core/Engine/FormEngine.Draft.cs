@@ -35,23 +35,28 @@ internal sealed partial class FormEngine
     {
         ArgumentNullException.ThrowIfNull(draft);
         var fields = AllFields.GroupBy(f => f.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var changed = new List<string>();
         foreach (var (key, value) in draft.Values)
         {
-            if (!_state.ContainsKey(key)) continue;
+            if (!_state.TryGetValue(key, out var before)) continue;
             // Files and custom values are never taken from stored text: a draft is data the user's device holds, and these two kinds hold objects only your code can build.
             if (fields.TryGetValue(key, out var kind) && kind.Kind is FormFieldKind.File or FormFieldKind.Custom) continue;
             _state[key] = fields.TryGetValue(key, out var field)
                 ? CloneValue(FormValueConverter.NormalizeForField(field, value))
                 : CloneValue(value);
+            if (ValueChanged is not null && ValueDiffers(before, _state[key])) changed.Add(key);
         }
 
         ClearValidationState();
         _customErrors.Clear();
         SubmitFailed = false;
+        // A check still running saw a value the draft just replaced: its result would be stored for nothing, and the field would show as validating.
+        CancelAllPendingValidations();
         if (IsStepped && Schema.Steps.Count > 0)
         {
             CurrentStepIndex = Math.Clamp(draft.StepIndex, 0, Schema.Steps.Count - 1);
         }
+        foreach (var key in changed) ValueChanged?.Invoke(key);
         Changed?.Invoke();
     }
 }

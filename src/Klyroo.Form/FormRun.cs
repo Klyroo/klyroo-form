@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 
 namespace Klyroo.Form;
@@ -20,7 +21,8 @@ internal static class FormRun
             // The component was disposed while the action ran: nobody is left to tell.
             return true;
         }
-        catch (Exception ex)
+        // A redirect from static server rendering (NavigateTo in OnSave) is how the framework leaves the page, not a failure.
+        catch (Exception ex) when (ex is not NavigationException)
         {
             logger.LogError(ex, "Klyroo.Form: submitting form '{FormKey}' failed.", form.Schema.FormKey);
             form.SetFormError(texts.SomethingWentWrong, blocking: false);

@@ -56,6 +56,12 @@ public sealed record FormMessages
     /// <summary>The error of a <see cref="FormFieldKind.File"/> field without <see cref="DynamicFieldSchema.Multiple"/> that holds several files (<c>"Choose one file only"</c>).</summary>
     public string SingleFileOnly { get; init; } = "Choose one file only";
 
+    /// <summary>The error of a <see cref="FormFieldKind.File"/> field that holds more files than <see cref="DynamicFieldSchema.MaxFiles"/>, given the limit (<c>"Choose at most 3 files"</c>).</summary>
+    public Func<int, string> TooManyFiles { get; init; } = n => n == 1 ? "Choose at most 1 file" : $"Choose at most {n} files";
+
+    /// <summary>The error of a <see cref="FormFieldKind.File"/> field whose files add up above <see cref="DynamicFieldSchema.MaxTotalBytes"/>, given the limit as text (<c>"The files add up to more than 20 MB"</c>).</summary>
+    public Func<string, string> FilesTooLarge { get; init; } = size => $"The files add up to more than {size}";
+
     /// <summary>The error of an integer member of a bound model whose value is not a whole number (<c>"Enter a whole number"</c>). Added by the typed schema, see <c>FormSchema.For</c>.</summary>
     public string WholeNumber { get; init; } = "Enter a whole number";
 

@@ -1,0 +1,27 @@
+@page "/two"
+@inject Store Store
+
+<KlyDynamicFormEngine Schema="Schema" FormName="first" OnSave="@((values, _) => Save("first", values))" />
+<KlyDynamicFormEngine Schema="Schema" FormName="second" OnSave="@((values, _) => Save("second", values))" />
+
+@code {
+    private static readonly DynamicFormSchema Schema = new()
+    {
+        FormKey = "note",
+        Fields =
+        [
+            new DynamicFieldSchema { Key = "note", Kind = FormFieldKind.Text, Required = true },
+            new DynamicFieldSchema { Key = "when", Kind = FormFieldKind.Date },
+            new DynamicFieldSchema { Key = "size", Kind = FormFieldKind.Radio, Options = [new("s", "Small"), new("l", "Large")] },
+            new DynamicFieldSchema { Key = "tags", Kind = FormFieldKind.CheckboxGroup, Options = [new("x", "X"), new("y", "Y")] },
+            new DynamicFieldSchema { Key = "stars", Kind = FormFieldKind.Rating },
+            new DynamicFieldSchema { Key = "agree", Kind = FormFieldKind.Switch },
+        ],
+    };
+
+    private Task<bool> Save(string form, IReadOnlyDictionary<string, object?> values)
+    {
+        Store.Posted.Add((form, values));
+        return Task.FromResult(true);
+    }
+}

@@ -5,6 +5,10 @@ const FOCUSABLE = 'input:not([type="hidden"]):not([disabled]), select:not([disab
 export function focusById(id) {
   const root = document.getElementById(id);
   if (!root) return false;
+  // A field inside a closed <details> (a collapsible group) cannot take focus: open the groups around it first.
+  for (let el = root.parentElement; el; el = el.parentElement) {
+    if (el instanceof HTMLDetailsElement && !el.open) el.open = true;
+  }
   const direct = root.matches(FOCUSABLE) || root.getAttribute('tabindex') === '-1';
   const target = direct ? root : (root.querySelector(FOCUSABLE) ?? root);
   target.focus({ preventScroll: false });

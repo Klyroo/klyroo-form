@@ -3,127 +3,192 @@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
 @inject ILogger<FormPageShell> Logger
+@using Microsoft.AspNetCore.Components.Forms
 
 @if (Engine is { } form)
 {
-    var sectionStates = form.GetSectionStates();
-    var blockingCount = sectionStates.Count(s => s.Status is FormPageSectionStatus.Invalid or FormPageSectionStatus.Pending);
-
-    <form novalidate class="@RootClass" data-slot="form-page" data-key="@form.Schema.FormKey"
-          aria-busy="@(form.IsSubmitting ? "true" : null)"
-          @onsubmit="OnSubmitAsync" @onsubmit:preventDefault @attributes="AdditionalAttributes">
-        @if (!string.IsNullOrEmpty(form.Schema.Title) || !string.IsNullOrEmpty(form.Schema.Description))
-        {
-            <header class="flex flex-wrap items-baseline justify-between gap-4 border-b border-(--klyroo-border) pb-4" data-slot="form-page-header">
-                <div class="flex flex-col gap-1">
-                    @if (!string.IsNullOrEmpty(form.Schema.Eyebrow))
-                    {
-                        <span class="text-xs font-bold uppercase tracking-wider text-(--klyroo-primary-text)">@form.Schema.Eyebrow</span>
-                    }
-                    <h1 class="m-0 text-xl font-bold text-(--klyroo-text-highlighted)" data-slot="form-page-title">@form.Schema.Title</h1>
-                    @if (!string.IsNullOrEmpty(form.Schema.Description))
-                    {
-                        <p class="m-0 text-xs text-(--klyroo-text-muted)">@form.Schema.Description</p>
-                    }
-                </div>
-                <div class="flex items-center gap-2 text-xs text-(--klyroo-text-muted)" data-slot="form-page-summary">
-                    <span>@(blockingCount == 0 ? Texts.AllReady : Texts.LeftToComplete(blockingCount))</span>
-                </div>
-            </header>
-        }
-
-        <KlyFormErrorSummary Form="@((IFormRuntime)form.Owner!)" />
-
-        @* The sidebar sits beside the sections when the form itself is wide, not the window: a form inside a column stacks them. *@
-        <div class="@@container">
-        <div class="grid grid-cols-1 gap-6 @@3xl:grid-cols-12">
-            @* Sidebar navigation *@
-            @if (sectionStates.Count > 0)
-            {
-                <aside class="@@3xl:col-span-3" data-slot="form-page-nav">
-                    <nav class="sticky top-4 flex flex-col gap-1 rounded-(--klyroo-radius-md) border border-(--klyroo-border) bg-(--klyroo-bg) p-3"
-                         aria-label="@Texts.FormSections">
-                        <span class="mb-1 px-2 text-[11px] font-bold uppercase tracking-wider text-(--klyroo-text-muted)">@Texts.FormSections</span>
-                        @foreach (var sec in sectionStates)
-                        {
-                            var statusBadge = sec.Status switch
-                            {
-                                FormPageSectionStatus.Complete => (Texts.SectionComplete, KlyColor.Success),
-                                FormPageSectionStatus.Invalid => (Texts.SectionInvalid, KlyColor.Error),
-                                FormPageSectionStatus.Optional => (Texts.SectionOptional, KlyColor.Neutral),
-                                _ => (Texts.SectionProgress(sec.RequiredCount - sec.MissingCount, sec.RequiredCount), KlyColor.Warning),
-                            };
-                            <a href="@($"#{sec.Key}")"
-                               class="flex items-center justify-between gap-2 rounded-(--klyroo-radius) px-2.5 py-1.5 text-xs font-medium text-(--klyroo-text) hover:bg-(--klyroo-bg-muted)"
-                               data-slot="form-page-nav-item"
-                               data-section="@sec.Key"
-                               data-status="@sec.Status.ToString().ToLowerInvariant()">
-                                <span class="min-w-0">@sec.Label</span>
-                                <KlyBadge Label="@statusBadge.Item1" Color="statusBadge.Item2" Variant="KlyVariant.Subtle" Size="KlySize.Sm" />
-                            </a>
-                        }
-                    </nav>
-                </aside>
-            }
-
-            @* Sections stack *@
-            <div class="@(sectionStates.Count > 0 ? "@3xl:col-span-9" : "@3xl:col-span-12") flex flex-col gap-4" data-slot="form-page-sections">
-                <div class="grid grid-cols-12 gap-4">
-                @foreach (var sectionSchema in form.Schema.Sections.Where(form.IsSectionVisible))
-                {
-                    var state = sectionStates.First(s => s.Key == sectionSchema.Key);
-                    <section id="@sectionSchema.Key"
-                             style="@($"--kly-section-span: span {Math.Clamp(sectionSchema.Span, 1, 12)} / span {Math.Clamp(sectionSchema.Span, 1, 12)}")"
-                             class="col-span-12 @@3xl:[grid-column:var(--kly-section-span)] flex flex-col gap-3 rounded-(--klyroo-radius-md) border @(state.Dirty ? "border-(--klyroo-primary-text)" : "border-(--klyroo-border)") bg-(--klyroo-bg) p-4"
-                             data-slot="form-page-section"
-                             data-key="@sectionSchema.Key"
-                             data-dirty="@(state.Dirty ? "true" : "false")"
-                             data-status="@state.Status.ToString().ToLowerInvariant()">
-                        <div class="flex items-start justify-between gap-2 border-b border-(--klyroo-border) pb-2.5">
-                            <div class="flex flex-col gap-0.5">
-                                <h2 class="m-0 text-sm font-bold text-(--klyroo-text-highlighted)" data-slot="form-section-title">@sectionSchema.Label</h2>
-                                @if (!string.IsNullOrEmpty(sectionSchema.Description))
-                                {
-                                    <p class="m-0 text-xs text-(--klyroo-text-muted)">@sectionSchema.Description</p>
-                                }
-                            </div>
-                            @if (state.Dirty)
-                            {
-                                <button type="button"
-                                        class="rounded-(--klyroo-radius) px-2 py-1 text-xs font-medium text-(--klyroo-primary-text) hover:bg-(--klyroo-bg-muted)"
-                                        disabled="@form.IsSubmitting"
-                                        data-slot="form-section-reset"
-                                        @onclick="@(() => form.ResetSection(sectionSchema.Key))">
-                                    @Texts.Reset
-                                </button>
-                            }
-                        </div>
-
-                        <div class="grid gap-4" style="@(FormLayout.GridStyle(FormLayout.Columns(form.Schema)))" data-slot="form-page-fields">
-                            @foreach (var field in sectionSchema.Fields)
-                            {
-                                <FieldNodeView Engine="@form" Node="@field" Templates="@Templates" />
-                            }
-                        </div>
-                    </section>
-                }
-                </div>
-
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="submit"
-                            class="inline-flex h-9 items-center rounded-(--klyroo-radius) bg-(--klyroo-primary) px-4 text-xs font-semibold text-(--klyroo-primary-contrast) hover:opacity-90 disabled:opacity-50"
-                            disabled="@form.IsSubmitting"
-                            data-slot="form-page-submit">
-                        @(form.IsSubmitting ? Texts.Saving : Texts.Submit)
-                    </button>
-                </div>
-            </div>
-        </div>
-        </div>
-    </form>
+    if (Posts)
+    {
+        @* Static server rendering with a FormName: the form posts to the page, which binds it back into the engine (see OnPostAsync). *@
+        <form method="post" @formname="@(FormName!)" novalidate class="@RootClass" data-slot="form-page" data-key="@form.Schema.FormKey"
+              enctype="@FormPostHandler.EncodingType(form)" data-enhance="@Enhance"
+              @onsubmit="OnPostAsync" @attributes="AdditionalAttributes">
+            <AntiforgeryToken />
+            <input type="hidden" name="@FormPostNames.MetaField(FormPostNames.NameMeta)" value="@FormName" />
+            <button type="submit" name="@FormPostNames.MetaField(FormPostNames.ActionMeta)" value="@FormPostHandler.Default"
+                    tabindex="-1" aria-hidden="true" class="sr-only" data-slot="form-default-action"></button>
+            @Body(form)
+            @FormPostMarkup.Carry(form, FormPostHandler.NotShown(form, form.Schema.Sections.Where(form.IsSectionVisible).SelectMany(s => s.Fields)))
+        </form>
+    }
+    else
+    {
+        <form novalidate class="@RootClass" data-slot="form-page" data-key="@form.Schema.FormKey"
+              aria-busy="@(form.IsSubmitting ? "true" : null)"
+              @onsubmit="OnSubmitAsync" @onsubmit:preventDefault @attributes="AdditionalAttributes">
+            @Body(form)
+        </form>
+    }
 }
 
 @code {
+    private RenderFragment Body(FormEngine form)
+    {
+        var sectionStates = form.GetSectionStates();
+        var blockingCount = sectionStates.Count(s => s.Status is FormPageSectionStatus.Invalid or FormPageSectionStatus.Pending);
+        return @<text>
+    @if (!string.IsNullOrEmpty(form.Schema.Title) || !string.IsNullOrEmpty(form.Schema.Description))
+    {
+        <header class="flex flex-wrap items-baseline justify-between gap-4 border-b border-(--klyroo-border) pb-4" data-slot="form-page-header">
+            <div class="flex flex-col gap-1">
+                @if (!string.IsNullOrEmpty(form.Schema.Eyebrow))
+                {
+                    <span class="text-xs font-bold uppercase tracking-wider text-(--klyroo-primary-text)">@form.Schema.Eyebrow</span>
+                }
+                <h1 class="m-0 text-xl font-bold text-(--klyroo-text-highlighted)" data-slot="form-page-title">@form.Schema.Title</h1>
+                @if (!string.IsNullOrEmpty(form.Schema.Description))
+                {
+                    <p class="m-0 text-xs text-(--klyroo-text-muted)">@form.Schema.Description</p>
+                }
+            </div>
+            <div class="flex items-center gap-2 text-xs text-(--klyroo-text-muted)" data-slot="form-page-summary">
+                <span>@(blockingCount == 0 ? Texts.AllReady : Texts.LeftToComplete(blockingCount))</span>
+            </div>
+        </header>
+    }
+
+    <KlyFormErrorSummary Form="@((IFormRuntime)form.Owner!)" />
+
+    @* The sidebar sits beside the sections when the form itself is wide, not the window: a form inside a column stacks them. *@
+    <div class="@@container">
+    <div class="grid grid-cols-1 gap-6 @@3xl:grid-cols-12">
+        @* Sidebar navigation *@
+        @if (sectionStates.Count > 0)
+        {
+            <aside class="@@3xl:col-span-3" data-slot="form-page-nav">
+                <nav class="sticky top-4 flex flex-col gap-1 rounded-(--klyroo-radius-md) border border-(--klyroo-border) bg-(--klyroo-bg) p-3"
+                     aria-label="@Texts.FormSections">
+                    <span class="mb-1 px-2 text-[11px] font-bold uppercase tracking-wider text-(--klyroo-text-muted)">@Texts.FormSections</span>
+                    @foreach (var sec in sectionStates)
+                    {
+                        var statusBadge = sec.Status switch
+                        {
+                            FormPageSectionStatus.Complete => (Texts.SectionComplete, KlyColor.Success),
+                            FormPageSectionStatus.Invalid => (Texts.SectionInvalid, KlyColor.Error),
+                            FormPageSectionStatus.Optional => (Texts.SectionOptional, KlyColor.Neutral),
+                            _ => (Texts.SectionProgress(sec.RequiredCount - sec.MissingCount, sec.RequiredCount), KlyColor.Warning),
+                        };
+                        <a href="@($"#{SectionId(form, sec.Key)}")"
+                           class="flex items-center justify-between gap-2 rounded-(--klyroo-radius) px-2.5 py-1.5 text-xs font-medium text-(--klyroo-text) hover:bg-(--klyroo-bg-muted)"
+                           data-slot="form-page-nav-item"
+                           data-section="@sec.Key"
+                           data-status="@sec.Status.ToString().ToLowerInvariant()">
+                            <span class="min-w-0">@sec.Label</span>
+                            <KlyBadge Label="@statusBadge.Item1" Color="statusBadge.Item2" Variant="KlyVariant.Subtle" Size="KlySize.Sm" />
+                        </a>
+                    }
+                </nav>
+            </aside>
+        }
+
+        @* Sections stack *@
+        <div class="@(sectionStates.Count > 0 ? "@3xl:col-span-9" : "@3xl:col-span-12") flex flex-col gap-4" data-slot="form-page-sections">
+            <div class="grid grid-cols-12 gap-4">
+            @foreach (var sectionSchema in form.Schema.Sections.Where(form.IsSectionVisible))
+            {
+                var state = sectionStates.First(s => s.Key == sectionSchema.Key);
+                <section id="@SectionId(form, sectionSchema.Key)"
+                         style="@($"--kly-section-span: span {Math.Clamp(sectionSchema.Span, 1, 12)} / span {Math.Clamp(sectionSchema.Span, 1, 12)}")"
+                         class="col-span-12 @@3xl:[grid-column:var(--kly-section-span)] flex flex-col gap-3 rounded-(--klyroo-radius-md) border @(state.Dirty ? "border-(--klyroo-primary-text)" : "border-(--klyroo-border)") bg-(--klyroo-bg) p-4"
+                         data-slot="form-page-section"
+                         data-key="@sectionSchema.Key"
+                         data-dirty="@(state.Dirty ? "true" : "false")"
+                         data-status="@state.Status.ToString().ToLowerInvariant()">
+                    <div class="flex items-start justify-between gap-2 border-b border-(--klyroo-border) pb-2.5">
+                        <div class="flex flex-col gap-0.5">
+                            <h2 class="m-0 text-sm font-bold text-(--klyroo-text-highlighted)" data-slot="form-section-title">@sectionSchema.Label</h2>
+                            @if (!string.IsNullOrEmpty(sectionSchema.Description))
+                            {
+                                <p class="m-0 text-xs text-(--klyroo-text-muted)">@sectionSchema.Description</p>
+                            }
+                        </div>
+                        @if (state.Dirty && !Posts)
+                        {
+                            <button type="button"
+                                    class="rounded-(--klyroo-radius) px-2 py-1 text-xs font-medium text-(--klyroo-primary-text) hover:bg-(--klyroo-bg-muted)"
+                                    disabled="@form.IsSubmitting"
+                                    data-slot="form-section-reset"
+                                    @onclick="@(() => form.ResetSection(sectionSchema.Key))">
+                                @Texts.Reset
+                            </button>
+                        }
+                    </div>
+
+                    <div class="grid gap-4" style="@(FormLayout.GridStyle(FormLayout.Columns(form.Schema)))" data-slot="form-page-fields">
+                        @foreach (var field in sectionSchema.Fields)
+                        {
+                            <FieldNodeView Engine="@form" Node="@field" Templates="@Templates" />
+                        }
+                    </div>
+                </section>
+            }
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="submit"
+                        class="inline-flex h-9 items-center rounded-(--klyroo-radius) bg-(--klyroo-primary) px-4 text-xs font-semibold text-(--klyroo-primary-contrast) hover:opacity-90 disabled:opacity-50"
+                        disabled="@form.IsSubmitting"
+                        data-slot="form-page-submit"
+                        @attributes="@FormPostHandler.Action(Posts, FormPostHandler.Submit, validate: true)">
+                    @(form.IsSubmitting ? Texts.Saving : Texts.Submit)
+                </button>
+            </div>
+        </div>
+    </div>
+    </div>
+    </text>;
+    }
+
+    internal string? FormName { get; private set; }
+
+    internal bool Enhance { get; private set; }
+
+    // FormName first: RendererInfo is only read for a form that may post.
+    private bool Posts => !string.IsNullOrEmpty(FormName) && AssignedRenderMode is null && !RendererInfo.IsInteractive;
+
+    // What the form posted, bound by ASP.NET Core from the request (null outside a post of static server rendering).
+    [SupplyParameterFromForm(Name = FormPostNames.Meta)] private Dictionary<string, string[]>? PostedMeta { get; set; }
+
+    [SupplyParameterFromForm(Name = FormPostNames.Values)] private Dictionary<string, string[]>? PostedValues { get; set; }
+
+    [SupplyParameterFromForm(Name = FormPostNames.Rows)] private Dictionary<string, Dictionary<int, Dictionary<string, string[]>>>? PostedRows { get; set; }
+
+    [SupplyParameterFromForm(Name = FormPostNames.Files)] private Dictionary<string, IReadOnlyList<IBrowserFile>>? PostedFiles { get; set; }
+
+    private async Task OnPostAsync()
+    {
+        var form = Engine;
+        if (form is null || FormName is null) return;
+        switch (await FormPostHandler.BindAsync(form, FormName, PostedMeta, PostedValues, PostedRows, PostedFiles))
+        {
+            case null:
+            case FormPostHandler.Cancel:
+                return;
+            case FormPostHandler.Reset:
+                ((IFormRuntime)form.Owner!).Reset();
+                return;
+            case FormPostHandler.Submit:
+            case FormPostHandler.Default:
+                await OnSubmitAsync();
+                return;
+            case { } action:
+                await FormPostHandler.RunFieldActionAsync(form, action);
+                return;
+        }
+    }
+    // Ids of the form like those of its fields (FormLayout.Id), so two forms of one schema on a page do not share the targets of their section links.
+    private static string SectionId(FormEngine form, string key) => FormLayout.Id(form, $"{key}-section");
+
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 
     private FormEngine? _subscribed;
@@ -150,6 +215,8 @@
                 case nameof(Engine): Engine = (FormEngine?)parameter.Value; break;
                 case nameof(Templates): Templates = (IReadOnlyDictionary<string, RenderFragment<DynamicControlContext>>?)parameter.Value; break;
                 case nameof(Submit): Submit = (Func<CancellationToken, Task<bool>>)parameter.Value; break;
+                case nameof(FormName): FormName = (string?)parameter.Value; break;
+                case nameof(Enhance): Enhance = (bool)parameter.Value; break;
             }
         }
         return base.SetParametersAsync(parameters);
@@ -162,8 +229,9 @@
 
     protected override void OnParametersSet()
     {
-        AdditionalAttributes = InternalParameters.Without(AdditionalAttributes, "Engine", "Templates", "Submit");
+        AdditionalAttributes = InternalParameters.Without(AdditionalAttributes, "Engine", "Templates", "Submit", "FormName", "Enhance");
         Engine?.UseLocaleMessages(Texts.Messages);
+        if (Engine is not null) FormUiState.For(Engine).PostName = Posts ? FormName : null;
         if (!ReferenceEquals(_subscribed, Engine))
         {
             if (_subscribed is not null) _subscribed.Changed -= OnChanged;

@@ -13,7 +13,7 @@ internal sealed partial class FormEngine : IDisposable
     private readonly HashSet<CellKey> _touchedCells = [];
     private readonly Dictionary<string, List<FormOptionItem>> _createdOptions = new(StringComparer.Ordinal);
     private bool _navigating;
-    private readonly Dictionary<string, (object? Value, string? Message)> _asyncResults = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AsyncResult> _asyncResults = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CancellationTokenSource> _pendingValidations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BackgroundRun> _backgroundRuns = new(StringComparer.Ordinal);
 
@@ -46,6 +46,20 @@ internal sealed partial class FormEngine : IDisposable
     internal string IdPrefix { get; } = $"kly-ff-{Interlocked.Increment(ref _instances)}-";
 
     internal event Action? Changed;
+
+    // Raises Changed for a change of what the components show that is not form data, such as the selected tab.
+    internal void NotifyChanged() => Changed?.Invoke();
+
+    // Raised after the value of a field (its key) or of a cell of a list (its path, see CellPath) changes, before Changed, and with the key of a list when
+    // a row is added or removed. A write of the value the field already holds raises nothing.
+    internal event Action<string>? ValueChanged;
+
+    // Raised, before Changed, when values go back to their baseline: with the key of a field reset alone, or null for the whole form (a reset, a new model).
+    internal event Action<string?>? ValuesReset;
+
+    // A list written back as the same instance may have been changed in place, so it counts as a change.
+    private static bool ValueDiffers(object? before, object? after) =>
+        !ValuesEqual(before, after) || (ReferenceEquals(before, after) && after is System.Collections.IList);
 
     internal FormDefinition Schema { get; }
 
@@ -121,18 +135,11 @@ internal sealed partial class FormEngine : IDisposable
     {
         get
         {
-            var ignored = Schema.IgnoreDirtyPaths ?? [];
             var allKeys = _state.Keys.Union(_initialSnapshot.Keys, StringComparer.Ordinal);
             var dirty = new List<string>();
             foreach (var key in allKeys)
             {
-                if (ignored.Any(ig => key.Equals(ig, StringComparison.Ordinal) || key.StartsWith(ig + ".", StringComparison.Ordinal)))
-                {
-                    continue;
-                }
-                _state.TryGetValue(key, out var cur);
-                _initialSnapshot.TryGetValue(key, out var init);
-                if (!ValuesEqual(cur, init))
+                if (IsFieldDirty(key))
                 {
                     dirty.Add(key);
                 }
@@ -141,7 +148,40 @@ internal sealed partial class FormEngine : IDisposable
         }
     }
 
-    internal bool IsDirty => DirtyPaths.Count > 0;
+    internal bool IsDirty
+    {
+        get
+        {
+            foreach (var key in _state.Keys)
+            {
+                if (IsFieldDirty(key)) return true;
+            }
+            foreach (var key in _initialSnapshot.Keys)
+            {
+                if (!_state.ContainsKey(key) && IsFieldDirty(key)) return true;
+            }
+            return false;
+        }
+    }
+
+    // Whether one key is in DirtyPaths, without computing the others: the renderer asks it for every field on every render.
+    internal bool IsFieldDirty(string key)
+    {
+        if (IsDirtyIgnored(key)) return false;
+        _state.TryGetValue(key, out var cur);
+        _initialSnapshot.TryGetValue(key, out var init);
+        return !ValuesEqual(cur, init);
+    }
+
+    private bool IsDirtyIgnored(string key)
+    {
+        if (Schema.IgnoreDirtyPaths is not { Count: > 0 } ignored) return false;
+        foreach (var ig in ignored)
+        {
+            if (key.StartsWith(ig, StringComparison.Ordinal) && (key.Length == ig.Length || key[ig.Length] == '.')) return true;
+        }
+        return false;
+    }
 
     internal IReadOnlyDictionary<string, string> Errors
     {
@@ -187,15 +227,14 @@ internal sealed partial class FormEngine : IDisposable
         }
     }
 
-    internal IReadOnlyList<FieldNode> AllFields
-    {
-        get
-        {
-            if (IsStepped) return Schema.Steps.SelectMany(s => FlattenFields(s.Fields)).ToList();
-            if (Schema.Sections.Count > 0) return Schema.Sections.SelectMany(s => FlattenFields(s.Fields)).ToList();
-            return FlattenFields(Schema.Fields).ToList();
-        }
-    }
+    private IReadOnlyList<FieldNode>? _allFields;
+    private Dictionary<string, FieldNode>? _fieldsByKey;
+
+    // The definition is immutable, so its leaves are worked out once: SetValue looks a field up on every keystroke.
+    internal IReadOnlyList<FieldNode> AllFields => _allFields ??=
+        IsStepped ? Schema.Steps.SelectMany(s => FlattenFields(s.Fields)).ToList().AsReadOnly()
+        : Schema.Sections.Count > 0 ? Schema.Sections.SelectMany(s => FlattenFields(s.Fields)).ToList().AsReadOnly()
+        : FlattenFields(Schema.Fields).ToList().AsReadOnly();
 
     internal IReadOnlyList<FieldNode> ActiveFields
     {
@@ -249,6 +288,7 @@ internal sealed partial class FormEngine : IDisposable
 
     internal void SetValue(string path, object? value, bool markTouched = false)
     {
+        var changed = ValueChanged is not null && (!_state.TryGetValue(path, out var before) || ValueDiffers(before, value));
         _state[path] = value;
         _customErrors.Remove(path);
         RemoveCellState(path);
@@ -275,6 +315,7 @@ internal sealed partial class FormEngine : IDisposable
             if (field.Trigger != FormValidationTrigger.Submit && _touchedPaths.Contains(path)) ScheduleAsyncValidation(field);
             else CancelPendingValidation(path);
         }
+        if (changed) ValueChanged?.Invoke(path);
         Changed?.Invoke();
     }
 
@@ -307,6 +348,7 @@ internal sealed partial class FormEngine : IDisposable
             FindField(path)?.Watch?.Invoke(restored, this);
             RevalidateDependents(path);
         }
+        ValuesReset?.Invoke(path);
         Changed?.Invoke();
     }
 
@@ -348,8 +390,25 @@ internal sealed partial class FormEngine : IDisposable
         Changed?.Invoke();
     }
 
-    internal string? GetError(string path) =>
-        Errors.TryGetValue(path, out var err) ? err : null;
+    // The entry of Errors for one path, without building the others: the renderer asks it for every field on every render. A custom error wins, then the error
+    // of a touched cell in effect, then the validation error of a touched field, as in Errors.
+    internal string? GetError(string path)
+    {
+        if (_customErrors.TryGetValue(path, out var custom)) return custom.Message;
+        if (_cellErrors.Count > 0 && path.Contains('[', StringComparison.Ordinal))
+        {
+            string? cellError = null;
+            Dictionary<string, HashSet<string>>? columns = null;
+            foreach (var (cell, msg) in _cellErrors)
+            {
+                if (!path.StartsWith(cell.Array, StringComparison.Ordinal) || !_touchedCells.Contains(cell) || cell.ToString() != path) continue;
+                columns ??= ActiveCellColumns();
+                if (IsCellInEffect(columns, cell)) cellError = msg;
+            }
+            if (cellError is not null) return cellError;
+        }
+        return _validationErrors.TryGetValue(path, out var error) && _touchedPaths.Contains(path) ? error : null;
+    }
 
     internal bool ShouldRenderField(FieldNode field) =>
         !field.Ignore && (field.Condition is null || field.Condition(this));
@@ -423,6 +482,15 @@ internal sealed partial class FormEngine : IDisposable
             list = [];
             _state[arrayField.Key] = list;
         }
+        list.Add(NewArrayRow(arrayField));
+        AfterListChanged(arrayField, list);
+        ValueChanged?.Invoke(arrayField.Key);
+        Changed?.Invoke();
+    }
+
+    // A row as Add makes it: every column at its default.
+    internal Dictionary<string, object?> NewArrayRow(FieldNode arrayField)
+    {
         var item = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (arrayField.Fields is not null)
         {
@@ -431,9 +499,7 @@ internal sealed partial class FormEngine : IDisposable
                 item[child.Key] = child.DefaultFactory is not null ? child.DefaultFactory(this) : child.DefaultValue;
             }
         }
-        list.Add(item);
-        AfterListChanged(arrayField, list);
-        Changed?.Invoke();
+        return item;
     }
 
     internal void RemoveArrayItem(string arrayKey, int index)
@@ -447,6 +513,7 @@ internal sealed partial class FormEngine : IDisposable
             {
                 AfterListChanged(arrayField, list);
             }
+            ValueChanged?.Invoke(arrayKey);
             Changed?.Invoke();
         }
     }
@@ -456,7 +523,10 @@ internal sealed partial class FormEngine : IDisposable
         if (_state.TryGetValue(arrayKey, out var val) && val is List<Dictionary<string, object?>> list
             && index >= 0 && index < list.Count)
         {
+            var changed = ValueChanged is not null && (!list[index].TryGetValue(childKey, out var before) || ValueDiffers(before, value));
             list[index][childKey] = value;
+            // An error your code set on the cell goes with the value it was about, like the error of a field on Set.
+            _customErrors.Remove(CellPath(arrayKey, index, childKey));
             var arrayField = FindField(arrayKey);
             var child = arrayField?.Fields?.FirstOrDefault(f => f.Key == childKey);
             if (arrayField is not null && child is not null)
@@ -477,6 +547,7 @@ internal sealed partial class FormEngine : IDisposable
                 child.Watch?.Invoke(value, this);
                 AfterListChanged(arrayField, list);
             }
+            if (changed) ValueChanged?.Invoke(CellPath(arrayKey, index, childKey));
             Changed?.Invoke();
         }
     }
@@ -496,6 +567,8 @@ internal sealed partial class FormEngine : IDisposable
 
     internal string? GetArrayItemError(string arrayKey, int index, string childKey)
     {
+        // An error set on the cell path wins, as it does for a field.
+        if (_customErrors.Count > 0 && _customErrors.TryGetValue(CellPath(arrayKey, index, childKey), out var custom)) return custom.Message;
         var cell = new CellKey(arrayKey, index, childKey);
         return _touchedCells.Contains(cell) && _cellErrors.TryGetValue(cell, out var err) && IsCellInEffect(ActiveCellColumns(), cell) ? err : null;
     }
@@ -607,6 +680,8 @@ internal sealed partial class FormEngine : IDisposable
                 && (_validationErrors.ContainsKey(field.Key) || DependsOnKey(field, changedKey)))
             {
                 ValidateFieldCore(field);
+                // The result of its asynchronous rules was for the old value of the field it reads: check again.
+                if (field.AsyncValidators is { Count: > 0 } && DependsOnKey(field, changedKey)) ScheduleAsyncValidation(field);
             }
             if (!isList) continue;
             var rows = GetArrayItems(field.Key);
@@ -662,13 +737,35 @@ internal sealed partial class FormEngine : IDisposable
     {
         _cellErrors.Keys.Where(c => c.Array == arrayKey).ToList().ForEach(c => _cellErrors.Remove(c));
         _touchedCells.RemoveWhere(c => c.Array == arrayKey);
+        if (_customErrors.Count > 0)
+        {
+            foreach (var path in CustomCellErrors(arrayKey).Select(e => e.Path).ToList()) _customErrors.Remove(path);
+        }
+    }
+
+    // The errors your code set on the cells of a list, with the row and column their path names.
+    private IEnumerable<(string Path, int Row, string Column)> CustomCellErrors(string arrayKey)
+    {
+        foreach (var path in _customErrors.Keys)
+        {
+            if (path.Length > arrayKey.Length && path.StartsWith(arrayKey, StringComparison.Ordinal) && path[arrayKey.Length] == '['
+                && TryParseCellPath(path, out var list, out var row, out var column) && list == arrayKey)
+            {
+                yield return (path, row, column);
+            }
+        }
     }
 
     private void ShiftCellState(string arrayKey, int removedRow)
     {
         var errors = _cellErrors.Where(e => e.Key.Array == arrayKey).ToList();
         var touched = _touchedCells.Where(c => c.Array == arrayKey).ToList();
+        var custom = CustomCellErrors(arrayKey).Select(e => (e.Row, e.Column, Error: _customErrors[e.Path])).ToList();
         RemoveCellState(arrayKey);
+        foreach (var (row, column, error) in custom)
+        {
+            if (row != removedRow) _customErrors[CellPath(arrayKey, row > removedRow ? row - 1 : row, column)] = error;
+        }
         foreach (var (cell, msg) in errors)
         {
             if (cell.Row != removedRow) _cellErrors[cell.Row > removedRow ? cell with { Row = cell.Row - 1 } : cell] = msg;
@@ -772,12 +869,14 @@ internal sealed partial class FormEngine : IDisposable
             _ => new List<FormFileValue>(),
         };
         if (!field.Multiple && files.Count > 1) return Messages.SingleFileOnly;
+        if (field.MaxFiles is { } most && files.Count > most) return Messages.TooManyFiles(most);
         foreach (var file in files)
         {
             if (!file.Matches(field.Accept)) return Messages.FileTypeNotAllowed(file.Name, field.Accept!);
             var max = field.MaxFileSize ?? FormFileValue.DefaultMaxSize;
             if (file.Size > max) return Messages.FileTooLarge(file.Name, Messages.FileSize(max));
         }
+        if (field.MaxTotalBytes is { } total && files.Sum(f => f.Size) > total) return Messages.FilesTooLarge(Messages.FileSize(total));
         return null;
     }
 
@@ -981,6 +1080,7 @@ internal sealed partial class FormEngine : IDisposable
         CurrentStepIndex = 0;
         InitializeState(newInput);
         CurrentStepIndex = FirstReachableStepIndex();
+        ValuesReset?.Invoke(null);
         Changed?.Invoke();
     }
 
@@ -1091,6 +1191,7 @@ internal sealed partial class FormEngine : IDisposable
         _state.Clear();
         foreach (var (k, v) in _initialSnapshot) _state[k] = CloneValue(v);
         CurrentStepIndex = FirstReachableStepIndex();
+        ValuesReset?.Invoke(null);
         Changed?.Invoke();
     }
 
@@ -1100,6 +1201,17 @@ internal sealed partial class FormEngine : IDisposable
         _touchedPaths.Clear();
         _cellErrors.Clear();
         _touchedCells.Clear();
+    }
+
+    // Puts the form on a step without validating, for a form whose step comes from outside (a static post says which step it showed). A step that does not
+    // exist or is skipped now is refused.
+    internal bool GoToStep(int index)
+    {
+        if (!IsStepped || index < 0 || index >= Schema.Steps.Count || IsStepSkipped(index)) return false;
+        if (index == CurrentStepIndex) return true;
+        CurrentStepIndex = index;
+        Changed?.Invoke();
+        return true;
     }
 
     private bool IsStepSkipped(int index) =>
@@ -1114,8 +1226,17 @@ internal sealed partial class FormEngine : IDisposable
         return 0;
     }
 
-    private FieldNode? FindField(string key) =>
-        AllFields.FirstOrDefault(f => f.Key == key);
+    // The first field with the key, as a search of AllFields in order would find it.
+    private FieldNode? FindField(string key)
+    {
+        if (_fieldsByKey is null)
+        {
+            var index = new Dictionary<string, FieldNode>(StringComparer.Ordinal);
+            foreach (var field in AllFields) index.TryAdd(field.Key, field);
+            _fieldsByKey = index;
+        }
+        return _fieldsByKey.GetValueOrDefault(key);
+    }
 
     private void CollectActive(IEnumerable<FieldNode> fields, List<FieldNode> result)
     {
@@ -1214,7 +1335,7 @@ internal sealed partial class FormEngine : IDisposable
                 d = (double)m;
                 return true;
             default:
-                return double.TryParse(val?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out d);
+                return double.TryParse(val?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out d);
         }
     }
 
@@ -1235,7 +1356,7 @@ internal sealed partial class FormEngine : IDisposable
         return value;
     }
 
-    private static bool ValuesEqual(object? a, object? b)
+    internal static bool ValuesEqual(object? a, object? b)
     {
         if (ReferenceEquals(a, b)) return true;
         if (a is null || b is null) return false;

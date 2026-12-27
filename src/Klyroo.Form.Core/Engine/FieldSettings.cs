@@ -26,6 +26,8 @@ internal sealed class FieldSettings
     public string? Hint { get; set; }
     public string? Help { get; set; }
     public string? Placeholder { get; set; }
+    public string? Autocomplete { get; set; }
+    public string? InputMode { get; set; }
     public object? DefaultValue { get; set; }
     public Func<FormEngine, object?>? DefaultFactory { get; set; }
     public bool Required { get; set; }
@@ -48,6 +50,8 @@ internal sealed class FieldSettings
     public double? Step { get; set; }
     public string? Accept { get; set; }
     public long? MaxFileSize { get; set; }
+    public int? MaxFiles { get; set; }
+    public long? MaxTotalBytes { get; set; }
     public string? CustomKey { get; set; }
     public int? MaxLength { get; set; }
     public bool Multiple { get; set; }
@@ -82,6 +86,8 @@ internal sealed class FieldSettings
         Hint = Hint,
         Help = Help,
         Placeholder = Placeholder,
+        Autocomplete = Autocomplete,
+        InputMode = InputMode,
         DefaultValue = DefaultValue,
         DefaultFactory = DefaultFactory,
         Required = Required,
@@ -104,6 +110,8 @@ internal sealed class FieldSettings
         Step = Step,
         Accept = Accept,
         MaxFileSize = MaxFileSize,
+        MaxFiles = MaxFiles,
+        MaxTotalBytes = MaxTotalBytes,
         CustomKey = CustomKey,
         MaxLength = MaxLength,
         Multiple = Multiple,

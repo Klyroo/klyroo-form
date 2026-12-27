@@ -14,7 +14,7 @@ Troubleshooting, known limitations and common questions. Each entry is something
 
 **Cause:** the page is rendered with Static SSR. The components rely on Blazor event handlers, which only run in an interactive render mode.
 
-**Fix:** add `@rendermode InteractiveServer` (or WebAssembly, or Auto) to the page, or enable interactivity globally. See [Platforms](platforms.md#render-modes).
+**Fix:** add `@rendermode InteractiveServer` (or WebAssembly, or Auto) to the page, or enable interactivity globally. See [Platforms](platforms.md#render-modes). To keep the page static, give the component a `FormName`: the form then posts to the server, which validates it and renders it again ([Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering)).
 
 ### `KlyFormEngine<TModel>` restarts from the defaults on every render, or the model type is `Order?`
 
@@ -83,7 +83,7 @@ Text you write yourself is never translated: `Label`, `Hint`, `Help`, `Placehold
 
 ### Does it integrate with DataAnnotations or FluentValidation?
 
-DataAnnotations, yes, through the `Klyroo.Form.DataAnnotations` package: `FormSchema.For<TModel>(s => s.FromDataAnnotations())` reads `[Required]`, `[StringLength]`, `[MaxLength]`, `[MinLength]`, `[Range]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[Compare]`, `[Display]`, `[Editable]`, `[ReadOnly]` and `[DataType]`, and runs your own attributes and `IValidatableObject` at submit. FluentValidation, no: a `Rule` or `OnBeforeSubmit` can call any validator you already have, and `SetError` puts its errors on the fields.
+DataAnnotations, yes, through the `Klyroo.Form.DataAnnotations` package: `FormSchema.For<TModel>(s => s.FromDataAnnotations())` reads `[Required]`, `[StringLength]`, `[MaxLength]`, `[MinLength]`, `[Range]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[Compare]`, `[Display]`, `[Editable]`, `[ReadOnly]` and `[DataType]`, and runs your own attributes and `IValidatableObject` at submit. A model passes and fails as it does with `Validator` (MVC, the `DataAnnotationsValidator` of Blazor); [How the checks compare with Validator](guides.md#how-the-checks-compare-with-validator) lists what differs by default and the options that remove it. FluentValidation, no: a `Rule` or `OnBeforeSubmit` can call any validator you already have, and `SetError` puts its errors on the fields.
 
 ### Why do some attribute messages look different from the other ones?
 

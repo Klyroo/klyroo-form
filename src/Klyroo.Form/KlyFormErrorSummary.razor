@@ -29,11 +29,16 @@
                         {
                             <span class="text-(--klyroo-error-text)">@entry.Message</span>
                         }
+                        else if (FormUiState.For(engine).Posts)
+                        {
+                            @* Without script a link moves to the field (a field in a tab that is not open has no element to move to). *@
+                            <a href="@($"#{target}")" class="text-(--klyroo-error-text) underline" data-slot="form-error-summary-link">@Describe(engine, entry)</a>
+                        }
                         else
                         {
                             <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-start text-(--klyroo-error-text) underline"
                                     data-slot="form-error-summary-link"
-                                    @onclick="@(() => _js.FocusAsync(target))">@Describe(engine, entry)</button>
+                                    @onclick="@(() => FocusEntry(engine, entry))">@Describe(engine, entry)</button>
                         }
                     </li>
                 }
@@ -50,6 +55,30 @@
     [Parameter, EditorRequired] public IFormRuntime Form { get; set; } = default!;
 
     protected override void OnInitialized() => _js = new FormJs(Js);
+
+    private string? _focusTarget;
+
+    // A field in a tab that is not selected is not rendered: its tab is selected and the form drawn again before focus moves, once the control exists.
+    private async Task FocusEntry(FormEngine engine, FormErrorEntry entry)
+    {
+        var target = FormLayout.TargetId(engine, entry);
+        if (FormLayout.Reveal(engine, entry))
+        {
+            _focusTarget = target;
+            engine.NotifyChanged();
+            return;
+        }
+        await _js.FocusAsync(target);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusTarget is { } target)
+        {
+            _focusTarget = null;
+            await _js.FocusAsync(target);
+        }
+    }
 
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 

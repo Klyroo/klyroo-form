@@ -62,13 +62,17 @@ Renders a sectioned typed form as a page: a sidebar listing each section with it
 
 #### Parameters
 
-| Name | Type | Description |
-| :--- | :--- | :--- |
-| `Class` | `string` | Classes added to the root element, merged last so they win over the theme. |
-| `Form` | `FormController<TModel>` | The controller to render. Its schema must declare sections ( Section ). Takes precedence over Schema . |
-| `Model` | `TModel` | The model to edit. Its values are the form's starting values, and a submit writes the values back into it (all or nothing, put back when a step fails), so members the form does not show keep their value. Without a model every submit creates a new . A different instance reloads the form, dropping unsaved edits. |
-| `OnSave` | `Func<TModel, CancellationToken, Task<bool>>` | Your save step: called with the model after validation and the schema hooks passed, while the form is still submitting. Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the edits dirty, after reporting the reason with Boolean) or Boolean) . The token is cancelled when the component is disposed. |
-| `Schema` | `FormSchema<TModel>` | The schema to render when no Form is given. It must declare sections. The component creates and owns the controller, and creates a new one when the schema instance changes. |
+| Name | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `CascadeEditContext` | `bool` | `false` | Creates an edit context for the Model (the controller when there is no model), ties the form to it as EditContext does, and cascades it to what the component renders. Ignored when EditContext is set. The default is false : no edit context is created or cascaded. |
+| `Class` | `string` |  | Classes added to the root element, merged last so they win over the theme. |
+| `EditContext` | `EditContext` |  | A Blazor edit context to tie the form to (see FormEditContext ): the errors of the form show in its ValidationMessage and ValidationSummary , inputs that report a change to it ( InputText , the inputs of other libraries) write into the form, and its Validate validates the form. The component cascades it to what it renders. Its Model should be the model the form edits, so that fields are named by their members ( () => model.Address.City ). Do not add a DataAnnotationsValidator : the rules of the form already run. The default is null . |
+| `Enhance` | `bool` | `false` | Posts the form with the enhanced navigation of Blazor ( data-enhance ) when it posts from static server rendering: the page is updated in place instead of loaded again. The default is false . |
+| `Form` | `FormController<TModel>` |  | The controller to render. Its schema must declare sections ( Section ). Takes precedence over Schema . |
+| `FormName` | `string` |  | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page ( method="post" , an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit writes the model and calls OnSave , then OnSubmit , which may redirect with NavigationManager.NavigateTo (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
+| `Model` | `TModel` |  | The model to edit. Its values are the form's starting values, and a submit writes the values back into it (all or nothing, put back when a step fails), so members the form does not show keep their value. Without a model every submit creates a new . A different instance reloads the form, dropping unsaved edits. |
+| `OnSave` | `Func<TModel, CancellationToken, Task<bool>>` |  | Your save step: called with the model after validation and the schema hooks passed, while the form is still submitting. Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the edits dirty, after reporting the reason with Boolean) or Boolean) . The token is cancelled when the component is disposed. |
+| `Schema` | `FormSchema<TModel>` |  | The schema to render when no Form is given. It must declare sections. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 
 #### Events
 

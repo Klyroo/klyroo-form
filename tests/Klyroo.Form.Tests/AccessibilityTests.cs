@@ -193,4 +193,49 @@ public sealed class AccessibilityTests : BunitContext
         Assert.Equal("polite", live.GetAttribute("aria-live"));
         Assert.Single(cut.FindAll("[aria-live]"));
     }
+
+    private static DynamicFormController TabbedForm() => new(new DynamicFormSchema
+    {
+        FormKey = "tabbed",
+        Fields =
+        [
+            new DynamicFieldSchema
+            {
+                Key = "tabs", Label = "Profile", Kind = FormFieldKind.Tabs,
+                Tabs =
+                [
+                    new DynamicTabSchema { Key = "general", Label = "General", Fields = [new DynamicFieldSchema { Key = "name", Label = "Name", DefaultValue = "Ada" }] },
+                    new DynamicTabSchema { Key = "contact", Label = "Contact", Fields = [new DynamicFieldSchema { Key = "email", Label = "Email", Required = true }] },
+                ],
+            },
+        ],
+    });
+
+    [Fact]
+    public async Task Failed_submit_selects_the_tab_of_the_first_invalid_field_before_focusing_it()
+    {
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, TabbedForm()));
+        Assert.Empty(cut.FindAll("[id$='-email']"));
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-tab=contact]").GetAttribute("aria-selected")));
+        Assert.NotNull(cut.Find("input[id$='-email']"));
+        cut.WaitForAssertion(() => Assert.Equal(["kly-ff-email"], FocusedIds(_module).Select(FormKit.Unscoped)));
+    }
+
+    [Fact]
+    public async Task An_error_summary_link_selects_the_tab_of_its_field_before_focusing_it()
+    {
+        var form = TabbedForm();
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, form));
+        await cut.Find("form").SubmitAsync();
+        await cut.Find("[data-tab=general]").ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[id$='-email']")));
+
+        await cut.Find("[data-slot=form-error-summary-link]").ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-tab=contact]").GetAttribute("aria-selected")));
+        cut.WaitForAssertion(() => Assert.Equal(["kly-ff-email", "kly-ff-email"], FocusedIds(_module).Select(FormKit.Unscoped)));
+    }
 }

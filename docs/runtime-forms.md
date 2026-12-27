@@ -128,7 +128,7 @@ False
 
 Three details to know:
 
-- `@rendermode InteractiveServer` is needed unless your app already renders interactively everywhere. In Static SSR the form appears but does not react to input.
+- `@rendermode InteractiveServer` is needed unless your app already renders interactively everywhere. In Static SSR the form appears but does not react to input, unless you give it a `FormName` so that it posts to the server ([Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering)).
 - Keep the schema in a field. `KlyDynamicFormEngine` creates a new controller whenever it receives a different `DynamicFormSchema` instance, which would discard what the user typed if the schema were built inline in the markup. To read or change the form from code, create a `DynamicFormController` and pass it through `Form`.
 - `OnSubmit` runs after validation, the schema hooks and `OnSave` succeed. It receives the same dictionary as `BuildOutput()`.
 
@@ -175,7 +175,7 @@ var schema = StoredForms.Build("survey",
 var form = new DynamicFormController(schema);
 ```
 
-The controller validates, tracks dirty state and builds the output like any other, and `KlyDynamicFormEngine` renders it. Anything that cannot be stored as text, such as a rule written as a delegate (`Validators`, `Condition`, `RequiredWhen`), has to be chosen by your mapping code from a name or a small description in your data. If you also need to run the form from an agent, `DynamicFormController` implements `IFormRuntime` like the typed controller.
+The controller validates, tracks dirty state and builds the output like any other, and `KlyDynamicFormEngine` renders it. A schema built from data a user edits can be malformed: one whose containers, tabs or lists contain themselves, or nest more than 64 levels deep, is refused with an `ArgumentException` when the controller is created, instead of recursing until the process stops. So is a schema with two different fields that hold a value under one key (in any step, section, container or tab, or two columns of one list): the message names the key. Display items such as dividers may share a key, and one field object placed in two containers is one field. Anything that cannot be stored as text, such as a rule written as a delegate (`Validators`, `Condition`, `RequiredWhen`), has to be chosen by your mapping code from a name or a small description in your data. If you also need to run the form from an agent, `DynamicFormController` implements `IFormRuntime` like the typed controller.
 
 ## Validate a field with custom rules
 

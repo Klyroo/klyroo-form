@@ -415,6 +415,40 @@ public sealed class AsyncValidationTests : BunitContext
         });
     }
 
+    // The slots of a field outside its status element, in document order: what decides where the field and what follows it sit.
+    private static string[] Layout(AngleSharp.Dom.IElement field) =>
+        field.QuerySelectorAll("[data-slot]").Where(e => e.Closest("[data-slot=form-field-status]") is null || e.GetAttribute("data-slot") == "form-field-status")
+            .Select(e => e.GetAttribute("data-slot")!).ToArray();
+
+    [Theory]
+    [InlineData("Username")]
+    [InlineData(null)]
+    public async Task Starting_and_ending_a_check_never_moves_what_follows_the_field(string? label)
+    {
+        var gate = new Gate();
+        var form = Form(new DynamicFieldSchema { Key = "username", Label = label, AsyncValidators = [gate.Rule(null)] }, new DynamicFieldSchema { Key = "next", Label = "Next", Kind = FormFieldKind.Text });
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, form));
+        var field = () => cut.Find("[data-form-field=username]");
+        var idle = Layout(field());
+        var status = field().QuerySelector("[data-slot=form-field-status]");
+        Assert.NotNull(status);
+        Assert.Equal("status", status.GetAttribute("role"));
+        Assert.Empty(status.TextContent.Trim());
+
+        await cut.Find("[id$='-username']").InputAsync("ada");
+        await cut.Find("[id$='-username']").BlurAsync();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-slot=form-field-status] [data-slot=form-field-pending]")));
+
+        // The indicator sits in the status element, which was there and one line high before the check: nothing is added above or below the control.
+        Assert.Equal(idle, Layout(field()));
+        Assert.Contains("Checking", field().QuerySelector("[data-slot=form-field-status]")!.TextContent, StringComparison.Ordinal);
+
+        await Until(() => gate.Calls.Count == 1);
+        gate.Release("ada", null);
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-slot=form-field-pending]")));
+        Assert.Equal(idle, Layout(field()));
+    }
+
     [Fact]
     public async Task Component_submit_waits_for_the_rule_and_stays_busy()
     {
@@ -431,5 +465,48 @@ public sealed class AsyncValidationTests : BunitContext
         await submit;
 
         cut.WaitForAssertion(() => Assert.Contains("Taken", cut.Find("[data-slot=form-error-summary]").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Leaving_a_field_does_not_restart_the_check_of_the_value_it_already_runs()
+    {
+        var gate = new Gate();
+        var form = Form(Username(gate));
+
+        form.SetValue("username", "ada", markTouched: true);
+        Assert.Single(gate.Calls);
+
+        form.MarkTouched("username");
+
+        Assert.Single(gate.Calls);
+        Assert.False(gate.Tokens[0].IsCancellationRequested);
+        Assert.True(form.IsValidating("username"));
+        gate.Release("ada", "Taken");
+        await Until(() => !form.IsValidating("username"));
+        Assert.Equal("Taken", form.GetError("username"));
+    }
+
+    [Fact]
+    public async Task A_rule_that_times_out_at_submit_fails_the_submit_instead_of_retrying_silently()
+    {
+        var calls = 0;
+        var form = Form(new DynamicFieldSchema
+        {
+            Key = "username",
+            AsyncValidators =
+            [
+                new DynamicAsyncValidatorRule("free", (_, _, _) =>
+                {
+                    calls++;
+                    // What HttpClient throws when its own timeout elapses: the token of the rule is not cancelled.
+                    throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.");
+                }) { Debounce = TimeSpan.Zero },
+            ],
+        });
+        form.SetValue("username", "ada");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => form.SubmitAsync());
+        Assert.Equal(1, calls);
+        Assert.False(form.IsSubmitting);
     }
 }

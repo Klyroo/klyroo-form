@@ -10,7 +10,10 @@ internal sealed class FormFieldView : FormNodeView
     private readonly FormControl _control;
     private readonly KlyFormField _field;
     private readonly VerticalStackLayout _root = new() { Spacing = 6 };
-    private readonly HorizontalStackLayout _pending = new() { Spacing = 8, IsVisible = false };
+    // The line of a field with asynchronous rules is always in the layout and only shown while a check runs, so starting or ending a check never moves
+    // what is below the field (a button tapped as the field is left would move under the finger).
+    private readonly HorizontalStackLayout _pending = new() { Spacing = 8, IsVisible = false, Opacity = 0 };
+    private readonly ActivityIndicator _spinner = new() { WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center };
     private readonly Label _pendingText = FormUi.NewLabel(12, KlyTheme.TextMuted);
     private readonly Label _disabledReason = FormUi.NewLabel(12, KlyTheme.TextMuted);
     private readonly KlyButton _reset = new() { Variant = ButtonVariant.Link, Size = KlySize.Xs, HorizontalOptions = LayoutOptions.End, IsVisible = false };
@@ -40,8 +43,8 @@ internal sealed class FormFieldView : FormNodeView
 
         if (!IsCell)
         {
-            var spinner = new ActivityIndicator { IsRunning = true, WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center };
-            _pending.Add(spinner);
+            _pending.IsVisible = node.AsyncValidators is { Count: > 0 };
+            _pending.Add(_spinner);
             _pending.Add(_pendingText);
             _root.Add(_pending);
 
@@ -81,7 +84,10 @@ internal sealed class FormFieldView : FormNodeView
 
     public KlyButton? CreateButton => _createButton;
 
-    public bool IsPending => _pending.IsVisible;
+    public bool IsPending => _pending.Opacity > 0;
+
+    /// <summary>The line that shows a check in progress: in the layout of a field with asynchronous rules whether a check runs or not.</summary>
+    public View PendingLine => _pending;
 
     public Label DisabledReason => _disabledReason;
 
@@ -101,16 +107,20 @@ internal sealed class FormFieldView : FormNodeView
         _field.Error = error;
         if (IsCell) return;
 
-        _pending.IsVisible = _slot.Validating;
+        var validating = _slot.Validating;
+        _pending.Opacity = validating ? 1 : 0;
+        _spinner.IsRunning = validating;
         _pendingText.Text = texts.Checking;
-        SemanticProperties.SetDescription(_pending, texts.Checking);
+        // Hidden from screen readers while no check runs: the line is only kept for its height.
+        AutomationProperties.SetIsInAccessibleTree(_pending, validating);
+        SemanticProperties.SetDescription(_pending, validating ? texts.Checking : null);
 
         var disabled = _slot.Disabled;
         _disabledReason.IsVisible = disabled && !string.IsNullOrEmpty(Node.DisabledReason);
         _disabledReason.Text = _disabledReason.IsVisible ? "🔒 " + Node.DisabledReason : null;
 
         _reset.Text = texts.Reset;
-        _reset.IsVisible = Node.DirtyCheck && Context.Engine.DirtyPaths.Contains(Node.Key);
+        _reset.IsVisible = Node.DirtyCheck && Context.Engine.IsFieldDirty(Node.Key);
         if (_create is not null)
         {
             _createInput!.Placeholder = texts.NewOption;
@@ -217,7 +227,7 @@ internal sealed class FormArrayView : FormNodeView
         _label.Text = (field.Label ?? field.Key) + (required ? " *" : "");
         _card.SetStroke(error is null ? KlyTheme.Border : KlyTheme.Resolve(KlyColor.Error).Fill);
         _reset.Text = texts.Reset;
-        _reset.IsVisible = field.DirtyCheck && engine.DirtyPaths.Contains(field.Key);
+        _reset.IsVisible = field.DirtyCheck && engine.IsFieldDirty(field.Key);
         _add.Text = "+ " + (field.AddItemLabel ?? texts.AddItem);
         _add.IsEnabled = !disabled;
         _empty.Text = texts.NoItemsYet;

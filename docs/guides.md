@@ -17,6 +17,8 @@ Task-oriented recipes. Each one states a goal, shows complete code and explains 
 - [Add your own control](#add-your-own-control)
 - [Upload files](#upload-files)
 - [Read the rules from data annotations](#read-the-rules-from-data-annotations)
+- [Bind the form to an EditContext](#bind-the-form-to-an-editcontext)
+- [Post a form from static server rendering](#post-a-form-from-static-server-rendering)
 - [Test your forms](#test-your-forms)
 - [Things to know when binding a model](#things-to-know-when-binding-a-model)
 
@@ -239,11 +241,11 @@ public static readonly FormSchema<Account> AccountForm = FormSchema.For<Account>
 });
 ```
 
-The rule returns the error message, or `null` when the value is valid. It runs after the synchronous checks pass and only for a value that is not empty. Once the field is touched (it loses focus, or `Trigger(FormValidationTrigger.Input)` and it changes), a run starts when the value has stayed unchanged for `debounce`. A newer value cancels the older run through the token and its answer is ignored: the error is only ever the answer for the value on screen. While a run is waiting or running, `form.IsValidating(username)` is `true`, and the components show a spinner and "Checking..." under the field and set `aria-busy` on it.
+The rule returns the error message, or `null` when the value is valid. It runs after the synchronous checks pass and only for a value that is not empty. Once the field is touched (it loses focus, or `Trigger(FormValidationTrigger.Input)` and it changes), a run starts when the value has stayed unchanged for `debounce`. A newer value cancels the older run through the token and its answer is ignored: the error is only ever the answer for the value on screen. While a run is waiting or running, `form.IsValidating(username)` is `true`, and the components show a spinner and "Checking..." in the header row of the field, on the side opposite the label, and set `aria-busy` on it. The header of a field with asynchronous rules always holds that status element (`data-slot="form-field-status"`, `role="status"`, empty while no check runs, one line high), so starting or ending a check never moves what is below the field, such as a submit button the user presses as the field loses focus; the spinner and the text are in `data-slot="form-field-pending"` inside it while a check runs. A field with no label gets that one-line header for the status alone. In .NET MAUI the "Checking..." line stays in the layout of the field and is only shown during a check.
 
 `SubmitAsync()` and `NextStepAsync()` wait for the rules of the fields they validate, keep `IsSubmitting` set meanwhile, and fail if a rule returns a message. A run that already called the service with the current value is joined, not repeated, and an answer that is already known is reused. `await form.ValidateAsync()` does the same without submitting; the synchronous `Validate()` only uses the answers that are already known.
 
-If the service is unreachable during a background run, the exception is swallowed and the field simply stays unchecked: the user can still fix other fields, and `SubmitAsync()` runs the rule again and lets the exception reach your code, like any other hook that throws. A value that is edited while its rule runs is checked again, and a submit never succeeds with a value no rule has seen: if results keep going stale, `SubmitAsync()` returns `false`. An edit that replaces a running rule cancels it silently, never as an `OperationCanceledException` from `SubmitAsync()` or `ValidateAsync()`. Dispose the controller (`FormController<TModel>` is `IDisposable`) when you are done with it, which cancels the runs still pending; the components do it for the controller they create, and `FormService` for the form it closes. A rule does not apply to the cells of a repeatable list. In a host without a synchronization context (a console app, a test), background runs finish on a thread-pool thread, and `Changed` is raised there.
+If the service is unreachable during a background run, the exception is swallowed and the field simply stays unchecked: the user can still fix other fields, and `SubmitAsync()` runs the rule again and lets the exception reach your code, like any other hook that throws, including an `OperationCanceledException` the rule raises on its own (the timeout of an `HttpClient`). A value that is edited while its rule runs is checked again, and a submit never succeeds with a value no rule has seen: if results keep going stale, `SubmitAsync()` returns `false`. An edit that replaces a running rule cancels it silently, never as an `OperationCanceledException` from `SubmitAsync()` or `ValidateAsync()`. Dispose the controller (`FormController<TModel>` is `IDisposable`) when you are done with it, which cancels the runs still pending; the components do it for the controller they create, and `FormService` for the form it closes. A rule does not apply to the cells of a repeatable list. In a host without a synchronization context (a console app, a test), background runs finish on a thread-pool thread, and `Changed` is raised there.
 
 ## Save from the component and keep the form busy
 
@@ -761,7 +763,7 @@ public static class ReportForm
 }
 ```
 
-A member of type `FormFileValue?` holds one file, and a `List<FormFileValue>` holds several. A chosen file is read into memory when it is chosen, so the value holds its bytes and does not depend on the browser input, which a step change, a hidden field or a removal unmounts. That makes `MaxFileSize` also the most memory one file can take: it defaults to 10 MiB (`FormFileValue.DefaultMaxSize`) when you leave it unset, each file of a multiple field counts, and the bytes stay for as long as the form holds the value. A file above the limit is not read: it stays in the list so validation can name it, and opening it throws. Set a larger `MaxFileSize` on purpose if you accept larger files, and prefer to upload very large files by another route.
+A member of type `FormFileValue?` holds one file, and a `List<FormFileValue>` holds several. A chosen file is read into memory when it is chosen, so the value holds its bytes and does not depend on the browser input, which a step change, a hidden field or a removal unmounts. That makes `MaxFileSize` also the most memory one file can take: it defaults to 10 MiB (`FormFileValue.DefaultMaxSize`) when you leave it unset, each file of a multiple field counts, and the bytes stay for as long as the form holds the value. A file above the limit is not read: it stays in the list so validation can name it, and opening it throws. Set a larger `MaxFileSize` on purpose if you accept larger files, and prefer to upload very large files by another route. A field of several files has no limit on their number or their total size unless you set one: `.MaxFiles(5)` and `.MaxTotalBytes(20 * 1024 * 1024)` are checked on validation, and the components read none of the files of a choice above `MaxFiles` and stop reading once the files add up above `MaxTotalBytes`, so on Blazor Server one user cannot fill the memory of the server with a large selection.
 
 The control is a Blazor `InputFile` behind a button, with the chosen files listed under it and a remove button on each. A `FormFileValue` has the name, size and content type the browser reported, and `OpenReadAsync()` to open the content. It has no UI type in it, so the same field works in a unit test (`FormFileValue.FromBytes("a.pdf", bytes, "application/pdf")`) and in the model you hand to your service:
 
@@ -777,7 +779,7 @@ var saved = await form.SubmitAsync(async (report, ct) =>
 });
 ```
 
-`Accept` is the `accept` attribute of the input, which only filters the picker, so the controller checks it again on validation (`.png` matches the extension, `image/png` the content type, `image/*` a family, ignoring case), together with `MaxFileSize` for each file and the number of files for a field that takes one. The messages name the file and the limit (`report.pdf is larger than 5 MB`) and follow the locale. A rejected file stays in the list so the user sees which one it was, and the form cannot be submitted until it is removed. The size and type come from the browser: they are for the user's benefit, so check them again on the server. Files are not part of drafts, since their content cannot be restored, and `RestoreDraft()` never fills a file field from stored text.
+`Accept` is the `accept` attribute of the input, which only filters the picker, so the controller checks it again on validation (`.png` matches the extension, `image/png` the content type, `image/*` a family, ignoring case), together with `MaxFileSize` for each file and the number of files for a field that takes one. The messages name the file and the limit (`report.pdf is larger than 5 MB`) and follow the locale. A rejected file stays in the list so the user sees which one it was, and the form cannot be submitted until it is removed. The size and type come from the browser: they are for the user's benefit, so check them again on the server. `Accept` in particular is not a security check, since a client can send any content under an accepted name and type: inspect the content itself before you store or serve it. Files are not part of drafts, since their content cannot be restored, and `RestoreDraft()` never fills a file field from stored text.
 
 In Blazor Server the content streams over the circuit when you read it, and `InputFile` reads from the browser only then, so opening a file you do not need costs nothing. `OpenReadAsync` can be called several times, and each call returns a new stream.
 
@@ -855,19 +857,164 @@ Which attribute becomes which rule:
 
 | Attribute | Becomes | Message |
 | --- | --- | --- |
-| `[Required]` | `Required` of the engine | Localized by the engine, or the `ErrorMessage` you set (fixed when the form is built) |
+| `[Required]` on a string, a number, a date, an enum or a file | `Required` of the engine | Localized by the engine, or the `ErrorMessage` you set (fixed when the form is built) |
+| `[Required]` on a `bool?`, or with `AllowEmptyStrings = true` | A validator rule that refuses `null` only, as the attribute does (`false` and an empty or blank text are values) | Localized by the engine, or the `ErrorMessage` you set |
+| `[Required]` on a `bool` or a list | Nothing: a `bool` is never `null` and the form writes an empty list, not `null`, so the attribute always passes. A box that must be checked is `[Range(typeof(bool), "true", "true")]`, a list that needs an item `[MinLength(1)]` | |
 | `[StringLength(max)]`, `[MaxLength]` on a string | `MaxLength` of the engine | Localized by the engine |
 | `[StringLength(max, MinimumLength = n)]`, `n > 0` | `MaxLength` of the engine, and a validator rule that checks both bounds | Too long: the engine one. Too short: the English message of the attribute |
 | `[StringLength]` or `[MaxLength]` with an `ErrorMessage` | A validator rule only, with no `MaxLength` on the input | The message of the attribute |
 | `[Range(18, 65)]` or `[Range(0.5, 2.5)]` (int or double bounds, inclusive) on a `Number` field | `Min` and `Max` of the engine | Localized by the engine |
 | `[Range]` with `typeof(decimal)` or text bounds, an exclusive bound, an `ErrorMessage`, or on a field that is not a `Number` | A validator rule | The message of the attribute |
-| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule | The message of the attribute |
-| `[Compare]` | A validator rule, and the compared field in `DependsOn` | The message of the attribute |
+| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule. An empty or blank text passes it (it is `[Required]`'s business), an empty list does not: `[MinLength]`, `[MaxLength]` and `[Length]` count the items of a list | The message of the attribute |
+| `[Compare]` | A validator rule, and the compared field in `DependsOn` | The message of the attribute, which names the other member by its `[Display]` name, as `Validator` does |
 
-Your own `ValidationAttribute`, attributes on the class and `IValidatableObject` run at submit on the model, after the field rules passed. Their errors go to the field of the member they name, or to the form-level error summary when the result names none.
+Your own `ValidationAttribute`, attributes on the class and `IValidatableObject` run at submit on the model, after the field rules passed, in the order of `Validator.TryValidateObject`: the attributes of the members first, the attributes of the class only when those pass, and `IValidatableObject` only when the class attributes pass too. An attribute of a member gets a `ValidationContext` with the object that holds the member, its `[Display]` name as `DisplayName` and its name as `MemberName`; its error goes to the members its result names, or to its own field when the result names none (as in MVC). The errors of the class and of `IValidatableObject` go to the fields they name, or to the form-level error summary when they name none.
 
 The message of an attribute is English unless you give it an `ErrorMessage` or a resource (`ErrorMessageResourceType` and `ErrorMessageResourceName`). The messages of validator rules, and the `[Display]` name they put in them, are worked out when the rule fails, so a form built once and shared by several cultures shows the message of the culture of the validation (`CultureInfo.CurrentUICulture`). What is fixed when `FormSchema.For` runs is the label, description and placeholder from `[Display]` and the `[Required]` message: build the schema once per culture, or set them yourself, when those must change with the culture. The messages the engine produces follow the `Messages` of the controller, not the thread culture.
 
+
+### How the checks compare with Validator
+
+A model validates in the form as it does with `Validator.TryValidateObject`, which ASP.NET Core MVC and the `DataAnnotationsValidator` of Blazor run, on the model the form writes: the same values pass and fail, on the same members. A test suite runs each attribute through both and compares them. The defaults differ from `Validator` in a few places, on purpose:
+
+| Case | `Validator` | The form, by default | With `AttributeMessages` and `ValidateEmptyText` |
+| --- | --- | --- | --- |
+| Messages of `[Required]`, `[StringLength]`, `[MaxLength]` and an inclusive int or double `[Range]` | The English message of the attribute (`The Name field is required.`) | The localized message of the form (`FormMessages`), unless the attribute has an `ErrorMessage` or a resource | The message of the attribute |
+| The name in the message of the other attributes, with no `[Display]` | The member name (`WorkEmail`) | The label of the field (`Work email`) | The member name |
+| An empty or blank text, for an attribute other than `[Required]` (`[EmailAddress]` on `""`) | Checked: `""` is not an e-mail address | Passes, as with model binding in ASP.NET Core, which turns it into `null` | Checked |
+| `[Range(1, 5)]` on a `double` or a `decimal` | The value is converted to an `int` first, so 5.3 passes | The number itself is compared, so 5.3 fails | As `Validator` |
+| `[Compare]` of an empty text with `null` | Different | Equal: both are no text | Different |
+| An error of an attribute whose result names no member | Has no member (Blazor shows it in the summary only) | On the field of the member, as in MVC | On the field of the member |
+| A member shows | Every failing attribute | The first failing check | The first failing check |
+| A nested object (`Address.City`) | Not validated | Validated, as in MVC | Validated |
+| A member that is hidden, in a skipped step or not a field of the form | Validated | Not validated: its value is not the user's | Not validated |
+
+And some follow from the model the form writes rather than from the checks: a `string?` gets `null` for an empty input (`f.NullWhenEmpty(false)` keeps the empty text), an empty number input on a member that is not nullable fails `[Required]` (MVC refuses it too, where `Validator` only sees the `0` of the model), and the attributes of a member run in the form before the attributes of the class and `IValidatableObject`, which run at submit once every field is valid.
+
+To get, field by field, what `Validator` gives, with its messages:
+
+```csharp
+var schema = FormSchema.For<Signup>(s => s.FromDataAnnotations(o =>
+{
+    o.AttributeMessages = true;   // the messages and the comparisons of the attributes themselves
+    o.ValidateEmptyText = true;   // "" is checked as the model holds it
+}));
+```
+
+`AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check. The options take a third setting, `Services`: the `IServiceProvider` that the `ValidationContext` of your own attributes and of `IValidatableObject` offers through `GetService`, as the request services do in MVC (`o.Services = app.Services`). The schema keeps it as long as it lives, so give the root provider, or build the schema where the scope lives.
+
+## Bind the form to an EditContext
+
+Goal: show the errors of a Klyroo form in Blazor's `ValidationMessage` and `ValidationSummary`, or put an input of another library (an `InputText`, a MudBlazor field) inside the form and have its changes reach the form.
+
+Set `CascadeEditContext` on the component. It creates an `EditContext` for the model, ties the form to it and cascades it to what it renders, including its `ChildContent`:
+
+```razor
+<KlyFormEngine Schema="schema" Model="order" OnSave="SaveAsync" CascadeEditContext="true">
+    <ValidationSummary />
+    <ValidationMessage For="() => order.Address.City" />
+    <ValidationMessage For="() => order.Lines[0].Sku" />
+    <InputText @bind-Value="order.Reference" />
+</KlyFormEngine>
+```
+
+- The errors the form shows, as the form shows them (after a field is left or a submit failed, see [Validate a field with custom rules](#validate-a-field-with-custom-rules)), are written to a `ValidationMessageStore` of the edit context. A field is named the way `FieldIdentifier.Create` names its member: `() => order.Address.City` is the member `City` of `order.Address`, and `() => order.Lines[0].Sku` the member `Sku` of the first item of the list. A form-level error (`SetFormError`) goes to the model itself, which `ValidationSummary` lists.
+- An input that reports a change with `EditContext.NotifyFieldChanged`, as `InputText` and the inputs of other component libraries do, changes the form: the new value of the model member is read into the form and the field is marked touched, so it validates as if the user had left it. `@bind-Value="order.Reference"` writes the model at once; the form writes the model again, all of it, on submit.
+- `EditContext.Validate()` and `ValidateAsync()` validate the whole form, as the submit button does, and return `false` while the form has errors. The rules run once.
+- The edit context is told (`OnValidationStateChanged`) only when a message changes, so typing that changes no error renders nothing more.
+- A value the form changes is reported with `EditContext.NotifyFieldChanged`, as the inputs of Blazor report theirs: a control of the form (on every change of its value, so on each keystroke in a text field, as the form itself sees it), a row added or removed (the list member), a restored draft or your code (`Set`, `SetValue`). So `EditContext.IsModified()`, `OnFieldChanged` and the `modified` class follow the form, and `MarkAsUnmodified()` holds until the next change. A change an input reports itself (an `InputText` bound to the model or to the controller) is reported once, and the report never reads the model back into the form. A reset of the form, of a field or the load of a new model marks the fields of the form unmodified. A save does not: call `editContext.MarkAsUnmodified()` after it, as with an `EditForm`.
+- An asynchronous rule keeps its debounce and cancellation; its message reaches the edit context when the check ends, and only for the value it checked. See [Asynchronous rules and the edit context](#asynchronous-rules-and-the-edit-context).
+
+To use your own edit context, for example the one of an `EditForm` around the component, pass it in `EditContext`. Its `Model` should be the model the form edits, for the fields to be named by their members. `EffectiveEditContext` returns the edit context in use. For a controller you render without the components, tie it yourself and dispose the tie with the page:
+
+```csharp
+var editContext = new EditContext(order);
+using var tie = FormEditContext.Attach(editContext, controller);
+FieldIdentifier city = tie.FieldIdentifierFor("Address.City");
+```
+
+Things to know:
+
+- Do not add a `DataAnnotationsValidator`: the rules of the form already run (read them from the attributes with [Klyroo.Form.DataAnnotations](#read-the-rules-from-data-annotations)), and the attributes would be checked twice.
+- A field with no member in the model of the edit context, such as a field of a runtime form, a row added in the form (it has no item until the submit), or a key that is not a member, is named by the model of the edit context and its path: `new FieldIdentifier(model, "lines[2].sku")`. In the runtime mode the model of the edit context is the controller.
+
+### Asynchronous rules and the edit context
+
+On .NET 11, `EditContext.ValidateAsync()` waits for the [asynchronous rules](#check-a-value-against-a-service-while-the-user-types) of the form, as a submit of the form does. The submit of an `EditForm` calls it, so `OnValidSubmit` runs only once the service has answered for the values it submits, and code that validates through the edit context waits the same way:
+
+```csharp
+// The form shows "This username is taken" and its ValidationMessage too, or the account is saved.
+if (await editContext.ValidateAsync())
+{
+    form.ApplyTo(account);   // the values are in the form, not yet in the model
+    await accounts.SaveAsync(account);
+}
+```
+
+Validating does not write the values into the model: the form holds them, and writes them into the model when it submits (its own submit button, `OnSave`, `SubmitAsync`). Outside that submit, as in the `OnValidSubmit` or `OnSubmit` of an `EditForm`, write them yourself with `ApplyTo(account)` of the `FormController<Account>` (the one you pass in `Form`, or `EffectiveController` of the component), or `CreateModel()` for a new model; without it `account` still holds what it held when the form was loaded. Better still, submit the controller there: `await form.SubmitAsync((account, ct) => accounts.SaveAsync(account, ct), account)` validates with the asynchronous rules, writes the model, runs the model checks and `OnBeforeSubmit`, which a validation does not run, saves, puts the members back if the save fails, and leaves the form clean. In the runtime mode read the values with `BuildOutput()` of the `DynamicFormController`.
+
+- A run that already checks the current value is joined, and an answer already known is reused, so the service is not called twice for one value.
+- While a rule checks the value of a field, as the user leaves it or types, the edit context shows the check: `editContext.IsValidationPending(() => account.Username)` is `true`, and the inputs of Blazor get the `pending` class instead of `valid` or `invalid`. A rule that throws then marks the field faulted (`IsValidationFaulted(() => account.Username)`, the `faulted` class) until its value is checked again or has nothing to check, such as an empty value. A check the edit context stops tracking (a `ValidateAsync()` of the whole form supersedes the checks of its fields) goes on in the form, and the validation joins it. Disposing the tie ends what the edit context tracks.
+- A rule that throws (the service is unreachable) does not reach your code: the edit context contains it, as it does for any validator, so `ValidateAsync()` returns `false` and `editContext.IsValidationFaulted()` is `true`. A value that changes under its rule each time it runs also faults the validation rather than passing it.
+- On .NET 10 the edit context only validates synchronously: an `EditForm` calls `Validate()`, which uses the answers already known and starts, without their debounce, the rules of the fields that have none, so their messages show when the service answers. `Validate()` cannot wait for them and returns `true` meanwhile. Call `await FormEditContext.Find(editContext)!.ValidateAsync()` in `OnSubmit` (or submit the controller, which waits too) before you save.
+
+## Post a form from static server rendering
+
+Goal: let a form work on a page rendered with static server rendering, without a circuit or WebAssembly: the browser posts the form, the server validates it and renders it again with its errors, or saves it.
+
+Give the component a `FormName`, unique on the page, and add the antiforgery middleware to the app (`app.UseAntiforgery()`, which the Blazor Web App template has):
+
+```razor
+@page "/orders/new"
+@inject NavigationManager Navigation
+
+<KlyFormEngine Schema="schema" Model="order" FormName="new-order" OnSave="SaveAsync" OnSubmit="Done" TModel="Order" />
+
+@code {
+    private static readonly FormSchema<Order> schema = OrderForm.Create();
+    private readonly Order order = new();
+
+    private async Task<bool> SaveAsync(Order value, CancellationToken cancellationToken)
+    {
+        await orders.AddAsync(value, cancellationToken);
+        return true;
+    }
+
+    // Post, redirect, get: once the form is saved, the page moves on.
+    private void Done(Order value) => Navigation.NavigateTo($"/orders/{value.Id}");
+}
+```
+
+When the page renders without interactivity, the form renders with `method="post"`, the form name and an antiforgery token, and its inputs are named after the fields: `kf[Address.City]` for a field, `kf-rows[Lines][0][Sku]` for a cell of a list, `kf-files[Document]` for a file. On the post, a new instance of the page loads the model as on the first request, then the component reads the posted values into the form, puts back the step of a wizard and the open tabs, and runs the button that was pressed:
+
+| Button | On the server |
+| :--- | :--- |
+| Submit, or Enter in a field on the last step | Validates and submits: `OnSave`, then `OnSubmit`. On failure the page shows the form again with its errors and the error summary, whose entries link to the fields. |
+| Next and Back of a wizard, or Enter before the last step | Validates the step and moves on, or moves back. The values of the other steps travel in hidden inputs. |
+| Add and remove a row | Changes the list without validating. A row keeps the item of the model it was loaded from, so the members of the item the form does not edit survive. |
+| A tab, a button field | Opens the tab, runs `OnClick`. |
+| Reset, Cancel | Shows the form as loaded, raises `OnCancel`. |
+
+How the posted text is read:
+
+- Numbers and dates are read in the invariant form a browser posts (`1234.5`, `2026-12-31`), then in the culture of the request (`CultureInfo.CurrentCulture`, set by `UseRequestLocalization`): `1 234,5` and `31/12/2026` in French. A group separator must be in its place, so `1,5` in English is an error, not 15. Text that is no number or no date gets the "Enter a valid value" message (`FormMessages.InvalidValue`) and keeps the form from submitting. The page sends the text back, but a number or date input shows it empty: the browser drops a value of that type it cannot read. A text input keeps it.
+- A checkbox or a switch posts a hidden `false` and, when checked, `true`. Radios, ratings, multiple choices and selects post a hidden empty marker first, so a choice the user cleared is read as empty. A value that is not one of the options is an error.
+- Tags are one text input, comma separated. A date range posts two dates.
+- A file field posts as `multipart/form-data` (the component sets it). The files are read within `MaxFileSize`, `MaxFiles` and `MaxTotalBytes`, as in an interactive form.
+- A custom control or a `KlyFieldTemplate` posts its value when its input carries `name="@context.Name"`, as text the kind of the field reads.
+- `Enhance="true"` posts with Blazor's enhanced navigation, which updates the page in place.
+
+Without `FormName`, and once a page is interactive (Server, WebAssembly, Auto), the form renders and behaves as before. `FormName` is meant for the forms of static pages: on a page that is prerendered and then becomes interactive, the prerender has no way to know, so it renders the posting form until the page is interactive.
+
+What a posted form does not do, because it needs script:
+
+- Errors show after a post, not while typing; asynchronous rules run on the server when the form is submitted.
+- The clear button of a field, the show and hide button of a password, the reset link of a field or a section, the remove button of one file and the input that creates an option are left out. Clear an input by hand.
+- A password and a one-time code are never written into the page: after a failed post the user types them again. Put them on the last step of a wizard.
+- A file cannot be written back into a page either: after a failed post the user chooses the file again. A file column in a list is not posted.
+- A value of a custom field that is not text, a number, a date or a list of text cannot travel in a hidden input: on another step it keeps the value the form was loaded with.
+- Focus does not move to the first error; the error summary links to the fields instead.
+- The posted form is data from the browser. The form validates it on submit and never writes a field disabled with `Disabled()`, but check on the server what a user must not change, as you would for any form.
 
 ## Test your forms
 

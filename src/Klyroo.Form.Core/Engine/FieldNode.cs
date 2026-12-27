@@ -52,6 +52,8 @@ internal sealed class FieldNode
     public string? Hint { get; init; }
     public string? Help { get; init; }
     public string? Placeholder { get; init; }
+    public string? Autocomplete { get; init; }
+    public string? InputMode { get; init; }
     public object? DefaultValue { get; init; }
     public Func<FormEngine, object?>? DefaultFactory { get; init; }
 
@@ -79,6 +81,8 @@ internal sealed class FieldNode
     public double? Step { get; init; }
     public string? Accept { get; init; }
     public long? MaxFileSize { get; init; }
+    public int? MaxFiles { get; init; }
+    public long? MaxTotalBytes { get; init; }
     public string? CustomKey { get; init; }
     public int? MaxLength { get; init; }
     public bool Multiple { get; init; }
@@ -150,6 +154,9 @@ internal sealed class FormDefinition
     }
 
     public object? Source { get; init; }
+
+    // A typed schema: the members of the model behind the fields. Set once by the schema that owns the definition.
+    public IFormModelMembers? Members { get; set; }
 
     public string FormKey { get; init; } = "form";
     public string? Title { get; init; }
