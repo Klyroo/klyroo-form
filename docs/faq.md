@@ -69,7 +69,7 @@ Use the typed mode (`FormSchema.For<TModel>`) whenever a C# class describes the 
 
 ### Can I translate the built-in texts?
 
-Yes, the components follow the locale of Klyroo.UI. Every text the components and the controller produce (buttons, `Saving...`, accessible names, the error summary, the section badges of `KlyFormPage<TModel>`, the unsaved-changes question and the built-in validation messages) comes in the twelve languages of Klyroo.UI, as a `FormTexts` set per locale in `FormLocales`: a user who switches language with `KlyLocaleSelect` gets the form in that language too. English and French are reviewed by a native speaker; the other ten sets are drafts waiting for review. Change the texts of a locale at startup:
+Yes, the components follow the locale of Klyroo.UI. Every text the components and the controller produce (buttons, `Saving...`, accessible names, the error summary, the section badges of `KlyFormPage<TModel>`, the unsaved-changes question and the built-in validation messages) comes in the twelve languages of Klyroo.UI, as a `FormTexts` set per locale in `FormLocales`: a user who switches language with `KlyLocaleSelect` gets the form in that language too. English, French and German are reviewed by a native speaker; the other nine sets are drafts waiting for review. Change the texts of a locale at startup:
 
 ```csharp
 builder.Services.AddKlyrooForm(f => f.Texts("fr", t => t with

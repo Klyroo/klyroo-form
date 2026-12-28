@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The German message tables (`FormMessageLocales.De`, `FormLocales.De`, and `Klyroo.Form.Maui.FormLocales.De`) have been reviewed and `"de"` is now listed in `ReviewedCodes`.
+
 ## [0.1.0-preview.3]
 
 ### Added

@@ -85,4 +85,4 @@ The repository also includes [`Klyroo.Form.Maui`](../src/Klyroo.Form.Maui/README
 
 ## Known limitations
 
-- The built-in texts and messages come in twelve languages, but only English and French are reviewed by a native speaker. See the [FAQ](faq.md#can-i-translate-the-built-in-texts).
+- The built-in texts and messages come in twelve languages, but only English, French and German are reviewed by a native speaker. See the [FAQ](faq.md#can-i-translate-the-built-in-texts).

@@ -4,7 +4,7 @@ namespace Klyroo.Form;
 
 /// <summary>
 /// The built-in <see cref="FormMessages"/>, one set per locale of Klyroo.UI and keyed by the same codes, usable without Blazor: <c>new FormController(schema) { Messages = FormMessageLocales.Fr }</c>.
-/// English and French are reviewed by a native speaker, the other sets are drafts waiting for review. The Blazor components pick the set of their current locale
+/// English, French and German are reviewed by a native speaker, the other sets are drafts waiting for review. The Blazor components pick the set of their current locale
 /// and let you change it with <c>KlyrooFormOptions.Texts</c>.
 /// </summary>
 public static partial class FormMessageLocales
@@ -29,7 +29,7 @@ public static partial class FormMessageLocales
     };
 
     /// <summary>The codes whose messages were reviewed by a native speaker. The other sets are drafts waiting for review.</summary>
-    public static IReadOnlyList<string> ReviewedCodes { get; } = ["en", "fr"];
+    public static IReadOnlyList<string> ReviewedCodes { get; } = ["en", "fr", "de"];
 
     /// <summary>English.</summary>
     public static FormMessages En { get; } = FormMessages.Default;

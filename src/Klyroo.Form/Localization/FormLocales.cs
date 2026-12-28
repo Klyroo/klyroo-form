@@ -26,7 +26,7 @@ public static partial class FormLocales
     };
 
     /// <summary>The codes whose texts were reviewed by a native speaker. The other sets are drafts waiting for review.</summary>
-    public static IReadOnlyList<string> ReviewedCodes { get; } = ["en", "fr"];
+    public static IReadOnlyList<string> ReviewedCodes { get; } = ["en", "fr", "de"];
 
     /// <summary>English.</summary>
     public static FormTexts En { get; } = new();

@@ -2,8 +2,7 @@ namespace Klyroo.Form;
 
 public static partial class FormLocales
 {
-    // Draft translation, marked for review by a native speaker before a stable release.
-    /// <summary>Deutsch (de). Needs review.</summary>
+    /// <summary>Deutsch (de). Reviewed.</summary>
     public static FormTexts De { get; } = new()
     {
         CloseForm = "Formular schließen",
@@ -20,7 +19,7 @@ public static partial class FormLocales
         SectionInvalid = "Zu korrigieren",
         SectionOptional = "Optional",
         SectionProgress = (done, total) => $"{done} von {total}",
-        ErrorsToFix = n => n == 1 ? "Es gibt 1 Fehler zu beheben" : $"Es gibt {n} Fehler zu beheben",
+        ErrorsToFix = n => n == 1 ? "1 Fehler zu beheben" : $"{n} Fehler zu beheben",
         FieldError = (label, message) => $"{label}: {message}",
         CellError = (column, list, row, message) => $"{column} ({list}, {row}): {message}",
         Checking = "Wird geprüft…",

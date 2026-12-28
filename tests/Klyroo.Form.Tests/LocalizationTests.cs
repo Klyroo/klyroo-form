@@ -126,10 +126,10 @@ public sealed class LocalizationTests : BunitContext
     }
 
     [Fact]
-    public void Every_locale_has_a_message_set_and_only_en_and_fr_are_reviewed()
+    public void Every_locale_has_a_message_set_and_only_en_fr_and_de_are_reviewed()
     {
         Assert.Equal(AllCodes.Order(), FormMessageLocales.Tables.Keys.Order());
-        Assert.Equal(["en", "fr"], FormMessageLocales.ReviewedCodes);
+        Assert.Equal(["en", "fr", "de"], FormMessageLocales.ReviewedCodes);
         foreach (var (code, messages) in FormMessageLocales.Tables)
         {
             Assert.False(string.IsNullOrWhiteSpace(messages.Required), code);
@@ -399,7 +399,7 @@ public sealed class LocalizationTests : BunitContext
     public void Every_locale_has_complete_component_texts_and_the_message_set_of_its_language()
     {
         Assert.Equal(AllCodes.Order(), FormLocales.Tables.Keys.Order());
-        Assert.Equal(["en", "fr"], FormLocales.ReviewedCodes);
+        Assert.Equal(["en", "fr", "de"], FormLocales.ReviewedCodes);
         var english = FormLocales.En;
         var stringProps = typeof(FormTexts).GetProperties().Where(p => p.PropertyType == typeof(string)).ToList();
         Assert.True(stringProps.Count >= 25);
@@ -435,7 +435,7 @@ public sealed class LocalizationTests : BunitContext
     [Fact]
     public void Draft_locales_are_marked_for_review_in_their_documentation_and_reviewed_ones_are_not()
     {
-        foreach (var (suffix, code) in new[] { ("De", "de"), ("Es", "es"), ("It", "it"), ("Pt", "pt"), ("PtBr", "pt-BR"), ("Nl", "nl"), ("Ja", "ja"), ("ZhCn", "zh-Hans"), ("Ar", "ar"), ("Ru", "ru") })
+        foreach (var (suffix, code) in new[] { ("Es", "es"), ("It", "it"), ("Pt", "pt"), ("PtBr", "pt-BR"), ("Nl", "nl"), ("Ja", "ja"), ("ZhCn", "zh-Hans"), ("Ar", "ar"), ("Ru", "ru") })
         {
             Assert.DoesNotContain(code, FormLocales.ReviewedCodes);
             Assert.NotNull(typeof(FormLocales).GetProperty(suffix, BindingFlags.Public | BindingFlags.Static));

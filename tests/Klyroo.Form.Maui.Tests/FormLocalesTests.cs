@@ -37,7 +37,7 @@ public class FormLocalesTests
     public void Every_locale_of_Klyroo_UI_has_a_complete_set()
     {
         Assert.Equal(Codes.Order(StringComparer.Ordinal), FormLocales.Tables.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(["en", "fr"], FormLocales.ReviewedCodes);
+        Assert.Equal(["en", "fr", "de"], FormLocales.ReviewedCodes);
         foreach (var (code, texts) in FormLocales.Tables)
         {
             foreach (var property in typeof(FormTexts).GetProperties(BindingFlags.Public | BindingFlags.Instance))

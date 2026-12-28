@@ -4,8 +4,7 @@ namespace Klyroo.Form;
 
 public static partial class FormMessageLocales
 {
-    // Draft translation, marked for review by a native speaker before a stable release.
-    /// <summary>Deutsch (de). Needs review.</summary>
+    /// <summary>Deutsch (de). Reviewed.</summary>
     public static FormMessages De { get; } = new()
     {
         Required = "Dieses Feld ist erforderlich",
@@ -14,9 +13,9 @@ public static partial class FormMessageLocales
         MaxLength = n => $"Höchstens {Number(n, ",")} Zeichen erlaubt",
         DateRangeOrder = "Das Enddatum darf nicht vor dem Startdatum liegen",
         FileTooLarge = (name, size) => $"{name} ist größer als {size}",
-        FileTypeNotAllowed = (name, accept) => $"{name} hat keinen zulässigen Typ ({accept})",
-        SingleFileOnly = "Wählen Sie nur eine Datei",
-        TooManyFiles = n => n == 1 ? "Wählen Sie höchstens 1 Datei" : $"Wählen Sie höchstens {n} Dateien",
+        FileTypeNotAllowed = (name, accept) => $"{name} hat keinen zulässigen Dateityp ({accept})",
+        SingleFileOnly = "Wählen Sie nur eine Datei aus",
+        TooManyFiles = n => n == 1 ? "Wählen Sie höchstens 1 Datei aus" : $"Wählen Sie höchstens {n} Dateien aus",
         FilesTooLarge = size => $"Die Dateien sind zusammen größer als {size}",
         WholeNumber = "Geben Sie eine ganze Zahl ein",
         NumberOutOfRange = (min, max) => $"Geben Sie eine Zahl zwischen {Digits(min, ",")} und {Digits(max, ",")} ein",
