@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.0-preview.3]
+
 ### Added
 
 - Klyroo.Form.Maui: `FormLocales` holds the 12 sets of texts of the Blazor package, with the texts only the native views have (English and French reviewed, the others drafts), and `Resolve(culture)` picks one.
@@ -207,5 +209,7 @@ All notable changes to this project are documented in this file. The format is b
 - `FormService` and `KlyFormProvider` to open a form as an overlay and await its `FormSubmitOutcome`.
 - `Klyroo.Form`: the `KlyFormEngine`, `KlyFormPage` and `KlyFormProvider` Blazor components and `AddKlyrooForm()`, building on Klyroo.UI.
 
-[Unreleased]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.1...HEAD
+[Unreleased]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.3...HEAD
+[0.1.0-preview.3]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.2...v0.1.0-preview.3
+[0.1.0-preview.2]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/klyroo/klyroo-form/releases/tag/v0.1.0-preview.1
