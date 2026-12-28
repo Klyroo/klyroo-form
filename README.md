@@ -216,7 +216,7 @@ Blazor: render the same schema with `KlyFormEngine<TModel>`. It infers `TModel` 
 ## Compatibility
 
 - .NET 10 and .NET 11: the packages target `net10.0` and `net11.0`, and building this repository needs the .NET 11 SDK (`global.json`).
-- `Klyroo.Form.Core` has no dependencies, is marked trimmable and AOT compatible, and CI builds it with the AOT and trimming analyzers. An earlier version was published and run with `PublishAot` in a console app; the typed schema added since was checked with the analyzers only, as [Platforms](https://github.com/klyroo/klyroo-form/blob/main/docs/platforms.md) explains.
+- `Klyroo.Form.Core` has no dependencies, is marked trimmable and AOT compatible, and CI builds it with the AOT and trimming analyzers and publishes and runs the typed headless example (`examples/HeadlessFormExample`) with `PublishAot`, as [Platforms](https://github.com/klyroo/klyroo-form/blob/main/docs/platforms.md) explains.
 - `Klyroo.Form` works in Interactive Server, Interactive WebAssembly and Interactive Auto render modes. In Static SSR a form with a `FormName` posts to the server, which validates it and renders it again; without one the markup renders but the controls are not interactive.
 - `Klyroo.Form` declares `browser`, `ios`, `android`, `maccatalyst` and `windows` as supported platforms for .NET MAUI Blazor Hybrid. The test suite runs in bUnit, not on devices.
 - `Klyroo.Form` is marked trimmable and does not declare NativeAOT compatibility.
