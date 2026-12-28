@@ -87,7 +87,7 @@ dotnet test Klyroo.Form.slnx -c Release --no-build
 dotnet format Klyroo.Form.slnx --include src/ tests/   # fix formatting of the files you touched
 ```
 
-The build treats warnings as errors and nullable reference types are enabled everywhere: fix a warning instead of suppressing it, and justify any `#pragma` or `[SuppressMessage]` in the code. CI reports the formatting of `src/`, `tests/` and `examples/` but does not fail on it yet.
+The build treats warnings as errors and nullable reference types are enabled everywhere: fix a warning instead of suppressing it, and justify any `#pragma` or `[SuppressMessage]` in the code.
 
 ## The native MAUI views
 

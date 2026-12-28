@@ -1,10 +1,10 @@
 using Bunit;
+using Klyroo.Form.Dynamic;
 using Klyroo.UI;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
-using Klyroo.Form.Dynamic;
 
 namespace Klyroo.Form.Tests;
 
@@ -59,7 +59,8 @@ public sealed class RobustnessTests : BunitContext
             Calls.Add(text);
             await using var registration = ct.Register(() => source.TrySetCanceled(ct));
             return await source.Task;
-        }) { Debounce = TimeSpan.Zero };
+        })
+        { Debounce = TimeSpan.Zero };
     }
 
     // 1. Disabled while submitting, exceptions as messages, cancellation
@@ -557,7 +558,8 @@ public sealed class RobustnessTests : BunitContext
                 new DynamicFieldSchema { Key = "n", Kind = FormFieldKind.Number, Min = 3.5 },
                 new DynamicFieldSchema { Key = "doc", Kind = FormFieldKind.File, MaxFileSize = 1536 },
             ],
-        }) { Messages = FormMessageLocales.Fr };
+        })
+        { Messages = FormMessageLocales.Fr };
         form.SetValue("n", 1.0);
         form.SetValue("doc", FormFileValue.FromBytes("gros.bin", new byte[4000]));
 

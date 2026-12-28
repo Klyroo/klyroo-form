@@ -1,5 +1,5 @@
-using Microsoft.AspNetCore.Components;
 using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Components;
 
 namespace Klyroo.Form.Internal;
 

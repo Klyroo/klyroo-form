@@ -252,7 +252,9 @@ public sealed class FormJsonCoercionTests
     {
         var (field, form) = Setup(new DynamicFieldSchema
         {
-            Key = "f", Label = "F", Kind = FormFieldKind.Select,
+            Key = "f",
+            Label = "F",
+            Kind = FormFieldKind.Select,
             Options = [new("a1", "Paris"), new("a2", "Paris")],
         });
         var ambiguous = Set(field, Json("\"paris\""));
@@ -268,7 +270,9 @@ public sealed class FormJsonCoercionTests
         var allowed = new List<FormOptionItem> { new("a", "A") };
         var (field, form) = Setup(new DynamicFieldSchema
         {
-            Key = "f", Label = "F", Kind = FormFieldKind.Select,
+            Key = "f",
+            Label = "F",
+            Kind = FormFieldKind.Select,
             OptionsFactory = _ => allowed,
         });
         Assert.False((Set(field, Json("\"b\""))).Ok);
@@ -318,7 +322,9 @@ public sealed class FormJsonCoercionTests
     {
         var (field, _) = Setup(new DynamicFieldSchema
         {
-            Key = "f", Label = "F", Kind = FormFieldKind.ArrayList,
+            Key = "f",
+            Label = "F",
+            Kind = FormFieldKind.ArrayList,
             Fields = [new DynamicFieldSchema { Key = "c", Label = "C" }],
         });
         var result = Set(field, Json("[]"));

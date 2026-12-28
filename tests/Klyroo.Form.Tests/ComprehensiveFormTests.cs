@@ -1,7 +1,7 @@
 using Bunit;
 using Klyroo.Form;
-using Xunit;
 using Klyroo.Form.Dynamic;
+using Xunit;
 
 namespace Klyroo.Form.Tests;
 
@@ -63,7 +63,9 @@ public sealed class ComprehensiveFormTests : BunitContext
     {
         var itemsField = new DynamicFieldSchema
         {
-            Key = "items", Label = "Items", Kind = FormFieldKind.ArrayTable,
+            Key = "items",
+            Label = "Items",
+            Kind = FormFieldKind.ArrayTable,
             Fields = [new DynamicFieldSchema { Key = "sku", Label = "SKU", Required = true }]
         };
         var wizard = new DynamicFormController(new DynamicFormSchema

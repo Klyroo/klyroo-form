@@ -1,8 +1,8 @@
 using Bunit;
 using Klyroo.Form;
+using Klyroo.Form.Dynamic;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
-using Klyroo.Form.Dynamic;
 
 namespace Klyroo.Form.Tests;
 
@@ -88,7 +88,9 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
 
         var ctrl = new DynamicFormController(schema, new Dictionary<string, object?>
         {
-            ["name"] = "Alice", ["role"] = "Admin", ["currency"] = "EUR"
+            ["name"] = "Alice",
+            ["role"] = "Admin",
+            ["currency"] = "EUR"
         });
 
         ctrl.SetValue("name", "Bob");
@@ -115,7 +117,9 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
     {
         var linesField = new DynamicFieldSchema
         {
-            Key = "lines", Label = "Lines", Kind = FormFieldKind.ArrayTable,
+            Key = "lines",
+            Label = "Lines",
+            Kind = FormFieldKind.ArrayTable,
             Fields =
             [
                 new DynamicFieldSchema { Key = "sku", Label = "SKU", Required = true },
@@ -171,13 +175,17 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
     {
         var tagsField = new DynamicFieldSchema
         {
-            Key = "tag", Label = "Tag", Kind = FormFieldKind.Select,
+            Key = "tag",
+            Label = "Tag",
+            Kind = FormFieldKind.Select,
             Options = [new("core", "Core")],
             OnCreateOption = label => new FormOptionItem(label.ToLowerInvariant(), label)
         };
         var lockedField = new DynamicFieldSchema
         {
-            Key = "locked", Label = "Locked", DisabledWhen = _ => true
+            Key = "locked",
+            Label = "Locked",
+            DisabledWhen = _ => true
         };
 
         var ctrl = new DynamicFormController(new DynamicFormSchema { FormKey = "opts", Fields = [tagsField, lockedField] });
@@ -328,7 +336,9 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
         var showNotes = false;
         var lines = new DynamicFieldSchema
         {
-            Key = "lines", Label = "Lines", Kind = FormFieldKind.ArrayList,
+            Key = "lines",
+            Label = "Lines",
+            Kind = FormFieldKind.ArrayList,
             Fields =
             [
                 new DynamicFieldSchema { Key = "sku", Label = "SKU" },

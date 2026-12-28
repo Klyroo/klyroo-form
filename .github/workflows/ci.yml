@@ -98,9 +98,6 @@ jobs:
           echo "$output"
           grep -qF "Submitted email: alice@klyroo.dev" <<<"$output" || { echo "::error::HeadlessFormExample did not print the expected output"; exit 1; }
       - name: Formatting report
-        # Reported, not blocking yet: the code predates .editorconfig. Remove continue-on-error after a one-time
-        # `dotnet format` commit.
-        continue-on-error: true
         run: dotnet format Klyroo.Form.slnx --verify-no-changes --no-restore --include src/ tests/ examples/
       - name: Pack
         run: dotnet pack Klyroo.Form.slnx -c Release --no-build -o ./artifacts/nupkgs --nologo
