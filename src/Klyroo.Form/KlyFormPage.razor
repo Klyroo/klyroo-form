@@ -1,6 +1,7 @@
 @namespace Klyroo.Form
 @inherits KlyComponentBase
 @implements IDisposable
+@inject IServiceProvider Services
 @typeparam TModel
 @using Microsoft.AspNetCore.Components.Forms
 
@@ -62,6 +63,7 @@
     protected override void OnParametersSet()
     {
         _host.Update(Form, Schema, Model);
+        if (_host.Restarted) (Services.GetService(typeof(FormWarnings)) as FormWarnings)?.Restarted(nameof(KlyFormPage<>), _host.Controller?.Title);
         _host.Controller?.UseLocaleMessages(Texts.Messages);
         _edit.Update(EditContext, CascadeEditContext, _host.Controller, Model, InvokeAsync);
     }

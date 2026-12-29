@@ -16,28 +16,11 @@ cd ContactForm
 dotnet add package Klyroo.Form.Core --prerelease
 ```
 
-Replace `Program.cs` with a model, a schema and a controller:
+Replace `Program.cs` with a schema, a controller and a model:
 
 ```csharp
 using Klyroo.Form;
-```
 
-```csharp
-public sealed class Contact
-{
-    public string Name { get; set; } = "";
-
-    public string Email { get; set; } = "";
-
-    public Topic Topic { get; set; }
-
-    public string? Message { get; set; }
-}
-
-public enum Topic { Sales, Support }
-```
-
-```csharp
 var schema = FormSchema.For<Contact>(s =>
 {
     s.FormKey = "contact";
@@ -60,6 +43,19 @@ Console.WriteLine(await form.SubmitAsync((contact, ct) =>
     return Task.FromResult(true);
 }));                                          // True
 Console.WriteLine(form.IsDirty);              // False
+
+public sealed class Contact
+{
+    public string Name { get; set; } = "";
+
+    public string Email { get; set; } = "";
+
+    public Topic Topic { get; set; }
+
+    public string? Message { get; set; }
+}
+
+public enum Topic { Sales, Support }
 ```
 
 Run it with `dotnet run`. The output is:
@@ -121,16 +117,17 @@ The components use the theme tokens of Klyroo.UI and classes that this package s
 <link rel="stylesheet" href="@Assets["_content/Klyroo.Form/klyroo-form.css"]" />
 ```
 
-Klyroo.UI documents more setup options, such as color mode and fonts, in its [repository](https://github.com/klyroo/klyroo-ui). Without these three files the form renders unstyled.
+An app where Klyroo.UI is [set up](https://github.com/klyroo/klyroo-ui#installation) already has the first two: add the third after them. Without these three files the form renders unstyled.
 
 ## 3. Render the schema
 
-Put the `Contact` class in your project, then create `Components/Pages/Contact.razor`. `Api` stands for your own service:
+Create `Contact.cs` in your project with the `Contact` class and the `Topic` enum of step 1. Put `namespace Acme.Web;` on its first line, with the name of your project: `_Imports.razor` already imports that namespace.
+
+Then create `Components/Pages/ContactPage.razor`. Do not call it `Contact.razor`: a page is a class too, and inside it `Contact` would be the page, not your model.
 
 ```razor
 @page "/contact"
 @rendermode InteractiveServer
-@inject IContactApi Api
 
 <KlyFormEngine TModel="Contact" Schema="_schema" Model="_contact" SubmitLabel="Send" OnSave="SaveAsync" OnSubmit="Sent" />
 
@@ -154,7 +151,8 @@ Put the `Contact` class in your project, then create `Components/Pages/Contact.r
         s.Field(c => c.Message, f => f.Required().AsTextarea().MaxLength(500));
     });
 
-    private async Task<bool> SaveAsync(Contact contact, CancellationToken ct) => await Api.SendAsync(contact, ct);
+    // Call your own service here. Return false to keep the form open with its values.
+    private Task<bool> SaveAsync(Contact contact, CancellationToken ct) => Task.FromResult(true);
 
     private void Sent(Contact contact) => _sentTo = contact.Email;
 }
@@ -184,6 +182,8 @@ var schema = FormSchema.For<Contact>(s => s.FromDataAnnotations());
 ```
 
 `[Required]`, `[StringLength]`, `[Range]`, `[EmailAddress]`, `[Display]` and the other attributes become the same rules you wrote by hand above, and `IValidatableObject` runs at submit. The [guides](guides.md#read-the-rules-from-data-annotations) list which attribute becomes which rule.
+
+When a component shows but does nothing, look at the log of the app first: in Development it names the most common mistakes and the line that fixes them. The [FAQ](faq.md#troubleshooting) has the rest.
 
 ## Next steps
 

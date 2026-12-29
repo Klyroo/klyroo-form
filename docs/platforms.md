@@ -24,7 +24,7 @@ The three packages target `net10.0` and `net11.0`. `Klyroo.Form.Core` has no pac
 
 `KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView<TModel>`, `KlyFieldTemplate`, `KlyDynamicFormEngine`, `KlyDynamicFormPage`, `KlyDynamicFieldView` and `KlyFormProvider` are built from standard Blazor events (`@oninput`, `@onchange`, `@onclick`, `@onkeydown`, `@onsubmit`) and make no JavaScript interop calls except one best-effort focus helper (`klyroo-form.js`, loaded on demand; the form works without it). `KlyFormProvider` hosts its overlay in `KlyModal` and `KlySlideover` of Klyroo.UI, so it needs the Klyroo.UI script like those components do. They need an interactive render mode to respond to input.
 
-**Interactive Server.** Works. Add `@rendermode InteractiveServer` to the page, or set the render mode globally. `FormService` and `DynamicFormService` are registered as scoped services, so they live as long as the circuit, and a `KlyFormProvider` in the layout serves the whole circuit.
+**Interactive Server.** Works. Add `@rendermode InteractiveServer` to the page, or set the render mode globally. `FormService` and `DynamicFormService` are registered as scoped services, so they live as long as the circuit, and one `<KlyFormProvider @rendermode="InteractiveServer" />` in the layout serves the whole circuit (without the render mode when interactivity is set globally).
 
 **Interactive WebAssembly and Auto.** Work. Components run in the browser, and in Auto also on the server for the first render, so call `AddKlyrooForm()` in both the server project and the `.Client` project. A scoped service in WebAssembly lives as long as the app.
 

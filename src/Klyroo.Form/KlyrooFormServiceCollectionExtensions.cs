@@ -1,4 +1,5 @@
 using Klyroo.Form.Dynamic;
+using Klyroo.Form.Internal;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -22,8 +23,31 @@ public static class KlyrooFormServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddKlyrooUi(options => configure?.Invoke(options.Extension<KlyrooFormOptions>()));
-        services.TryAddScoped<FormService>();
-        services.TryAddScoped<DynamicFormService>();
+        services.TryAddSingleton<FormWarnings>(FormWarnings.Create);
+        services.TryAddScoped<FormService>(CreateFormService);
+        services.TryAddScoped<DynamicFormService>(CreateDynamicFormService);
         return services;
     }
+
+    private static FormService CreateFormService(IServiceProvider services)
+    {
+        var forms = new FormService();
+        if (services.GetRequiredService<FormWarnings>() is { Enabled: true } warnings)
+        {
+            forms.Opened = () => warnings.ExpectProvider(nameof(FormService), nameof(KlyFormProvider), Unseen, () => forms.IsUnseen);
+        }
+        return forms;
+    }
+
+    private static DynamicFormService CreateDynamicFormService(IServiceProvider services)
+    {
+        var forms = new DynamicFormService();
+        if (services.GetRequiredService<FormWarnings>() is { Enabled: true } warnings)
+        {
+            forms.Opened = () => warnings.ExpectProvider(nameof(DynamicFormService), nameof(KlyFormProvider), Unseen, () => forms.IsUnseen);
+        }
+        return forms;
+    }
+
+    private const string Unseen = "a form that nothing shows and CreateFormAsync will not complete";
 }

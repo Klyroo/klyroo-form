@@ -497,17 +497,19 @@ A draft holds the values the user typed and the current step, not the model: res
 
 Goal: open a form in a modal dialog or a side drawer from any component, and continue with the result after the user submits.
 
-Mount one `KlyFormProvider` in the layout:
+Mount one `KlyFormProvider` in the layout, with the render mode of your pages:
 
 ```razor
 @inherits LayoutComponentBase
 
-<KlyFormProvider>
-    @Body
-</KlyFormProvider>
+@Body
+
+<KlyFormProvider @rendermode="InteractiveServer" />
 ```
 
-Then open a form from any component in the same scope:
+The render mode matters. In the default Blazor Web App the layout is static even when the page is interactive, and a provider without a render mode would then have its own services: the form would not show and `CreateFormAsync` would never complete. When the whole app is interactive (`<Routes @rendermode="InteractiveServer" />` in `App.razor`) or runs in .NET MAUI, write `<KlyFormProvider />`.
+
+Then open a form from any interactive component:
 
 ```razor
 @page "/projects"
