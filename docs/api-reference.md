@@ -50,12 +50,12 @@ The settings of a typed field that only fit some kinds of value. Each method is 
 
 `Klyroo.Form` · service
 
-The built-in `FormMessages`, one set per locale of Klyroo.UI and keyed by the same codes, usable without Blazor: `new FormController(schema) { Messages = FormMessageLocales.Fr }`. English and French are reviewed by a native speaker, the other sets are drafts waiting for review. The Blazor components pick the set of their current locale and let you change it with `KlyrooFormOptions.Texts`.
+The built-in `FormMessages`, one set per locale of Klyroo.UI and keyed by the same codes, usable without Blazor: `new FormController(schema) { Messages = FormMessageLocales.Fr }`. English, French and German are reviewed by a native speaker, the other sets are drafts waiting for review. The Blazor components pick the set of their current locale and let you change it with `KlyrooFormOptions.Texts`.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `static Ar` | `FormMessages` | العربية (ar). Needs review. |
-| `static De` | `FormMessages` | Deutsch (de). Needs review. |
+| `static De` | `FormMessages` | Deutsch (de). Reviewed. |
 | `static En` | `FormMessages` | English. |
 | `static Es` | `FormMessages` | Español (es). Needs review. |
 | `static Fr` | `FormMessages` | Français (fr). Reviewed. |
@@ -1373,7 +1373,7 @@ The built-in texts of Klyroo.Form, one set per locale of `KlyLocales.All` and ke
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `static Ar` | `FormTexts` | العربية (ar). Needs review. |
-| `static De` | `FormTexts` | Deutsch (de). Needs review. |
+| `static De` | `FormTexts` | Deutsch (de). Reviewed. |
 | `static En` | `FormTexts` | English. |
 | `static Es` | `FormTexts` | Español (es). Needs review. |
 | `static Fr` | `FormTexts` | Français (fr). Reviewed. |
