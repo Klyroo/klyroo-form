@@ -1,6 +1,7 @@
 @namespace Klyroo.Form.Dynamic
 @inherits KlyComponentBase
 @implements IAsyncDisposable
+@inject IServiceProvider Services
 @using Microsoft.AspNetCore.Components.Forms
 
 @_edit.Cascade(Content)
@@ -9,6 +10,7 @@
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 
     private DynamicFormController? _internalController;
+    private bool _schemaKept;
 
     private readonly EditContextHost _edit = new();
 
@@ -77,8 +79,14 @@
     {
         if (Form is null && Schema is not null && (_internalController is null || !ReferenceEquals(_internalController.Schema, Schema)))
         {
+            // Dropped with what the user typed, for a schema that has never been the same instance twice: it is built on every render.
+            if (!_schemaKept && _internalController is { IsDirty: true }) (Services.GetService(typeof(FormWarnings)) as FormWarnings)?.Restarted(nameof(KlyDynamicFormEngine), Schema.Title);
             _internalController?.Dispose();
             _internalController = new DynamicFormController(Schema, Input);
+        }
+        else if (_internalController is not null)
+        {
+            _schemaKept = true;
         }
 
         EffectiveController?.UseLocaleMessages(Texts.Messages);

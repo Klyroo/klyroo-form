@@ -1262,7 +1262,7 @@ Also accepts the parameters of `KlyComponentBase`.
 
 `Klyroo.Form` · component · inherits `KlyComponentBase`
 
-Host of the overlay forms opened with `FormService` (typed) and `DynamicFormService` (runtime). Mount one instance in a layout, wrapping the page content, and call `FormService.CreateFormAsync` or `DynamicFormService.CreateFormAsync` from anywhere in the same scope.
+Host of the overlay forms opened with `FormService` (typed) and `DynamicFormService` (runtime). Mount one instance in the layout with the render mode of your pages (`<KlyFormProvider @rendermode="InteractiveServer" />`, or without one when the whole app is interactive), and call `FormService.CreateFormAsync` or `DynamicFormService.CreateFormAsync` from anywhere in the same scope.
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |

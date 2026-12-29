@@ -23,4 +23,7 @@
   <ItemGroup>
     <Using Include="Klyroo.UI" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Klyroo.Form.Tests" />
+  </ItemGroup>
 </Project>

@@ -6,9 +6,16 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- In Development, Klyroo.Form writes to the log, once each, the mistakes that render without an error: a form on a page without a render mode and without a `FormName`, a form that starts over because its schema is built again on every render, and a form opened by `FormService` or `DynamicFormService` when no `KlyFormProvider` shares its services (the task never ends).
+
 ### Changed
 
 - The German message tables (`FormMessageLocales.De`, `FormLocales.De`, and `Klyroo.Form.Maui.FormLocales.De`) have been reviewed and `"de"` is now listed in `ReviewedCodes`.
+- The getting started guide can be followed as written: its console part is one file that compiles, the page no longer has the name of its model, and no service is left undefined.
+- The docs give `KlyFormProvider` the render mode of the pages when it is in the layout. Without it, in the default Blazor Web App, the provider has its own services and the form never opens.
+- A `KlyFormProvider` used without `AddKlyrooForm()` throws an error that names the call.
 
 ## [0.1.0-preview.3]
 

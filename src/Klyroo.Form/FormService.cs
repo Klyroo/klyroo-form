@@ -20,6 +20,14 @@ public sealed class FormService
 
     internal FormOverlay? Active { get; private set; }
 
+    // Set by AddKlyrooForm() in Development, to say when a form opens and no provider shows it.
+    internal Action? Opened { get; set; }
+
+    // A provider has been mounted in this scope, even if it is gone since.
+    internal bool Served { get; set; }
+
+    internal bool IsUnseen => IsOpen && !Served && Changed is null;
+
     /// <summary><c>true</c> while a form is open.</summary>
     public bool IsOpen => Active is not null;
 
@@ -40,6 +48,7 @@ public sealed class FormService
         var overlay = new FormOverlay<TModel>(this, schema, model, mode);
         Active = overlay;
         Changed?.Invoke();
+        Opened?.Invoke();
         replaced?.Abandon();
         return overlay.Outcome;
     }

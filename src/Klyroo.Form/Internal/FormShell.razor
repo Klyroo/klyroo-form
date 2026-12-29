@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
 @inject ILogger<FormShell> Logger
+@inject IServiceProvider Services
 @using Microsoft.AspNetCore.Components.Forms
 
 @if (Engine is { } form)
@@ -281,6 +282,7 @@
         AdditionalAttributes = InternalParameters.Without(AdditionalAttributes, "Engine", "Templates", "Shell", "SubmitLabel", "ShowReset", "Submit", "Cancel", "FormName", "Enhance");
         Engine?.UseLocaleMessages(Texts.Messages);
         if (Engine is not null) FormUiState.For(Engine).PostName = Posts ? FormName : null;
+        if (string.IsNullOrEmpty(FormName) && Services.GetService(typeof(FormWarnings)) is FormWarnings { Enabled: true } warnings && AssignedRenderMode is null && !RendererInfo.IsInteractive) warnings.Static(Engine?.Schema.Title);
         if (!ReferenceEquals(_subscribed, Engine))
         {
             if (_subscribed is not null) _subscribed.Changed -= OnFormChanged;

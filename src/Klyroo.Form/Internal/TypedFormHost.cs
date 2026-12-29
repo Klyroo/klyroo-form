@@ -9,12 +9,17 @@ internal sealed class TypedFormHost<[DynamicallyAccessedMembers(FormModelTrim.Me
 {
     private FormController<TModel>? _owned;
     private TModel? _loaded;
+    private bool _schemaKept;
 
     public FormController<TModel>? Controller { get; private set; }
+
+    /// <summary>The last update dropped values the user had typed, for a schema that has never been the same instance twice: it is built on every render.</summary>
+    public bool Restarted { get; private set; }
 
     // Called from OnParametersSet. A controller the host made goes away with the schema that made it; a new instance of the model reloads it.
     public void Update(FormController<TModel>? form, FormSchema<TModel>? schema, TModel? model)
     {
+        Restarted = false;
         if (form is not null)
         {
             DisposeOwned();
@@ -27,8 +32,10 @@ internal sealed class TypedFormHost<[DynamicallyAccessedMembers(FormModelTrim.Me
             Controller = null;
             return;
         }
+        if (_owned is not null && ReferenceEquals(_owned.Schema, schema)) _schemaKept = true;
         if (_owned is null || !ReferenceEquals(_owned.Schema, schema))
         {
+            Restarted = !_schemaKept && _owned is { IsDirty: true };
             DisposeOwned();
             _owned = new FormController<TModel>(schema, model);
             _loaded = model;

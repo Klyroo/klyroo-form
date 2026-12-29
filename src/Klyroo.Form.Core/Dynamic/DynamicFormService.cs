@@ -19,6 +19,14 @@ public sealed class DynamicFormService
     public FormShellMode ActiveMode { get; private set; } = FormShellMode.Modal;
     private TaskCompletionSource<DynamicFormOutcome>? _tcs;
 
+    // Set by AddKlyrooForm() in Development, to say when a form opens and no provider shows it.
+    internal Action? Opened { get; set; }
+
+    // A provider has been mounted in this scope, even if it is gone since.
+    internal bool Served { get; set; }
+
+    internal bool IsUnseen => IsOpen && !Served && Changed is null;
+
     /// <summary><c>true</c> while a form is open.</summary>
     public bool IsOpen => ActiveForm is not null;
 
@@ -38,6 +46,7 @@ public sealed class DynamicFormService
         ActiveMode = mode;
         _tcs = new TaskCompletionSource<DynamicFormOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         Changed?.Invoke();
+        Opened?.Invoke();
         if (replaced is not null)
         {
             replacedTcs?.TrySetResult(new DynamicFormOutcome(false, replaced.BuildOutput()));

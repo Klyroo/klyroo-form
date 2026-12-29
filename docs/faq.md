@@ -38,7 +38,7 @@ Troubleshooting, known limitations and common questions. Each entry is something
 
 **Cause:** no `KlyFormProvider` is mounted in the current scope, or `AddKlyrooForm()` was not called in this project. The service stores the form and raises an event, and only the provider renders it. The returned task completes only after a submit or a close. The same holds for `DynamicFormService.CreateFormAsync`.
 
-**Fix:** wrap the body of your layout in `<KlyFormProvider>`. With Auto render mode, register `AddKlyrooForm()` in the server and in the client project.
+**Fix:** add `<KlyFormProvider @rendermode="InteractiveServer" />` to your layout, with the render mode of your pages (no render mode when the whole app is interactive). A provider in a static layout, the default of a Blazor Web App, does not share the services of an interactive page. In Development the log says when this happens. With Auto render mode, register `AddKlyrooForm()` in the server and in the client project.
 
 ### A validation error does not show
 

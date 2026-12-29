@@ -1,8 +1,7 @@
 @namespace Klyroo.Form
 @inherits KlyComponentBase
 @implements IDisposable
-@inject DynamicFormService DynamicApi
-@inject FormService TypedApi
+@inject IServiceProvider Services
 
 @if (ChildContent is not null)
 {
@@ -17,6 +16,14 @@
 
 @code {
     private const string FullscreenClass = "m-0 h-dvh max-h-none w-screen max-w-none rounded-none";
+
+    // Read from the provider, so that a missing AddKlyrooForm() is an error that says so.
+    private DynamicFormService DynamicApi => field ??= Require<DynamicFormService>();
+    private FormService TypedApi => field ??= Require<FormService>();
+
+    private T Require<T>() where T : class => Services.GetService(typeof(T)) as T ?? throw new InvalidOperationException(
+        "Klyroo.Form is not registered. Add builder.Services.AddKlyrooForm() to Program.cs (using Klyroo.Form). An app with a WebAssembly or Auto render mode needs it in the Program.cs "
+        + "of the server project and in the one of the .Client project.");
 
     private FormTexts Texts => Options.Extension<KlyrooFormOptions>().ResolveTexts(CurrentLocale.Code);
 
@@ -40,6 +47,7 @@
 
     protected override void OnInitialized()
     {
+        TypedApi.Served = DynamicApi.Served = true;
         Track();
         TypedApi.Changed += OnApiChanged;
         DynamicApi.Changed += OnApiChanged;

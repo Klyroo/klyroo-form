@@ -78,7 +78,7 @@ To use the library in an app:
 - **`Klyroo.Form.Core`** alone (the form controller) runs in any .NET 10 or .NET 11 app, with no other dependency.
 - **A Blazor app** for `Klyroo.Form`: a Blazor Web App or a .NET MAUI Blazor Hybrid app. Typing, validation feedback, steps and submit need an interactive render mode (Interactive Server, WebAssembly or Auto). In a WebAssembly or Auto app, register the services in the server project and in the `.Client` project.
 - **Klyroo.UI set up in the app.** `Klyroo.Form` brings the Klyroo.UI package, and `AddKlyrooForm()` registers its services, but the layout still needs the Klyroo.UI stylesheets in `<head>` and `<KlyApp>` around the body, as described in the [Klyroo.UI installation](https://github.com/klyroo/klyroo-ui#installation).
-- **`<KlyFormProvider>` in the layout** if you open forms as overlays with `FormService` (or `DynamicFormService` in the runtime mode).
+- **`<KlyFormProvider @rendermode="InteractiveServer" />` in the layout**, with the render mode of your pages, if you open forms as overlays with `FormService` (or `DynamicFormService` in the runtime mode). Leave the render mode out when the whole app is interactive.
 - **A browser with the native popover API**, which Klyroo.UI uses: Chrome and Edge 114, Safari 17 or Firefox 125, or later. In a .NET MAUI app, that means iOS or Mac Catalyst 17, or an Android System WebView 114 or later.
 - **Network access on the first build** only if your app self-hosts web fonts (`KlyrooFont`), uses icons outside the built-in set, or compiles Tailwind (`KlyrooTailwind`): the build downloads them once and caches them under `obj/klyroo`. Node.js is not needed.
 
@@ -122,24 +122,7 @@ Headless: declare a form from a model, drive it with a controller.
 
 ```csharp
 using Klyroo.Form;
-```
 
-```csharp
-public sealed class Contact
-{
-    public string Name { get; set; } = "";
-
-    public string Email { get; set; } = "";
-
-    public Topic Topic { get; set; }
-
-    public string? Message { get; set; }
-}
-
-public enum Topic { Sales, Support }
-```
-
-```csharp
 var schema = FormSchema.For<Contact>(s =>
 {
     s.FormKey = "contact";
@@ -162,14 +145,26 @@ Console.WriteLine(await form.SubmitAsync((contact, ct) =>
     return Task.FromResult(true);
 }));                                          // True
 Console.WriteLine(form.IsDirty);              // False
+
+public sealed class Contact
+{
+    public string Name { get; set; } = "";
+
+    public string Email { get; set; } = "";
+
+    public Topic Topic { get; set; }
+
+    public string? Message { get; set; }
+}
+
+public enum Topic { Sales, Support }
 ```
 
-Blazor: render the same schema with `KlyFormEngine<TModel>`. It infers `TModel` from `Schema` and `Model`, and the form writes the values into `_contact` when it submits.
+Blazor: render the same schema with `KlyFormEngine<TModel>`, in a page that is not called `Contact.razor` (the page and the model would be two classes with one name). It infers `TModel` from `Schema` and `Model`, and the form writes the values into `_contact` when it submits.
 
 ```razor
 @page "/contact"
 @rendermode InteractiveServer
-@inject IContactApi Api
 
 <KlyFormEngine TModel="Contact" Schema="_schema" Model="_contact" SubmitLabel="Send" OnSave="SaveAsync" OnSubmit="Sent" />
 
@@ -193,13 +188,14 @@ Blazor: render the same schema with `KlyFormEngine<TModel>`. It infers `TModel` 
         s.Field(c => c.Message, f => f.Required().AsTextarea().MaxLength(500));
     });
 
-    private async Task<bool> SaveAsync(Contact contact, CancellationToken ct) => await Api.SendAsync(contact, ct);
+    // Call your own service here. Return false to keep the form open with its values.
+    private Task<bool> SaveAsync(Contact contact, CancellationToken ct) => Task.FromResult(true);
 
     private void Sent(Contact contact) => _sentTo = contact.Email;
 }
 ```
 
-`Api` stands for your own service. Keep the schema in a field or a static member. `KlyFormEngine<TModel>` creates a new controller whenever it receives a different `FormSchema<TModel>` instance, which discards what the user typed. `TModel="Contact"` is written out because Razor cannot infer it when `OnSubmit` is a method group. A form that is not known until runtime is declared with the runtime mode instead: see [Forms defined at runtime](https://github.com/klyroo/klyroo-form/blob/main/docs/runtime-forms.md).
+Keep the schema in a field or a static member. `KlyFormEngine<TModel>` creates a new controller whenever it receives a different `FormSchema<TModel>` instance, which discards what the user typed. `TModel="Contact"` is written out because Razor cannot infer it when `OnSubmit` is a method group. A form that is not known until runtime is declared with the runtime mode instead: see [Forms defined at runtime](https://github.com/klyroo/klyroo-form/blob/main/docs/runtime-forms.md).
 
 ## Documentation
 
