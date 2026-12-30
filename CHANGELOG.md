@@ -13,6 +13,10 @@ All notable changes to this project are documented in this file. The format is b
 - Packing compares the public API with the last release on NuGet and fails when a member is gone or changed.
 - `examples/HeadlessFormExample` is a complete scenario: conditional fields, a repeatable list, an error from the server and a submit, without a page. CI publishes it with NativeAOT, with the whole library, and runs it, and the getting started guide points to it.
 
+### Changed
+
+- `Klyroo.Form.Maui` declares Mac Catalyst 17 as its minimum instead of 15: the current .NET tools refuse to build an app for an older one. iOS stays at 15.
+
 ### Fixed
 
 - A form that uses `Rule` publishes with NativeAOT without a trim warning (`IL2091`), and so does every other setting that receives the controller. `FormController<TModel>` and `FormSchema<TModel>` no longer carry a trimming annotation on `TModel`: a generic method of yours that names them needs none.
