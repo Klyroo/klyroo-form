@@ -38,7 +38,7 @@ public static class FormSchema
 
 /// <summary>The declaration of a typed form: its fields, steps or sections, rules and hooks, bound to the members of <typeparamref name="TModel"/>. A schema is immutable and holds no values: share one between every controller of the form, and read a field of a controller with the handle <c>Field</c> returns.</summary>
 /// <typeparam name="TModel">The model the form is declared for.</typeparam>
-public sealed class FormSchema<[DynamicallyAccessedMembers(FormModelTrim.Members)] TModel>
+public sealed class FormSchema<TModel>
 {
     private readonly ConcurrentDictionary<string, object> _handles;
     private readonly Dictionary<string, FieldNode> _nodes;
@@ -146,13 +146,13 @@ public sealed class FormSchema<[DynamicallyAccessedMembers(FormModelTrim.Members
 
     internal bool TryFindNode(string key, [NotNullWhen(true)] out FieldNode? node) => _nodes.TryGetValue(key, out node);
 
-    internal static FormSchema<TModel> Build(BuilderState<TModel> state, List<PendingItem> items)
+    internal static FormSchema<TModel> Build(BuilderState<TModel> state, List<PendingItem> items, Func<TModel>? defaultFactory)
     {
         var scope = new BuildScope(state.Conventions, state.Orders);
         var fields = scope.BuildAll(items);
         var steps = state.Steps.Select(s => s.Build(scope)).ToList();
         var sections = state.Sections.Select(s => s.Build(scope)).ToList();
-        var factory = state.Factory ?? DefaultFactory();
+        var factory = state.Factory ?? defaultFactory;
         if (factory is null && state.Validators.Count > 0)
         {
             throw new InvalidOperationException($"{typeof(TModel).Name} has no parameterless constructor and the form has model checks (Validate or UseDataAnnotations), which run on a model built from the values: call Factory(...) to say how one is created.");
@@ -177,9 +177,6 @@ public sealed class FormSchema<[DynamicallyAccessedMembers(FormModelTrim.Members
         var handles = new Dictionary<string, object>(scope.Handles, StringComparer.Ordinal);
         return new FormSchema<TModel>(state, definition, scope.Bindings.Cast<IFieldBinding<TModel>>().ToList(), handles, factory);
     }
-
-    private static Func<TModel>? DefaultFactory() =>
-        typeof(TModel).GetConstructor(Type.EmptyTypes) is not null ? () => Activator.CreateInstance<TModel>() : null;
 
     // The values of a model as the controls store them. With skipDefaulted, a field that declares a default is left out, so the default is used instead of the
     // zero value of a model that was only created to hold something.

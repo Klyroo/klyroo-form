@@ -606,7 +606,12 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
         return this;
     }
 
-    internal FormSchema<TModel> Build() => FormSchema<TModel>.Build(State, Items);
+    // The model type is created here, where its trimming annotation is: FormSchema and FormController do not carry one, so that a type
+    // or a lambda that names them (a condition, a rule, a hook) asks nothing of its own type parameter.
+    internal FormSchema<TModel> Build() => FormSchema<TModel>.Build(
+        State,
+        Items,
+        typeof(TModel).GetConstructor(Type.EmptyTypes) is not null ? static () => Activator.CreateInstance<TModel>() : null);
 }
 
 /// <summary>Declares the fields of a group, a card, a tab, a step or a section of a typed form. See <see cref="FormScopeBuilder{TModel, THolder}"/> for what it declares.</summary>

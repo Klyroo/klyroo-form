@@ -187,6 +187,7 @@ When a component shows but does nothing, look at the log of the app first: in De
 
 ## Next steps
 
+- A complete program to run from a clone of the repository, `dotnet run --project examples/HeadlessFormExample`: [`HeadlessFormExample`](https://github.com/Klyroo/klyroo-form/tree/main/examples/HeadlessFormExample) shows conditional fields, a repeatable list, an error from the server and a submit, without a page.
 - [Guides](guides.md): declare a form from a model, validate against the server, build a wizard, open a form in a dialog, test your forms.
 - [Concepts](concepts.md): how the schema, the controller and the components fit together.
 - [Platforms](platforms.md): render modes, .NET MAUI Blazor Hybrid and NativeAOT.
