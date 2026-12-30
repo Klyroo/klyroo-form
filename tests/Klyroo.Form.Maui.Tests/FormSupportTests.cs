@@ -252,6 +252,16 @@ public class FormSupportTests
     }
 
     [Fact]
+    public void A_runtime_of_the_application_needs_none_of_the_members_with_a_default()
+    {
+        IFormRuntime form = new NotOurs();
+        Assert.Empty(form.GetErrorEntries());
+        Assert.False(form.IsSubmitting);
+        Assert.True(form.IsFirstStep);
+        Assert.True(form.IsLastStep);
+    }
+
+    [Fact]
     public void The_summary_takes_no_room_while_there_is_no_error_and_lists_the_errors_of_the_form()
     {
         var form = Controller();

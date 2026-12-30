@@ -172,6 +172,7 @@ Runtime state of a `FormSchema`: the values of the fields, a baseline for dirty 
 | `ExportDraft(bool includeSensitive = false)` | `FormDraft` | Takes a snapshot of what the user has typed, for example to keep a long form across a page reload. Passwords and one-time codes are left out unless `includeSensitive` is set, and files never are part of a draft. |
 | `Get<TValue>(FormField<TModel, TValue> field)` | `TValue` | Gets the current value of a field as its type. |
 | `GetError(FormItem<TModel> item)` | `string?` | Gets the error to show for a field. |
+| `GetErrorEntries()` | `IReadOnlyList<FormErrorEntry>` | Lists the errors to show, in the order of the form: the errors of the fields in effect and of their cells, then the other errors set with `FormController.SetError`, form-level ones last. It is built from `FormController.Errors`, so errors of untouched fields are not listed. |
 | `GetOptions(FormItem<TModel> item)` | `IReadOnlyList<FormOptionItem>` | Gets the options of a choice field, with their values as invariant text, as the controls see them. |
 | `GetSectionStates()` | `IReadOnlyList<FormPageSectionState>` | Computes the completion state of each visible section from the current values and errors. |
 | `IsDisabled(FormItem<TModel> item)` | `bool` | Tells whether a field is disabled now, which includes every field while a submission runs. |
@@ -1005,7 +1006,10 @@ What a form exposes to code that drives it without knowing its model type, such 
 | `Fields` | `IReadOnlyList<IFormFieldAccess>` | The fields a person fills in: every stateful leaf field of the form, whether it is visible now or not. Containers, stateless blocks and hidden inputs are not listed. |
 | `FormKey` | `string` | The identifier of the form, as set on the schema. |
 | `IsDirty` | `bool` | `true` when a value differs from the baseline taken at creation, by a reset or after a successful submission. |
+| `IsFirstStep` | `bool` | `true` on the first step, and for a form without steps: there is no previous step to go to. |
+| `IsLastStep` | `bool` | `true` on the last step, and for a form without steps: the form is submitted from here. |
 | `IsStepped` | `bool` | `true` when the schema declares steps. |
+| `IsSubmitting` | `bool` | `true` while a submission runs. A second submit, and a move to another step, are refused meanwhile. |
 | `Title` | `string?` | The title of the form, or `null`. |
 
 | Event | Type | Description |
@@ -1014,6 +1018,7 @@ What a form exposes to code that drives it without knowing its model type, such 
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
+| `GetErrorEntries()` | `IReadOnlyList<FormErrorEntry>` | Lists the errors to show, in the order of the form, form-level ones last. After `IFormRuntime.SubmitAsync` or `IFormRuntime.NextStepAsync` returned `false`, it says what to correct. Empty when the refusal came from a hook of the application that set no error. |
 | `NextStepAsync()` | `Task<bool>` | Moves to the next step, after validating the current one. |
 | `PreviousStepAsync()` | `Task<bool>` | Moves to the previous step. |
 | `Reset()` | `void` | Puts every field back to the baseline value and clears errors. |

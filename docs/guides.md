@@ -1220,6 +1220,15 @@ public static class FormFiller
 }
 ```
 
+`SubmitAsync()`, `NextStepAsync()` and `PreviousStepAsync()` return `false` when the form refuses. `GetErrorEntries()` then lists what to correct, as `FormErrorEntry` records with the key of the field and the message a person sees:
+
+```csharp
+if (!await form.SubmitAsync())
+{
+    foreach (var error in form.GetErrorEntries()) Console.WriteLine($"{error.FieldKey}: {error.Message}");
+}
+```
+
 - `TrySet` checks the value before it stores it. A choice is matched by its value or its label, a date is read as `yyyy-MM-dd`, and a refused value changes nothing. The `FormWriteResult` says why in `Error`.
 - `WriteValue(writer)` writes the current value as JSON. A password or a one-time code (`Sensitive`) writes `null`.
 - `Options` lists the choices of a field as text, `IsRequired` whether it must have a value now, and `IsOffPage` whether it belongs to another step of a wizard.

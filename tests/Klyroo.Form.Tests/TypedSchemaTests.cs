@@ -389,6 +389,22 @@ public sealed class TypedSchemaTests
     }
 
     [Fact]
+    public async Task The_runtime_of_both_controllers_lists_the_errors_of_a_refused_submit()
+    {
+        IFormRuntime typed = new FormController<Basket>(FormSchema.For<Basket>(s => s.Field(b => b.Owner, f => f.Required())), new Basket { Owner = "" });
+        IFormRuntime dynamic = new Dynamic.DynamicFormController(new Dynamic.DynamicFormSchema { FormKey = "f", Fields = [new() { Key = "Owner", Label = "Owner", Required = true }] });
+        foreach (var runtime in new[] { typed, dynamic })
+        {
+            Assert.Empty(runtime.GetErrorEntries());
+            Assert.False(await runtime.SubmitAsync());
+            var error = Assert.Single(runtime.GetErrorEntries());
+            Assert.Equal("Owner", error.FieldKey);
+            Assert.NotEmpty(error.Message);
+            Assert.False(runtime.IsSubmitting);
+        }
+    }
+
+    [Fact]
     public async Task Both_controllers_expose_their_fields_as_a_runtime_for_json()
     {
         var schema = FormSchema.For<Basket>(s =>

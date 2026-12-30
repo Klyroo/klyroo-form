@@ -97,6 +97,10 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     /// <summary>The messages of the errors that belong to the form as a whole.</summary>
     public IReadOnlyList<string> FormErrors => _engine.FormErrors;
 
+    /// <summary>Lists the errors to show, in the order of the form: the errors of the fields in effect and of their cells, then the other errors set with <see cref="SetError"/>, form-level ones last. It is built from <see cref="Errors"/>, so errors of untouched fields are not listed.</summary>
+    /// <returns>The entries, possibly empty.</returns>
+    public IReadOnlyList<FormErrorEntry> GetErrorEntries() => _engine.GetErrorEntries();
+
     /// <summary><c>true</c> while any asynchronous rule is waiting for its debounce or running.</summary>
     public bool HasPendingValidation => _engine.HasPendingValidation;
 
