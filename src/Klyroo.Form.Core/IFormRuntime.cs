@@ -24,11 +24,24 @@ public interface IFormRuntime
     /// <summary>The fields a person fills in: every stateful leaf field of the form, whether it is visible now or not. Containers, stateless blocks and hidden inputs are not listed.</summary>
     IReadOnlyList<IFormFieldAccess> Fields { get; }
 
+    /// <summary><c>true</c> while a submission runs. A second submit, and a move to another step, are refused meanwhile.</summary>
+    bool IsSubmitting => false;
+
+    /// <summary><c>true</c> on the first step, and for a form without steps: there is no previous step to go to.</summary>
+    bool IsFirstStep => !IsStepped;
+
+    /// <summary><c>true</c> on the last step, and for a form without steps: the form is submitted from here.</summary>
+    bool IsLastStep => !IsStepped;
+
+    /// <summary>Lists the errors to show, in the order of the form, form-level ones last. After <see cref="SubmitAsync"/> or <see cref="NextStepAsync"/> returned <c>false</c>, it says what to correct. Empty when the refusal came from a hook of the application that set no error.</summary>
+    /// <returns>The entries, possibly empty.</returns>
+    IReadOnlyList<FormErrorEntry> GetErrorEntries() => [];
+
     /// <summary>Raised synchronously after every change of a value, an error, the step or the submission status.</summary>
     event Action? Changed;
 
     /// <summary>Validates the form and runs its submission hooks, like the submit button does.</summary>
-    /// <returns><c>true</c> when the form was submitted.</returns>
+    /// <returns><c>true</c> when the form was submitted; <see cref="GetErrorEntries"/> lists the errors when it was not.</returns>
     Task<bool> SubmitAsync();
 
     /// <summary>Puts every field back to the baseline value and clears errors.</summary>
