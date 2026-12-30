@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file. The format is b
 - A versioning policy, [Versioning and migration](https://github.com/Klyroo/klyroo-stack/blob/main/docs/versioning.md): what the version number promises from `1.0.0`, how an API is removed, and what to change when you upgrade.
 - Guides for cards, tabs, notes and buttons, parts of a form shared between schemas, a check on the model as a whole, common settings for fields, and a form whose type you do not know.
 - Packing compares the public API with the last release on NuGet and fails when a member is gone or changed.
+- `FormController<TModel>.GetErrorEntries()`, like the one of `DynamicFormController`, and `GetErrorEntries`, `IsSubmitting`, `IsFirstStep` and `IsLastStep` on `IFormRuntime`: code that drives a form without knowing its model can say why it was not submitted. The new members of the interface have a default, so an implementation of yours still compiles.
 - `examples/HeadlessFormExample` is a complete scenario: conditional fields, a repeatable list, an error from the server and a submit, without a page. CI publishes it with NativeAOT, with the whole library, and runs it, and the getting started guide points to it.
 
 ### Changed
