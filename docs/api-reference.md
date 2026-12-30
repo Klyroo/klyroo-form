@@ -1147,9 +1147,13 @@ Controls when a field is validated while the user edits it, set through `Dynamic
 
 Adjusts the settings of a field declared from a model member. Conventions run after the defaults the type of the member gives and before the settings written in the `Field` call, so an explicit setting always wins. `UseDataAnnotations()` is one.
 
+```csharp
+delegate void FormFieldConvention(FormFieldConventionContext field);
+```
+
 ## Klyroo.Form
 
-Components (13) · Static classes and extensions (2) · Classes (3) · Records (2)
+Components (10) · Static classes and extensions (2) · Classes (3) · Records (2)
 
 ### Components
 
@@ -1337,30 +1341,6 @@ Also accepts the parameters of `KlyComponentBase`.
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `EffectiveEditContext` | `EditContext?` | The edit context the form is tied to: `KlyDynamicFormPage.EditContext`, the one the component created for `KlyDynamicFormPage.CascadeEditContext`, or `null`. |
-
-#### `FieldNodeView`
-
-`Klyroo.Form.Internal` · component · inherits `KlyComponentBase`
-
-Renders one field of a form: the label, the control of its kind, the description, help and error. It is the one renderer of typed and dynamic forms, and it takes its parameters from `KlyFormFieldView<TModel>`, `KlyDynamicFieldView` and the form components, which are the API; do not use it directly.
-
-Also accepts the parameters of `KlyComponentBase`.
-
-#### `FormPageShell`
-
-`Klyroo.Form.Internal` · component · inherits `KlyComponentBase`
-
-The inside of `KlyFormPage<TModel>` and `KlyDynamicFormPage`: the sections, the navigation and the submit button of a form page, shared by both. It takes its parameters from the two components, which are the API; do not use it directly.
-
-Also accepts the parameters of `KlyComponentBase`.
-
-#### `FormShell`
-
-`Klyroo.Form.Internal` · component · inherits `KlyComponentBase`
-
-The inside of `KlyFormEngine<TModel>` and `KlyDynamicFormEngine`: the header, the stepper, the fields and the actions of a form, shared by both. It takes its parameters from the two components, which are the API; do not use it directly.
-
-Also accepts the parameters of `KlyComponentBase`.
 
 ### Static classes and extensions
 

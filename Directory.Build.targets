@@ -1,4 +1,15 @@
 <Project>
+  <!--
+    The public API of this library is compared with the one of the last release each time it is packed: a member that is gone or changed fails the build.
+    The .Maui package is left out: it has no release on NuGet to compare with yet.
+    After a release, set the version below to it. A break that the versioning policy allows is written down with
+    `dotnet pack -p:ApiCompatGenerateSuppressionFile=true`, which records it in the CompatibilitySuppressions.xml of the project, and in the changelog.
+    https://github.com/Klyroo/klyroo-stack/blob/main/docs/versioning.md
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' != 'false' and $(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src')) and !$(MSBuildProjectName.EndsWith('.Maui'))">
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>0.1.0-preview.4</PackageValidationBaselineVersion>
+  </PropertyGroup>
   <!-- Klyroo packages depend on each other in exactly the same version. -->
   <Import Project="build/ExactProjectReferences.targets" Condition="'$(IsPackable)' != 'false'" />
 </Project>

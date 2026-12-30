@@ -19,6 +19,7 @@ Task-oriented recipes. Each one states a goal, shows complete code and explains 
 - [Read the rules from data annotations](#read-the-rules-from-data-annotations)
 - [Bind the form to an EditContext](#bind-the-form-to-an-editcontext)
 - [Post a form from static server rendering](#post-a-form-from-static-server-rendering)
+- [Drive a form whose type you do not know](#drive-a-form-whose-type-you-do-not-know)
 - [Test your forms](#test-your-forms)
 - [Things to know when binding a model](#things-to-know-when-binding-a-model)
 
@@ -133,6 +134,98 @@ public sealed class TeamForm
 }
 ```
 
+### Cards, tabs, notes and buttons
+
+`Card` and `Tabs` lay fields out without changing the model, and `Heading`, `Info`, `Divider` and `Button` add what is not a field:
+
+```csharp
+public sealed class Profile
+{
+    public string Name { get; set; } = "";
+    public string Bio { get; set; } = "";
+    public bool Newsletter { get; set; }
+    public string? NewsletterEmail { get; set; }
+}
+
+public static class ProfileForm
+{
+    public static readonly FormSchema<Profile> Schema = FormSchema.For<Profile>(s =>
+    {
+        s.Info("visibility", "Your name and your bio are public.", title: "Visible to everyone", tone: FormInfoTone.Warning);
+        s.Tabs("areas", tabs => tabs
+            .Tab("identity", "Identity", tab =>
+            {
+                tab.Field(m => m.Name, f => f.Required());
+                tab.Field(m => m.Bio, f => f.AsTextarea());
+            })
+            .Tab("mail", "E-mail", tab =>
+            {
+                var newsletter = tab.Field(m => m.Newsletter, f => f.AsSwitch());
+                tab.Field(m => m.NewsletterEmail, f => f.VisibleWhen(c => c.Get(newsletter)));
+                tab.Divider("line");
+                tab.Button("stop", "Stop every e-mail", form =>
+                {
+                    form.Set(newsletter, false);
+                    return Task.CompletedTask;
+                });
+            }));
+    });
+}
+```
+
+- The `FormTabsBuilder` that `Tabs` gives declares one tab per `Tab(...)` call, and a tab takes a `visibleWhen` like a card.
+- The `tone` of an `Info` block is a `FormInfoTone`: `Neutral` (the default), `Info`, `Success`, `Warning` or `Error`.
+- A button runs your code with the controller and never submits the form.
+
+### Share a part of a form between schemas
+
+The form, a step, a section, a group, a card and a tab are declared with the same methods, those of `FormScopeBuilder<TModel, THolder>`, where `THolder` is the type whose members the block declares. A method that takes one declares the same fields wherever the type appears:
+
+```csharp
+public static class SharedFields
+{
+    public static void PostalAddress<TModel>(this FormScopeBuilder<TModel, PostalAddress> scope)
+    {
+        scope.Field(a => a.Street, f => f.Required());
+        scope.Field(a => a.City, f => f.Required());
+        scope.Field(a => a.Zip, f => f.ShortCode(10));
+    }
+
+    public static FormFieldBuilder<TModel, string> ShortCode<TModel>(this FormFieldBuilder<TModel, string> field, int length) =>
+        field.MaxLength(length).Autocomplete("off");
+}
+
+public sealed class PostalAddress
+{
+    public string Street { get; set; } = "";
+    public string City { get; set; } = "";
+    public string Zip { get; set; } = "";
+}
+
+public sealed class Shipment
+{
+    public PostalAddress From { get; set; } = new();
+    public PostalAddress To { get; set; } = new();
+}
+
+public static class ShipmentForm
+{
+    public static readonly FormSchema<Shipment> Schema = FormSchema.For<Shipment>(s =>
+    {
+        s.Group(m => m.From, group => group.PostalAddress(), label: "From");
+        s.Group(m => m.To, group => group.PostalAddress(), label: "To");
+    });
+}
+```
+
+`FormFieldBuilder<TModel, TValue>` is the builder of one field, so `ShortCode` above is a setting of your own. The other builders are:
+
+| Builder | Where you get it |
+| :--- | :--- |
+| `FormSchemaBuilder<TModel>` | `FormSchema.For`: a scope, plus the steps, the sections, the hooks and the settings of the form |
+| `FormGroupBuilder<TModel, THolder>` | `Group`, `Card`, `Tab`, `Step` and `Section`: a scope |
+| `FormRowBuilder<TModel, TItem>` | `List`: the columns of a row |
+
 ### Render the model in Blazor
 
 `KlyFormEngine<TModel>` renders a `FormSchema<TModel>` with the header, the stepper, the fields and the actions, and `KlyFormPage<TModel>` renders a schema with sections as a page. Give either a `Schema` and a `Model`, or a `FormController<TModel>` through `Form` when you need to read the form from code. Razor infers `TModel` from `Schema`, `Model`, `Form` or `OnSave`, so the markup usually names no type:
@@ -197,6 +290,77 @@ Rules also run when the value is empty and the field is not required. The rule t
 `Trigger` decides when a field is validated while the user edits it. `Blur` (the default) starts validating when the control first loses focus and then validates on every change, `Input` validates from the first change, and `Submit` waits for `Validate()` or a submit. Errors only show for touched fields, and `Validate()` and `SubmitAsync()` touch every field they check.
 
 Rules that read another field, such as a confirmation that compares itself with the password, stay correct while the user edits the other field. After every change the controller validates again the touched fields that currently show an error, so a stale "Passwords differ" disappears when the password is changed to match. It cannot guess that an untouched-looking valid field became invalid, so name the fields your rules read with `DependsOn(handle)`, as `ConfirmPassword` does above: a change of `Password` validates `ConfirmPassword` again once the user has touched it, so the mismatch appears and clears as soon as the other field changes. A field the user has not touched yet stays quiet, and a field with `Trigger(FormValidationTrigger.Submit)` still waits for submission. `Required(condition)` follows the same rule: its error disappears when the condition stops holding, and appears on a touched field when you list the field the condition reads in `DependsOn`.
+
+### Check the model as a whole
+
+A rule belongs to one field. For a check that reads the whole model, use `Validate` on the schema. It runs on submit, once every field is valid, with the model the values were written into, and reports through a `FormModelErrors<TModel>`:
+
+```csharp
+public sealed class Booking
+{
+    public DateOnly Arrival { get; set; }
+    public DateOnly Departure { get; set; }
+    public int Guests { get; set; } = 1;
+    public int Rooms { get; set; } = 1;
+}
+
+public static class BookingForm
+{
+    public static readonly FormSchema<Booking> Schema = FormSchema.For<Booking>(s =>
+    {
+        s.Field(m => m.Arrival);
+        var departure = s.Field(m => m.Departure);
+        s.Field(m => m.Guests);
+        s.Field(m => m.Rooms);
+        s.Validate((booking, errors) =>
+        {
+            if (errors.IsActive(departure) && booking.Departure <= booking.Arrival)
+                errors.Add(departure, "Leave at least one day after you arrive");
+            if (booking.Rooms > booking.Guests)
+                errors.Add("There are more rooms than guests");
+        });
+    });
+}
+```
+
+`Add` takes a handle, a member (`errors.Add(m => m.Rooms, "...")`) or its name as text, and without one the error belongs to the form as a whole. `IsActive` tells whether a field is in effect: leave a hidden field alone, since its value is not the user's.
+
+`s.ValidateMode` turns kinds of checks off for the whole form. It is a `FormValidationMode`: `All` (the default), `RequiredOnly`, `ValidatorsOnly` or `None`, for example to let a user save an unfinished draft with the same fields.
+
+### Give the fields of a form common settings
+
+A convention is a `FormFieldConvention`: a method that receives each field declared from a member and adjusts it. It runs after the defaults of the member type and before the settings of the `Field` call, so what you write on a field always wins:
+
+```csharp
+public static class Conventions
+{
+    public static void Limits(FormFieldConventionContext field)
+    {
+        if (field.Member.Type == typeof(string))
+            field.SetMaxLength(200);
+        if (field.Member.Name.EndsWith("Code", StringComparison.Ordinal))
+            field.SetPattern("^[A-Z0-9]+$", "Use capital letters and digits");
+    }
+}
+
+public sealed class Voucher
+{
+    public string VoucherCode { get; set; } = "";
+    public string Reason { get; set; } = "";
+}
+
+public static class VoucherForm
+{
+    public static readonly FormSchema<Voucher> Schema = FormSchema.For<Voucher>(s =>
+    {
+        s.Convention(Conventions.Limits);
+        s.Field(m => m.VoucherCode, f => f.Required());
+        s.Field(m => m.Reason, f => f.MaxLength(500));   // wins over the convention
+    });
+}
+```
+
+`field.Member` is a `FormMemberInfo`: the key, the name, the type and the `PropertyInfo` of the member, so a convention can read your own attributes. It applies to every field of the form, wherever you declare it. [Data annotations](#read-the-rules-from-data-annotations) are read by one.
 
 ## Report a server error on a field
 
@@ -465,7 +629,19 @@ Goal: show every group of settings on one page, with a completion status per sec
 }
 ```
 
-`KlyFormPage<TModel>` renders a schema whose fields are declared in `s.Section(key, label, configure, optional: ...)` blocks. The page passes a controller through `Form` because `KlyFormNavigationGuard` needs the same controller; with no guard, `Schema` and `Model` are enough. It lists the sections in a sidebar with a status: `Complete`, `Pending` (a required field is empty), `Invalid` (a field has an error) or `Optional` (the section is marked optional and empty). Each section has its own Reset button once one of its fields has changed, and in code `GetSectionStates()` and `ResetSection(key)` give the same information.
+`KlyFormPage<TModel>` renders a schema whose fields are declared in `s.Section(key, label, configure, optional: ...)` blocks. The page passes a controller through `Form` because `KlyFormNavigationGuard` needs the same controller; with no guard, `Schema` and `Model` are enough. It lists the sections in a sidebar with a status: `Complete`, `Pending` (a required field is empty), `Invalid` (a field has an error) or `Optional` (the section is marked optional and empty). Each section has its own Reset button once one of its fields has changed, and in code `ResetSection(key)` does the same. `GetSectionStates()` returns one `FormPageSectionState` per visible section, with its `FormPageSectionStatus`, the number of required fields and how many are still empty, which is what a progress line of your own needs:
+
+```csharp
+public static class SectionProgress
+{
+    public static string Describe<TModel>(FormController<TModel> form)
+    {
+        var sections = form.GetSectionStates();
+        var ready = sections.Count(s => s.Status is FormPageSectionStatus.Complete or FormPageSectionStatus.Optional);
+        return $"{ready} of {sections.Count} sections ready, {sections.Sum(s => s.MissingCount)} fields to fill in";
+    }
+}
+```
 
 The controller is created with the model, so the form starts clean and `IsDirty` turns `true` on the first edit. `KlyFormNavigationGuard` is a `NavigationLock` that follows the controller. It subscribes to `Changed` and re-renders itself when `IsDirty` flips, which a `NavigationLock` placed on the page cannot do: a page that renders the form through `KlyFormPage<TModel>` never re-renders when the user types, so `ConfirmExternalNavigation="@_form.IsDirty"` on the page stays at the value it had on the first render and the browser prompt never switches on. While the form is dirty the guard asks the browser to confirm leaving the site or closing the tab, and it asks `window.confirm` before in-app navigation, or calls your `ConfirmLeave` (return `true` to leave) if you prefer your own dialog. Because `OnSave` returning `true` retakes the baseline, the guard lets the page navigate after a successful save.
 
@@ -622,7 +798,7 @@ var listError = form.GetError(invoice.Lines);             // Each SKU can appear
 form.RemoveRow(invoice.Lines, 1);
 ```
 
-Each cell is validated with the rules of its column (`Required`, `Range`, `MaxLength` and the others) when you validate or submit, and a cell the user edited is checked as it changes, following the column's `Trigger`. The error shows under the cell, and `row.GetError(column)` reads it. A row remembers the item it was loaded from, so `ApplyTo(model)` and a submit write the edited columns into that same item and keep the members that are not columns (the `Id` above). The [things to know](#things-to-know-when-binding-a-model) describe the supported collection shapes.
+`Rows` returns a `FormRow<TItem>` for each row. Each cell is validated with the rules of its column (`Required`, `Range`, `MaxLength` and the others) when you validate or submit, and a cell the user edited is checked as it changes, following the column's `Trigger`. The error shows under the cell, and `row.GetError(column)` reads it. A row remembers the item it was loaded from, so `ApplyTo(model)` and a submit write the edited columns into that same item and keep the members that are not columns (the `Id` above). The [things to know](#things-to-know-when-binding-a-model) describe the supported collection shapes.
 
 ## Prefill and reset a form
 
@@ -903,7 +1079,7 @@ var schema = FormSchema.For<Signup>(s => s.FromDataAnnotations(o =>
 }));
 ```
 
-`AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check. The options take a third setting, `Services`: the `IServiceProvider` that the `ValidationContext` of your own attributes and of `IValidatableObject` offers through `GetService`, as the request services do in MVC (`o.Services = app.Services`). The schema keeps it as long as it lives, so give the root provider, or build the schema where the scope lives.
+These are the `DataAnnotationsOptions`. `AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check. The options take a third setting, `Services`: the `IServiceProvider` that the `ValidationContext` of your own attributes and of `IValidatableObject` offers through `GetService`, as the request services do in MVC (`o.Services = app.Services`). The schema keeps it as long as it lives, so give the root provider, or build the schema where the scope lives.
 
 ## Bind the form to an EditContext
 
@@ -1017,6 +1193,39 @@ What a posted form does not do, because it needs script:
 - A value of a custom field that is not text, a number, a date or a list of text cannot travel in a hidden input: on another step it keeps the value the form was loaded with.
 - Focus does not move to the first error; the error summary links to the fields instead.
 - The posted form is data from the browser. The form validates it on submit and never writes a field disabled with `Disabled()`, but check on the server what a user must not change, as you would for any form.
+
+## Drive a form whose type you do not know
+
+Goal: read, fill in or submit any form from code that is not written for one model, such as an assistant, a browser extension, an import or a debugging panel.
+
+Both controllers are an `IFormRuntime`, which lists its fields as `IFormFieldAccess`. A field is read and written as JSON, under the rules a person is held to:
+
+```csharp
+public static class FormFiller
+{
+    /// <summary>Fills in the fields it can, and returns why the others were refused.</summary>
+    public static IReadOnlyList<string> Fill(IFormRuntime form, JsonElement values)
+    {
+        var refused = new List<string>();
+        foreach (var field in form.Fields)
+        {
+            if (field.IsHidden || field.IsDisabled || field.Sensitive) continue;
+            if (!values.TryGetProperty(field.Key, out var value)) continue;
+
+            FormWriteResult result = field.TrySet(value);
+            if (!result.Ok) refused.Add($"{field.Label}: {result.Error}");
+        }
+        return refused;
+    }
+}
+```
+
+- `TrySet` checks the value before it stores it. A choice is matched by its value or its label, a date is read as `yyyy-MM-dd`, and a refused value changes nothing. The `FormWriteResult` says why in `Error`.
+- `WriteValue(writer)` writes the current value as JSON. A password or a one-time code (`Sensitive`) writes `null`.
+- `Options` lists the choices of a field as text, `IsRequired` whether it must have a value now, and `IsOffPage` whether it belongs to another step of a wizard.
+- `form.SubmitAsync()`, `NextStepAsync()`, `PreviousStepAsync()` and `Reset()` act on the form. A submit runs the rules and the hooks, not the `OnSave` of the component that shows it.
+
+[Klyroo.Agent](https://github.com/Klyroo/klyroo-agent) builds its form tools on this interface.
 
 ## Test your forms
 

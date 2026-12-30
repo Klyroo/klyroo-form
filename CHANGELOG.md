@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- A versioning policy, [Versioning and migration](https://github.com/Klyroo/klyroo-stack/blob/main/docs/versioning.md): what the version number promises from `1.0.0`, how an API is removed, and what to change when you upgrade.
+- Guides for cards, tabs, notes and buttons, parts of a form shared between schemas, a check on the model as a whole, common settings for fields, and a form whose type you do not know.
+- Packing compares the public API with the last release on NuGet and fails when a member is gone or changed.
+
 ## [0.1.0-preview.4]
 
 ### Added

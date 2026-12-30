@@ -85,11 +85,26 @@ public sealed class StaticPostTests : IAsyncLifetime
         Assert.Equal(("B2", "second"), (saved.Lines[1].Sku, saved.Lines[1].Note));
     }
 
+    // A number input posts the invariant form whatever the culture, where German reads a dot as a group separator.
+    [Theory]
+    [InlineData("fr-FR")]
+    [InlineData("de-DE")]
+    public async Task A_number_input_posts_the_same_number_in_every_culture(string culture)
+    {
+        var page = await _app.GetAsync($"/purchase?culture={culture}");
+        page.Fill("purchase", "kf[Price]", "1234.5");
+
+        var result = await page.PostAsync(_app.Client, "purchase", "submit");
+
+        Assert.Equal(HttpStatusCode.Redirect, result.Status);
+        Assert.Equal(1234.5m, Assert.Single(_app.Store.Saved).Price);
+    }
+
     [Fact]
     public async Task Numbers_follow_the_culture_of_the_request()
     {
         var page = await _app.GetAsync("/purchase?culture=fr-FR");
-        page.Fill("purchase", "kf[Price]", "1 234,5");
+        page.FillText("purchase", "kf[Price]", "1 234,5");
 
         var result = await page.PostAsync(_app.Client, "purchase", "submit");
 
@@ -101,7 +116,7 @@ public sealed class StaticPostTests : IAsyncLifetime
     public async Task Text_that_is_no_number_is_an_error_and_never_a_guess()
     {
         var page = await _app.GetAsync("/purchase");
-        page.Fill("purchase", "kf[Price]", "1,5");
+        page.FillText("purchase", "kf[Price]", "1,5");
 
         var result = await page.PostAsync(_app.Client, "purchase", "submit");
 
