@@ -340,6 +340,60 @@ public static readonly DynamicFormSchema Schema = new()
 
 A field whose `Condition` returns `false` is not rendered, is skipped by validation and is left out of `BuildOutput()`. Its value stays in the state, so it comes back if the user changes their mind. `RequiredWhen` is evaluated on each validation, in addition to `Required`. `TransformOutput` changes the value only in the output. A `Condition` on a container (`Group`, `Card`, `Object` or `Tabs`) hides its children too.
 
+## Tabs, notes and the error list
+
+A `FormFieldKind.Tabs` field lays its fields out in tabs, one `DynamicTabSchema` each, and a `FormFieldKind.Info` field shows a text:
+
+```csharp
+public static readonly DynamicFormSchema Contact = new()
+{
+    FormKey = "contact",
+    Fields =
+    [
+        new DynamicFieldSchema
+        {
+            Key = "hours", Kind = FormFieldKind.Info, Label = "Opening hours", DisplayText = "We answer from 9 to 17.",
+            DisplayKind = FormInfoKind.Text, DisplayTone = FormInfoTone.Info,
+        },
+        new DynamicFieldSchema
+        {
+            Key = "areas", Kind = FormFieldKind.Tabs,
+            Tabs =
+            [
+                new DynamicTabSchema
+                {
+                    Key = "person", Label = "You",
+                    Fields = [new DynamicFieldSchema { Key = "name", Label = "Name", Required = true }],
+                },
+                new DynamicTabSchema
+                {
+                    Key = "company", Label = "Your company",
+                    Condition = form => !string.IsNullOrEmpty(form.GetValue<string>("name")),
+                    Fields = [new DynamicFieldSchema { Key = "vat", Label = "VAT number" }],
+                },
+            ],
+        },
+    ],
+};
+```
+
+`FormInfoKind.Callout`, the default, draws the text in a tinted box, and `FormInfoKind.Text` as plain text. The fields of a tab whose `Condition` returns `false` are neither validated nor in the output.
+
+`KlyFormErrorSummary` lists the errors with a link to each field. For a list of your own, `GetErrorEntries()` returns a `FormErrorEntry` per error, with its message, its field, and the row and the column of a cell:
+
+```csharp
+public static class ErrorList
+{
+    public static IEnumerable<string> Lines(DynamicFormController form) =>
+        form.GetErrorEntries().Select(error => error switch
+        {
+            { IsFormLevel: true } => error.Message,
+            { RowIndex: { } row } => $"{error.FieldKey}, row {row + 1}, {error.ChildKey}: {error.Message}",
+            _ => $"{error.FieldKey}: {error.Message}",
+        });
+}
+```
+
 ## Steps and sections
 
 ```csharp

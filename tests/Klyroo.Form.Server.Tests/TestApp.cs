@@ -135,6 +135,13 @@ public sealed class TestApp : IAsyncDisposable
             return this;
         }
 
+        // Posts a text that a number input would refuse to hold, as a client that is no browser can.
+        public Page FillText(string form, string name, string value)
+        {
+            Form(form).QuerySelectorAll($"input[name='{name}']").OfType<IHtmlInputElement>().First(i => i.Type != "hidden").Type = "text";
+            return Fill(form, name, value);
+        }
+
         // Checks or unchecks the box or radio of a name with that value.
         public Page Check(string form, string name, string value, bool on = true)
         {
