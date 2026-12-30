@@ -111,4 +111,4 @@ dotnet test --project tests/Klyroo.Form.Maui.Tests
 
 ## Status
 
-Unit-tested on the plain `net11.0` target (state, styling and the controller wiring of every view). Built for Android; not run on a device or an emulator, nor on iOS, Mac Catalyst or Windows. Not exercised without a device: the focus that moves to a field after a failed submit, the scroll to a section, the announcements to a screen reader, the services the provider takes from the container of the app, and the subscription of the guard to the real `Shell`.
+Unit-tested on the plain `net11.0` target (state, styling and the controller wiring of every view). Built in CI for Android, iOS, Mac Catalyst and Windows; not run on a device or an emulator. Not exercised without a device: the focus that moves to a field after a failed submit, the scroll to a section, the announcements to a screen reader, the services the provider takes from the container of the app, and the subscription of the guard to the real `Shell`.
