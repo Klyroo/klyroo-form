@@ -365,4 +365,24 @@ public sealed class UnsavedChangesTests : BunitContext
 
         Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier.Contains("enableNavigationPrompt", StringComparison.Ordinal));
     }
+
+    // The MAUI tests have the same two (FormShellTests): the button means the same on both.
+    [Fact]
+    public void The_reset_button_goes_back_to_the_defaults_of_a_dynamic_schema_and_to_the_model_of_a_typed_form()
+    {
+        Services.AddKlyrooForm();
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var dynamic = Render<KlyDynamicFormEngine>(p => p
+            .Add(x => x.Schema, new DynamicFormSchema { Fields = [new DynamicFieldSchema { Key = "name", DefaultValue = "Default" }] })
+            .Add(x => x.Input, new Dictionary<string, object?> { ["name"] = "Ada" }));
+        var typed = Render<KlyFormEngine<Signup>>(p => p.Add(x => x.Schema, new SignupForm().Schema).Add(x => x.Model, new Signup { Name = "Ada" }));
+
+        dynamic.Find("[data-form-field=name] input").Input("Grace");
+        dynamic.Find("[data-slot=form-action-reset]").Click();
+        typed.Find("[data-form-field=Name] input").Input("Grace");
+        typed.Find("[data-slot=form-action-reset]").Click();
+
+        Assert.Equal("Default", dynamic.Find("[data-form-field=name] input").GetAttribute("value"));
+        Assert.Equal("Ada", typed.Find("[data-form-field=Name] input").GetAttribute("value"));
+    }
 }

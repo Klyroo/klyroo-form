@@ -52,7 +52,8 @@ internal sealed class FormShellView : FormShellBase
 
         _close.Clicked += async (_, _) => await CancelAsync();
         _back.Clicked += async (_, _) => await PreviousAsync();
-        _reset.Clicked += (_, _) => Engine.ResetToSnapshot();
+        // The Reset() of the controller, as in the Blazor shell: the baseline for a typed form, the defaults of the schema for a dynamic one.
+        _reset.Clicked += (_, _) => ((IFormRuntime)Engine.Owner!).Reset();
         _cancel.Clicked += async (_, _) => await CancelAsync();
         _next.Clicked += async (_, _) => await NextAsync();
         _submit.Clicked += async (_, _) => await SubmitAsync();

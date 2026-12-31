@@ -45,7 +45,7 @@ public interface IFormRuntime
     /// <returns><c>true</c> when the form was submitted; <see cref="GetErrorEntries"/> lists the errors when it was not.</returns>
     Task<bool> SubmitAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Puts every field back to the baseline value and clears errors.</summary>
+    /// <summary>Does what the Reset button does: clears errors and touched state, goes back to the first step, and puts every field back to its baseline value in a <c>FormController&lt;TModel&gt;</c>, or to the default of the schema in a <c>DynamicFormController</c>.</summary>
     void Reset();
 
     /// <summary>Moves to the next step, after validating the current one.</summary>

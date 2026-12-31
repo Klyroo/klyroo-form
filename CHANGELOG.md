@@ -41,6 +41,7 @@ All notable changes to this project are documented in this file. The format is b
 - A static post no longer writes a one-time code back into its input. List, tab and button actions round-trip keys containing pipes and literal percent escapes.
 - Parallel validation completions use concurrent result storage. Finishing an older check cannot unregister its replacement.
 - `[Compare]` on a column of a repeatable list compares the two cells of the row. It read a field of the form with the name of the other member.
+- The Reset button of a dynamic form in Klyroo.Form.Maui does what it does in Blazor: it calls `Reset()` of the controller, which goes back to the defaults of the schema. It went back to the `Input` of the form.
 - `IFormFieldAccess.WriteValue` of a repeatable list no longer writes the passwords and one-time codes of its rows.
 - A post from static server rendering checks a choice in a row against the options of that row, whatever the order of the inputs.
 

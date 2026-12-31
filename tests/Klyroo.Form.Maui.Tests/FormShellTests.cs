@@ -106,14 +106,27 @@ public class FormShellTests
     }
 
     [Fact]
-    public void The_reset_button_puts_the_values_back_and_hides_itself()
+    public void The_reset_button_of_a_dynamic_form_goes_back_to_the_defaults_of_the_schema_as_in_blazor()
     {
-        var engine = FormKit.Engine(FormKit.Schema(FormKit.Field("name")), new Dictionary<string, object?> { ["name"] = "Ada" });
+        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "name", DefaultValue = "Default" }), new Dictionary<string, object?> { ["name"] = "Ada" });
         var input = engine.Control<FormTextControl>("name").Input;
         input.Text = "Grace";
         Assert.True(engine.ShellView!.ResetButton.IsVisible);
 
         engine.ShellView.ResetButton.SendClicked();
+
+        Assert.Equal("Default", input.Text);
+        Assert.False(engine.ShellView.ResetButton.IsVisible);
+    }
+
+    [Fact]
+    public void The_reset_button_of_a_typed_form_goes_back_to_the_model_it_was_loaded_with()
+    {
+        var engine = new KlyFormEngine<Person> { Schema = new PersonForm().Schema, Model = new Person { Name = "Ada" } };
+        var input = ((FormTextControl)engine.ShellView!.Views<FormFieldView>().First().Control!).Input;
+        input.Text = "Grace";
+
+        engine.ShellView!.ResetButton.SendClicked();
 
         Assert.Equal("Ada", input.Text);
         Assert.False(engine.ShellView.ResetButton.IsVisible);
