@@ -21,7 +21,7 @@ public class KlyFormErrorSummary : ContentView
 
     private readonly Border _box = new() { Padding = new Thickness(12), StrokeThickness = 1, IsVisible = false };
     private readonly VerticalStackLayout _stack = new() { Spacing = 6 };
-    private readonly Label _title = FormUi.NewLabel(12, KlyTheme.Resolve(KlyColor.Error).Text, FontAttributes.Bold);
+    private readonly Label _title = FormUi.NewLabel(12, KlyMauiTheme.Resolve(KlyColor.Error).Text, FontAttributes.Bold);
     private readonly VerticalStackLayout _list = new() { Spacing = 4 };
     private readonly List<(FormErrorEntry Entry, Label Label)> _lines = [];
     private FormEngine? _engine;
@@ -33,8 +33,8 @@ public class KlyFormErrorSummary : ContentView
     /// <summary>Creates an error summary.</summary>
     public KlyFormErrorSummary()
     {
-        var error = KlyTheme.Resolve(KlyColor.Error);
-        _box.SetRadius(KlyTheme.RadiusOf(1));
+        var error = KlyMauiTheme.Resolve(KlyColor.Error);
+        _box.SetRadius(KlyMauiTheme.RadiusOf(1));
         _box.SetThemeColor(BackgroundColorProperty, error.Fill.WithAlpha(0.10f));
         _box.SetStroke(error.Fill.WithAlpha(0.40f));
         SemanticProperties.SetHeadingLevel(_title, SemanticHeadingLevel.Level2);
@@ -101,7 +101,7 @@ public class KlyFormErrorSummary : ContentView
         _lines.Clear();
         foreach (var entry in entries)
         {
-            var color = KlyTheme.Resolve(KlyColor.Error).Text;
+            var color = KlyMauiTheme.Resolve(KlyColor.Error).Text;
             var line = FormUi.NewLabel(12, color);
             line.Text = Describe(engine, entry, texts);
             if (!entry.IsFormLevel)

@@ -4,7 +4,7 @@ namespace Klyroo.Form.Maui;
 /// <summary>
 /// The built-in texts of the native views of Klyroo.Form: <see cref="KlyFormEngine{TModel}"/>, <see cref="KlyFormPage{TModel}"/>, <see cref="KlyDynamicFormEngine"/>, <see cref="KlyDynamicFormPage"/>, <see cref="KlyFormProvider"/>,
 /// <see cref="KlyFormErrorSummary"/> and <see cref="KlyFormNavigationGuard"/>: button labels, accessible names, empty states, counters and the built-in validation messages. The views read <see cref="Current"/> when they are built or
-/// refreshed: the set of the UI culture of the app among <see cref="FormLocales"/> (the 12 locales of the Blazor package) until you set it. Set it once at startup (the way <c>KlyTheme.Register</c> is used)
+/// refreshed: the set of the UI culture of the app among <see cref="FormLocales"/> (the 12 locales of the Blazor package) until you set it. Set it once at startup (the way <c>KlyMauiTheme.Register</c> is used)
 /// to change a text or to pin a language. Text you put in the schema (labels, help, placeholders, <see cref="DynamicFieldSchema.RequiredMessage"/>)
 /// and the messages of your own validators are never translated.
 /// </summary>

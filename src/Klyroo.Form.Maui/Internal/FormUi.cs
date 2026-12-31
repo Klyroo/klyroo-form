@@ -196,7 +196,7 @@ internal sealed class FormIconButton : Border
         HorizontalOptions = LayoutOptions.End;
         VerticalOptions = LayoutOptions.Center;
         BackgroundColor = Colors.Transparent;
-        _icon = new KlyIcon { Name = iconName, Size = iconSize, IconColor = color ?? KlyTheme.TextMuted, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, InputTransparent = true };
+        _icon = new KlyIcon { Name = iconName, Size = iconSize, IconColor = color ?? KlyMauiTheme.TextMuted, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, InputTransparent = true };
         Content = _icon;
         SemanticProperties.SetDescription(this, description);
         FormUi.Tap(this, SendClicked);

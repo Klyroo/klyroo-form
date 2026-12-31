@@ -40,7 +40,7 @@ internal abstract class FormControl
         Inner = inner;
         if (Slot.Field.Clearable && CanClear)
         {
-            _clear = new FormIconButton(KlyIconNames.Close, FormTexts.Current.Clear, KlyTheme.TextMuted) { IsVisible = false, VerticalOptions = LayoutOptions.Start };
+            _clear = new FormIconButton(KlyIconNames.Close, FormTexts.Current.Clear, KlyMauiTheme.TextMuted) { IsVisible = false, VerticalOptions = LayoutOptions.Start };
             _clear.Clicked += (_, _) => Slot.Commit(Cleared);
             var grid = new Grid { ColumnSpacing = 4, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
             grid.Add(inner, 0);

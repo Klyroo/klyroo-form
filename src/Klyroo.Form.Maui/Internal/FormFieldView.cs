@@ -14,8 +14,8 @@ internal sealed class FormFieldView : FormNodeView
     // what is below the field (a button tapped as the field is left would move under the finger).
     private readonly HorizontalStackLayout _pending = new() { Spacing = 8, IsVisible = false, Opacity = 0 };
     private readonly ActivityIndicator _spinner = new() { WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center };
-    private readonly Label _pendingText = FormUi.NewLabel(12, KlyTheme.TextMuted);
-    private readonly Label _disabledReason = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _pendingText = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
+    private readonly Label _disabledReason = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Link, Size = KlySize.Xs, HorizontalOptions = LayoutOptions.End, IsVisible = false };
     private readonly Grid? _create;
     private readonly KlyInput? _createInput;
@@ -163,16 +163,16 @@ internal sealed class FormFieldView : FormNodeView
 internal sealed class FormArrayView : FormNodeView
 {
     private readonly KlyCard _card = new() { Padding = new Thickness(14) };
-    private readonly Label _label = FormUi.NewLabel(14, KlyTheme.TextHighlighted, FontAttributes.Bold);
-    private readonly Label _hint = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _label = FormUi.NewLabel(14, KlyMauiTheme.TextHighlighted, FontAttributes.Bold);
+    private readonly Label _hint = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Link, Size = KlySize.Xs, IsVisible = false };
     private readonly KlyButton _add = new() { Variant = KlyButtonVariant.Soft, Color = KlyColor.Neutral, Size = KlySize.Sm };
-    private readonly Label _description = FormUi.NewLabel(12, KlyTheme.TextMuted);
-    private readonly Label _empty = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
+    private readonly Label _empty = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly VerticalStackLayout _rows = new() { Spacing = 8 };
-    private readonly Label _disabledReason = FormUi.NewLabel(12, KlyTheme.TextMuted);
-    private readonly Label _help = FormUi.NewLabel(12, KlyTheme.TextMuted);
-    private readonly Label _error = FormUi.NewLabel(12, KlyTheme.Resolve(KlyColor.Error).Text, FontAttributes.Bold);
+    private readonly Label _disabledReason = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
+    private readonly Label _help = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
+    private readonly Label _error = FormUi.NewLabel(12, KlyMauiTheme.Resolve(KlyColor.Error).Text, FontAttributes.Bold);
     private readonly List<RowView> _items = [];
     private IReadOnlyList<FieldNode> _cells = [];
     private int _count = -1;
@@ -225,7 +225,7 @@ internal sealed class FormArrayView : FormNodeView
 
         _label.FormattedText = null;
         _label.Text = (field.Label ?? field.Key) + (required ? " *" : "");
-        _card.SetStroke(error is null ? KlyTheme.Border : KlyTheme.Resolve(KlyColor.Error).Fill);
+        _card.SetStroke(error is null ? KlyMauiTheme.Border : KlyMauiTheme.Resolve(KlyColor.Error).Fill);
         _reset.Text = texts.Reset;
         _reset.IsVisible = field.DirtyCheck && engine.IsFieldDirty(field.Key);
         _add.Text = "+ " + (field.AddItemLabel ?? texts.AddItem);
@@ -283,14 +283,14 @@ internal sealed class FormArrayView : FormNodeView
             }
             grid.SetItems(placed);
 
-            var remove = new FormIconButton(KlyIconNames.Close, FormTexts.Current.RemoveItem(index + 1), KlyTheme.Resolve(KlyColor.Error).Text) { VerticalOptions = LayoutOptions.Start };
+            var remove = new FormIconButton(KlyIconNames.Close, FormTexts.Current.RemoveItem(index + 1), KlyMauiTheme.Resolve(KlyColor.Error).Text) { VerticalOptions = LayoutOptions.Start };
             remove.Clicked += (_, _) => engine.RemoveArrayItem(field.Key, index);
             var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(8), ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
             row.Add(grid, 0);
             row.Add(remove, 1);
             var frame = new Border { StrokeThickness = 1, Content = row };
-            frame.SetRadius(KlyTheme.RadiusOf(1));
-            frame.SetStroke(KlyTheme.Border);
+            frame.SetRadius(KlyMauiTheme.RadiusOf(1));
+            frame.SetStroke(KlyMauiTheme.Border);
             _rows.Add(frame);
             _items.Add(new RowView(index, row, views, remove));
         }

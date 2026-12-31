@@ -151,7 +151,7 @@ internal sealed class FormDateRangeControl : FormControl
         _end.AccessibleName = texts.EndDate;
         _start.ValueChanged += (_, _) => Changed();
         _end.ValueChanged += (_, _) => Changed();
-        var dash = FormUi.NewLabel(14, KlyTheme.TextMuted);
+        var dash = FormUi.NewLabel(14, KlyMauiTheme.TextMuted);
         dash.Text = "–";
         dash.VerticalOptions = LayoutOptions.Center;
         var row = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };

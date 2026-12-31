@@ -5,13 +5,13 @@ namespace Klyroo.Form.Maui;
 /// </summary>
 internal sealed class FormShellView : FormShellBase
 {
-    private readonly Label _eyebrow = FormUi.NewLabel(11, KlyTheme.Resolve(KlyColor.Primary).Text, FontAttributes.Bold);
-    private readonly Label _title = FormUi.NewLabel(16, KlyTheme.TextHighlighted, FontAttributes.Bold);
-    private readonly Label _description = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _eyebrow = FormUi.NewLabel(11, KlyMauiTheme.Resolve(KlyColor.Primary).Text, FontAttributes.Bold);
+    private readonly Label _title = FormUi.NewLabel(16, KlyMauiTheme.TextHighlighted, FontAttributes.Bold);
+    private readonly Label _description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly FormIconButton _close = new(KlyIconNames.Close, "Close form") { IsVisible = false, VerticalOptions = LayoutOptions.Start };
     private readonly VerticalStackLayout _header = new() { Spacing = 12 };
     private readonly KlyStepper _stepper = new() { Size = KlySize.Sm };
-    private readonly Label _stepDescription = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _stepDescription = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly FormNodeGrid _fields;
     private readonly KlyButton _back = new() { Variant = KlyButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
     private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Ghost, Color = KlyColor.Neutral, IsVisible = false };
@@ -47,8 +47,8 @@ internal sealed class FormShellView : FormShellBase
         top.Add(_close, 1);
         _header.Add(top);
         _header.Add(_stepper);
-        _headerLine.SetThemeColor(BackgroundColorProperty, KlyTheme.Border);
-        _footerLine.SetThemeColor(BackgroundColorProperty, KlyTheme.Border);
+        _headerLine.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Border);
+        _footerLine.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Border);
 
         _close.Clicked += async (_, _) => await CancelAsync();
         _back.Clicked += async (_, _) => await PreviousAsync();

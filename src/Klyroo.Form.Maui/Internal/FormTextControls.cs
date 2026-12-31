@@ -100,8 +100,8 @@ internal sealed class FormPasswordControl : FormControl
             SemanticProperties.SetDescription(_requirements, FormTexts.Current.PasswordRequirements);
             foreach (var requirement in requirements)
             {
-                var mark = FormUi.NewLabel(11, KlyTheme.TextMuted);
-                var text = FormUi.NewLabel(11, KlyTheme.TextMuted);
+                var mark = FormUi.NewLabel(11, KlyMauiTheme.TextMuted);
+                var text = FormUi.NewLabel(11, KlyMauiTheme.TextMuted);
                 text.Text = requirement.Label;
                 var line = new HorizontalStackLayout { Spacing = 6, Children = { mark, text } };
                 SemanticProperties.SetDescription(line, requirement.Label);
@@ -136,7 +136,7 @@ internal sealed class FormPasswordControl : FormControl
         {
             var met = requirement.Validate(text);
             mark.Text = met ? "✓" : "○";
-            var color = met ? KlyTheme.Resolve(KlyColor.Success).Text : KlyTheme.TextMuted;
+            var color = met ? KlyMauiTheme.Resolve(KlyColor.Success).Text : KlyMauiTheme.TextMuted;
             mark.SetThemeColor(Label.TextColorProperty, color);
             label.SetThemeColor(Label.TextColorProperty, color);
             SemanticProperties.SetDescription(line, $"{requirement.Label} {(met ? texts.RequirementMet : texts.RequirementNotMet)}");
@@ -195,7 +195,7 @@ internal sealed class FormNumberControl : FormControl
 internal sealed class FormSliderControl : FormControl
 {
     private readonly KlySlider _slider = new();
-    private readonly Label _value = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _value = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
 
     public FormSliderControl(FormSlot slot)
         : base(slot)

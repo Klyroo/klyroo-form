@@ -308,7 +308,7 @@ internal sealed class FormFullscreen : Border
         StrokeThickness = 0;
         HorizontalOptions = LayoutOptions.Fill;
         VerticalOptions = LayoutOptions.Fill;
-        this.SetThemeColor(BackgroundColorProperty, KlyTheme.Background);
+        this.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Background);
         body.HorizontalOptions = LayoutOptions.Fill;
         var column = new Grid { MaximumWidthRequest = 768, HorizontalOptions = LayoutOptions.Center, Padding = new Thickness(16) };
         FormUi.Detach(body);
