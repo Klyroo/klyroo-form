@@ -47,6 +47,29 @@ public sealed class AsyncValidationTests : BunitContext
 
     private static DynamicFormController Form(params DynamicFieldSchema[] fields) => new(new DynamicFormSchema { FormKey = "a", Fields = fields });
 
+    [Fact]
+    public async Task Concurrent_field_completions_keep_each_validation_result()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fields = Enumerable.Range(0, 64).Select(i => new DynamicFieldSchema
+        {
+            Key = $"field{i}",
+            AsyncValidators = [new DynamicAsyncValidatorRule("check", async (_, _, ct) =>
+            {
+                await release.Task.WaitAsync(ct).ConfigureAwait(false);
+                return $"error{i}";
+            })],
+        }).ToArray();
+        var form = Form(fields);
+        foreach (var field in fields) form.SetValue(field.Key, "value");
+        var validation = form.ValidateAsync(cancellationToken: Xunit.TestContext.Current.CancellationToken);
+        Assert.All(fields, field => Assert.True(form.IsValidating(field.Key)));
+        release.SetResult();
+        Assert.False(await validation);
+        Assert.False(form.HasPendingValidation);
+        for (var i = 0; i < fields.Length; i++) Assert.Equal($"error{i}", form.GetError(fields[i].Key));
+    }
+
     private static async Task Until(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(5);

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 
 namespace Klyroo.Form;
@@ -6,16 +7,16 @@ internal sealed partial class FormEngine : IDisposable
 {
     private readonly Dictionary<string, object?> _state = new(StringComparer.Ordinal);
     private readonly Dictionary<string, object?> _initialSnapshot = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _validationErrors = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string> _validationErrors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Message, bool Blocking)> _customErrors = new(StringComparer.Ordinal);
     private readonly HashSet<string> _touchedPaths = new(StringComparer.Ordinal);
     private readonly Dictionary<CellKey, string> _cellErrors = [];
     private readonly HashSet<CellKey> _touchedCells = [];
     private readonly Dictionary<string, List<FormOptionItem>> _createdOptions = new(StringComparer.Ordinal);
     private bool _navigating;
-    private readonly Dictionary<string, AsyncResult> _asyncResults = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, CancellationTokenSource> _pendingValidations = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, BackgroundRun> _backgroundRuns = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, AsyncResult> _asyncResults = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _pendingValidations = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, BackgroundRun> _backgroundRuns = new(StringComparer.Ordinal);
 
     private readonly record struct CellKey(string Array, int Row, string Child)
     {
@@ -301,7 +302,7 @@ internal sealed partial class FormEngine : IDisposable
 
         if (field?.Trigger == FormValidationTrigger.Submit)
         {
-            _validationErrors.Remove(path);
+            _validationErrors.TryRemove(path, out _);
         }
         else if (_touchedPaths.Contains(path) && field is not null)
         {
@@ -337,12 +338,12 @@ internal sealed partial class FormEngine : IDisposable
         _initialSnapshot.TryGetValue(path, out var init);
         var restored = CloneValue(init);
         _state[path] = restored;
-        _validationErrors.Remove(path);
+        _validationErrors.TryRemove(path, out _);
         _customErrors.Remove(path);
         _touchedPaths.Remove(path);
         RemoveCellState(path);
         CancelPendingValidation(path);
-        _asyncResults.Remove(path);
+        _asyncResults.TryRemove(path, out _);
         if (!ValuesEqual(before, restored))
         {
             FindField(path)?.Watch?.Invoke(restored, this);
@@ -381,7 +382,7 @@ internal sealed partial class FormEngine : IDisposable
         else
         {
             _customErrors.Remove(path);
-            _validationErrors.Remove(path);
+            _validationErrors.TryRemove(path, out _);
             foreach (var cell in _cellErrors.Keys.Where(c => c.Array == path).ToList())
             {
                 _cellErrors.Remove(cell);
@@ -582,7 +583,7 @@ internal sealed partial class FormEngine : IDisposable
         var activeKeys = active.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var key in _validationErrors.Keys.Where(k => !activeKeys.Contains(k)).ToList())
         {
-            _validationErrors.Remove(key);
+            _validationErrors.TryRemove(key, out _);
         }
         foreach (var cell in _cellErrors.Keys.Where(c => !activeKeys.Contains(c.Array)).ToList())
         {
@@ -618,14 +619,14 @@ internal sealed partial class FormEngine : IDisposable
 
     private void ValidateField(FieldNode field)
     {
-        _validationErrors.Remove(field.Key);
+        _validationErrors.TryRemove(field.Key, out _);
         if (!ActiveFields.Contains(field)) return;
         ValidateFieldCore(field);
     }
 
     private void ValidateFieldCore(FieldNode field)
     {
-        _validationErrors.Remove(field.Key);
+        _validationErrors.TryRemove(field.Key, out _);
         if (CheckValue(field, GetValue(field.Key)) is { } error)
         {
             _validationErrors[field.Key] = error;
@@ -723,7 +724,7 @@ internal sealed partial class FormEngine : IDisposable
     {
         if (arrayField.Trigger == FormValidationTrigger.Submit)
         {
-            _validationErrors.Remove(arrayField.Key);
+            _validationErrors.TryRemove(arrayField.Key, out _);
         }
         else if (_touchedPaths.Contains(arrayField.Key))
         {

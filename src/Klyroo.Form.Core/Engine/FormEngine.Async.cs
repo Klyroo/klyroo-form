@@ -182,10 +182,8 @@ internal sealed partial class FormEngine
         finally
         {
             outcome?.TrySetResult(null);
-            if (_pendingValidations.TryGetValue(field.Key, out var current) && ReferenceEquals(current, cts))
-            {
-                _pendingValidations.Remove(field.Key);
-            }
+            // A replacement may already be validating the same field.
+            _pendingValidations.TryRemove(new KeyValuePair<string, CancellationTokenSource>(field.Key, cts));
             Changed?.Invoke();
         }
     }
@@ -202,7 +200,7 @@ internal sealed partial class FormEngine
         {
             return;
         }
-        _pendingValidations.Remove(field.Key, out var previous);
+        _pendingValidations.TryRemove(field.Key, out var previous);
         CancellationTokenSource? cts = null;
         BackgroundRun? run = null;
         object? value = null;
@@ -217,7 +215,7 @@ internal sealed partial class FormEngine
                 _backgroundRuns[field.Key] = run;
             }
         }
-        previous?.Cancel();
+        CancelRun(previous);
         if (cts is not null && run is not null)
         {
             _ = RunInBackgroundAsync(field, value, cts, run);
@@ -259,20 +257,26 @@ internal sealed partial class FormEngine
         finally
         {
             run.Outcome.TrySetResult(null);
-            var current = _pendingValidations.TryGetValue(field.Key, out var registered) && ReferenceEquals(registered, cts);
-            if (current) _pendingValidations.Remove(field.Key);
-            if (_backgroundRuns.TryGetValue(field.Key, out var latest) && ReferenceEquals(latest, run)) _backgroundRuns.Remove(field.Key);
+            var current = _pendingValidations.TryRemove(new KeyValuePair<string, CancellationTokenSource>(field.Key, cts));
+            _backgroundRuns.TryRemove(new KeyValuePair<string, BackgroundRun>(field.Key, run));
             cts.Dispose();
             run.DoneSource.TrySetResult();
             if (current || finished) Changed?.Invoke();
         }
     }
 
+    private static void CancelRun(CancellationTokenSource? source)
+    {
+        // The worker can finish and dispose its source after removal and before cancellation.
+        try { source?.Cancel(); }
+        catch (ObjectDisposedException) when (source is not null) { }
+    }
+
     private void CancelPendingValidation(string key)
     {
-        if (_pendingValidations.Remove(key, out var cts))
+        if (_pendingValidations.TryRemove(key, out var cts))
         {
-            cts.Cancel();
+            CancelRun(cts);
         }
         AsyncCheckChanged?.Invoke(key, null);
     }

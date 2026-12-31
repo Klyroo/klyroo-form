@@ -6,6 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Fixed
+
+- A static post no longer writes a one-time code back into its input. List, tab and button actions round-trip keys containing pipes and literal percent escapes.
+- Parallel validation completions use concurrent result storage. Finishing an older check cannot unregister its replacement.
+
 ### Added
 
 - A versioning policy, [Versioning and migration](https://github.com/Klyroo/klyroo-stack/blob/main/docs/versioning.md): what the version number promises from `1.0.0`, how an API is removed, and what to change when you upgrade.
