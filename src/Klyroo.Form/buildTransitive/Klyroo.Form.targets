@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    An app that compiles Tailwind generates the classes of the form with its own, in one stylesheet, and does not load klyroo-form.css: a second sheet
+    after the compiled one repeats base utilities and can override its responsive and dark variants.
+
+    With <KlyrooTailwind>true</KlyrooTailwind> nothing else is needed: this file copies the list of classes (one @source inline(...)) to
+    obj/klyroo/klyroo-form.theme.css, and the Tailwind entry that Klyroo.UI generates imports it. With another Tailwind build, import it after the Klyroo theme:
+
+      @import "tailwindcss";
+      @import "../obj/klyroo/klyroo.theme.css";
+      @import "../obj/klyroo/klyroo-form.theme.css";
+
+    An app that does not compile Tailwind loads klyroo-form.css after klyroo.css and ignores the copy.
+  -->
+  <ItemGroup>
+    <KlyrooTailwindTheme Include="klyroo-form.theme.css" />
+  </ItemGroup>
+
+  <Target Name="KlyrooFormCopyTailwindTheme" BeforeTargets="BeforeBuild">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)../staticwebassets/klyroo-form.theme.css"
+          DestinationFolder="$([MSBuild]::NormalizeDirectory($(MSBuildProjectDirectory), $(BaseIntermediateOutputPath), klyroo))"
+          SkipUnchangedFiles="true" />
+  </Target>
+</Project>

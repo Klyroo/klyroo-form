@@ -4,10 +4,12 @@
     <RootNamespace>Klyroo.Form</RootNamespace>
     <PackageId>Klyroo.Form</PackageId>
     <PackageTags>klyroo;blazor;forms;form-builder;wizard;validation;maui</PackageTags>
-    <Description>Klyroo Form for Blazor Web &amp; .NET MAUI Hybrid: KlyDynamicFormEngine, KlyDynamicFormPage, KlyFormProvider.</Description>
+    <Description>Klyroo Form for Blazor Web and .NET MAUI Hybrid: typed and runtime form schemas, conditions, synchronous and asynchronous rules, wizards, repeatable lists, dirty tracking, drawers and modals, and forms that post without JavaScript.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);BL0007</NoWarn>
     <IsTrimmable>true</IsTrimmable>
+    <!-- buildTransitive/Klyroo.Form.targets is ours. The generated buildTransitive/Klyroo.Form.props must stay: it gives the static web assets to an app that reaches the package through another one (Klyroo.Stack). -->
+    <StaticWebAssetsDisableProjectBuildTransitiveTargetsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitiveTargetsFileGeneration>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Klyroo.Form.Core\Klyroo.Form.Core.csproj" />
@@ -25,5 +27,9 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Klyroo.Form.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- NuGet imports buildTransitive/<PackageId>.targets in every project that references the package, directly or not. -->
+    <None Include="buildTransitive/Klyroo.Form.targets" Pack="true" PackagePath="buildTransitive/" />
   </ItemGroup>
 </Project>

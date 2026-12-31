@@ -44,7 +44,7 @@ The theme tokens (`--klyroo-*`) come from Klyroo.UI, and the form's own classes 
 <link rel="stylesheet" href="@Assets["_content/Klyroo.Form/klyroo-form.css"]" />
 ```
 
-The form relies on Klyroo.UI tokens for color, border and radius, so with only `klyroo-form.css` the colors resolve to nothing. The Klyroo.UI [repository](https://github.com/klyroo/klyroo-ui) describes its other styling modes, including Tailwind compiled by your app; this package ships its classes as the precompiled `klyroo-form.css` and this documentation does not cover mixing it with your own Tailwind build.
+The form relies on Klyroo.UI tokens for color, border and radius, so with only `klyroo-form.css` the colors resolve to nothing. An app that compiles Tailwind loads its own stylesheet in place of the three: see [If your app compiles Tailwind](getting-started.md#if-your-app-compiles-tailwind).
 
 ## .NET MAUI Blazor Hybrid
 
