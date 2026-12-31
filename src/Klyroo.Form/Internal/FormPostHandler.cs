@@ -77,7 +77,10 @@ internal static class FormPostHandler
     // Runs the action of a list (add|list, remove|list|row), a tab (tab|tabs|tab) or a button field (button|key). False for any other action.
     public static async Task<bool> RunFieldActionAsync(FormEngine form, string action)
     {
-        var parts = action.Split('|');
+        var parts = action.Split('|', 4);
+        // Split before decoding so a literal pipe in a field or tab key stays in that key.
+        if (parts.Length > 1) parts[1] = Uri.UnescapeDataString(parts[1]);
+        if (parts.Length == 3 && parts[0] == "tab") parts[2] = Uri.UnescapeDataString(parts[2]);
         switch (parts[0])
         {
             case "add" when parts.Length == 2 && Find(form, parts[1]) is { Kind: FormFieldKind.ArrayList or FormFieldKind.ArrayTable } list:

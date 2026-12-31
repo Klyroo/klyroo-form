@@ -164,7 +164,7 @@ internal sealed class FormButtonView : FormNodeView
     public FormButtonView(FormContext context, FieldNode node)
         : base(context, node)
     {
-        _button = new KlyButton { Text = node.Label ?? node.Key, Variant = ButtonVariant.Outline, Color = KlyColor.Neutral, HorizontalOptions = LayoutOptions.Start, AutomationId = FormUi.Id(context.Engine, node.Key) };
+        _button = new KlyButton { Text = node.Label ?? node.Key, Variant = KlyButtonVariant.Outline, Color = KlyColor.Neutral, HorizontalOptions = LayoutOptions.Start, AutomationId = FormUi.Id(context.Engine, node.Key) };
         _button.Clicked += async (_, _) => await ClickAsync();
         var help = FormUi.NewLabel(12, KlyTheme.TextMuted);
         FormUi.Show(help, node.Help);

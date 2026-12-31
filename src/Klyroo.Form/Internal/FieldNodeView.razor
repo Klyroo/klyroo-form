@@ -137,7 +137,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                             aria-describedby="@(string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help")"
                             data-slot="form-button"
                             @onclick="@(() => OnButtonClickAsync(form, field))"
-                            @attributes="@PostAction($"button|{field.Key}")">
+                            @attributes="@PostAction($"button|{Uri.EscapeDataString(field.Key)}")">
                         @(field.Label ?? field.Key)
                     </button>
                     @if (!string.IsNullOrEmpty(field.Help))
@@ -404,7 +404,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                             class="rounded-(--klyroo-radius) px-3 py-1 text-xs font-semibold @(isSelected ? "bg-(--klyroo-bg-muted) text-(--klyroo-text-highlighted)" : "text-(--klyroo-text-muted) hover:text-(--klyroo-text)")"
                             data-slot="form-tab-trigger" data-tab="@tab.Key"
                             @onclick="@(() => Ui.ActiveTabs[field.Key] = tabKey)"
-                            @attributes="@PostAction($"tab|{field.Key}|{tab.Key}")">
+                            @attributes="@PostAction($"tab|{Uri.EscapeDataString(field.Key)}|{Uri.EscapeDataString(tab.Key)}")">
                         @tab.Label
                     </button>
                 }
@@ -499,7 +499,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                             aria-describedby="@describedBy"
                             data-slot="form-array-add"
                             @onclick="@(() => form.AddArrayItem(field))"
-                            @attributes="@PostAction($"add|{field.Key}")">
+                            @attributes="@PostAction($"add|{Uri.EscapeDataString(field.Key)}")">
                         + @(field.AddItemLabel ?? Texts.AddItem)
                     </button>
                 </div>
@@ -606,7 +606,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                                     disabled="@disabled"
                                     data-slot="form-array-remove"
                                     @onclick="@(() => RemoveRow(form, field, idx))"
-                                    @attributes="@PostAction($"remove|{field.Key}|{idx}")">
+                                    @attributes="@PostAction($"remove|{Uri.EscapeDataString(field.Key)}|{idx}")">
                                 ✕
                             </button>
                         </div>
@@ -948,7 +948,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                            disabled="@b.Disabled"
                            maxlength="@(hasLength ? field.MaxLength : null)"
                            placeholder="@(isColor ? null : field.Placeholder)"
-                           value="@strVal"
+                           value="@(field.Kind == FormFieldKind.OneTimeCode && b.Name is not null ? null : strVal)"
                            aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
                            class="@(isColor ? InputClass(b.Error, "w-16 cursor-pointer p-1") : InputClass(b.Error))"
                            data-slot="@b.Slot"

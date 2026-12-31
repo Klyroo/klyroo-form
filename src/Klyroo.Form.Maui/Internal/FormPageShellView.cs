@@ -172,7 +172,7 @@ internal sealed class FormPageShellView : FormShellBase
             _owner = owner;
             _section = section;
             Fields = new FormNodeGrid(owner.Context);
-            Reset = new KlyButton { Variant = ButtonVariant.Ghost, Size = KlySize.Xs, VerticalOptions = LayoutOptions.Start, IsVisible = false };
+            Reset = new KlyButton { Variant = KlyButtonVariant.Ghost, Size = KlySize.Xs, VerticalOptions = LayoutOptions.Start, IsVisible = false };
             Reset.Clicked += (_, _) => owner.Engine.ResetSection(section.Key);
             _title.Text = section.Label;
             SemanticProperties.SetHeadingLevel(_title, SemanticHeadingLevel.Level2);

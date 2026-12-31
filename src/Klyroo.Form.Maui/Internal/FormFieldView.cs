@@ -16,7 +16,7 @@ internal sealed class FormFieldView : FormNodeView
     private readonly ActivityIndicator _spinner = new() { WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center };
     private readonly Label _pendingText = FormUi.NewLabel(12, KlyTheme.TextMuted);
     private readonly Label _disabledReason = FormUi.NewLabel(12, KlyTheme.TextMuted);
-    private readonly KlyButton _reset = new() { Variant = ButtonVariant.Link, Size = KlySize.Xs, HorizontalOptions = LayoutOptions.End, IsVisible = false };
+    private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Link, Size = KlySize.Xs, HorizontalOptions = LayoutOptions.End, IsVisible = false };
     private readonly Grid? _create;
     private readonly KlyInput? _createInput;
     private readonly KlyButton? _createButton;
@@ -51,7 +51,7 @@ internal sealed class FormFieldView : FormNodeView
             if (node.OnCreateOption is not null && node.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete)
             {
                 _createInput = new KlyInput { ReturnType = ReturnType.Done };
-                _createButton = new KlyButton { Variant = ButtonVariant.Soft, Color = KlyColor.Neutral, VerticalOptions = LayoutOptions.Center };
+                _createButton = new KlyButton { Variant = KlyButtonVariant.Soft, Color = KlyColor.Neutral, VerticalOptions = LayoutOptions.Center };
                 _create = new Grid { ColumnSpacing = 6, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
                 _create.Add(_createInput, 0);
                 _create.Add(_createButton, 1);
@@ -165,8 +165,8 @@ internal sealed class FormArrayView : FormNodeView
     private readonly KlyCard _card = new() { Padding = new Thickness(14) };
     private readonly Label _label = FormUi.NewLabel(14, KlyTheme.TextHighlighted, FontAttributes.Bold);
     private readonly Label _hint = FormUi.NewLabel(12, KlyTheme.TextMuted);
-    private readonly KlyButton _reset = new() { Variant = ButtonVariant.Link, Size = KlySize.Xs, IsVisible = false };
-    private readonly KlyButton _add = new() { Variant = ButtonVariant.Soft, Color = KlyColor.Neutral, Size = KlySize.Sm };
+    private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Link, Size = KlySize.Xs, IsVisible = false };
+    private readonly KlyButton _add = new() { Variant = KlyButtonVariant.Soft, Color = KlyColor.Neutral, Size = KlySize.Sm };
     private readonly Label _description = FormUi.NewLabel(12, KlyTheme.TextMuted);
     private readonly Label _empty = FormUi.NewLabel(12, KlyTheme.TextMuted);
     private readonly VerticalStackLayout _rows = new() { Spacing = 8 };

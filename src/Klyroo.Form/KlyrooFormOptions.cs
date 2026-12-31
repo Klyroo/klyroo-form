@@ -9,8 +9,10 @@ namespace Klyroo.Form;
 /// (<see cref="KlyrooOptions.Extension{T}"/>). Configure it with <c>services.AddKlyrooForm(f =&gt; ...)</c>, in code shared by the
 /// server and the WebAssembly client.
 /// </summary>
-public sealed class KlyrooFormOptions
+public sealed class KlyrooFormOptions : Klyroo.UI.Theming.IKlyThemeExtension
 {
+    IEnumerable<Klyroo.UI.Theming.ComponentTheme> Klyroo.UI.Theming.IKlyThemeExtension.AllThemes => [];
+
     /// <summary>Creates the options with the built-in texts of <see cref="FormLocales"/>.</summary>
     public KlyrooFormOptions() { }
 

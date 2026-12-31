@@ -13,9 +13,9 @@ internal sealed class FormShellView : FormShellBase
     private readonly KlyStepper _stepper = new() { Size = KlySize.Sm };
     private readonly Label _stepDescription = FormUi.NewLabel(12, KlyTheme.TextMuted);
     private readonly FormNodeGrid _fields;
-    private readonly KlyButton _back = new() { Variant = ButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
-    private readonly KlyButton _reset = new() { Variant = ButtonVariant.Ghost, Color = KlyColor.Neutral, IsVisible = false };
-    private readonly KlyButton _cancel = new() { Variant = ButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
+    private readonly KlyButton _back = new() { Variant = KlyButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
+    private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Ghost, Color = KlyColor.Neutral, IsVisible = false };
+    private readonly KlyButton _cancel = new() { Variant = KlyButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
     private readonly KlyButton _next = new() { IsVisible = false };
     private readonly KlyButton _submit = new();
     private readonly Border _headerLine = new() { HeightRequest = 1, StrokeThickness = 0 };

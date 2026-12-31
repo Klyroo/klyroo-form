@@ -126,6 +126,23 @@ public sealed class StaticPostMarkupTests : BunitContext
     }
 
     [Fact]
+    public async Task Posted_list_actions_round_trip_literal_pipes_and_percent_sequences()
+    {
+        SetRendererInfo(new RendererInfo("Static", false));
+        const string key = "a|b%7C";
+        var form = new DynamicFormController(new DynamicFormSchema
+        {
+            FormKey = "order",
+            Fields = [new DynamicFieldSchema { Key = key, Kind = FormFieldKind.ArrayList, Fields = [new DynamicFieldSchema { Key = "sku" }] }],
+        });
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Form, form).Add(x => x.FormName, "order"));
+        var action = cut.Find("[data-slot=form-array-add]").GetAttribute("value")!;
+        Assert.Equal("add|a%7Cb%257C", action);
+        Assert.True(await Internal.FormPostHandler.RunFieldActionAsync(form.Engine, action));
+        Assert.Single(form.Engine.GetArrayItems(key));
+    }
+
+    [Fact]
     public void Script_only_parts_are_left_out_and_passwords_are_not_written()
     {
         SetRendererInfo(new RendererInfo("Static", false));
@@ -135,13 +152,15 @@ public sealed class StaticPostMarkupTests : BunitContext
             Fields =
             [
                 new DynamicFieldSchema { Key = "password", Kind = FormFieldKind.Password, Clearable = true },
+                new DynamicFieldSchema { Key = "otp", Kind = FormFieldKind.OneTimeCode },
                 new DynamicFieldSchema { Key = "tags", Kind = FormFieldKind.Tag },
                 new DynamicFieldSchema { Key = "doc", Kind = FormFieldKind.File },
                 new DynamicFieldSchema { Key = "stars", Kind = FormFieldKind.Rating },
             ],
-        }, new Dictionary<string, object?> { ["password"] = "hunter2", ["tags"] = new List<string> { "a", "b" } });
+        }, new Dictionary<string, object?> { ["password"] = "hunter2", ["otp"] = "481632", ["tags"] = new List<string> { "a", "b" } });
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Form, form).Add(x => x.FormName, "secret"));
 
+        Assert.DoesNotContain("481632", cut.Markup);
         Assert.Null(cut.Find("[name='kf[password]']").GetAttribute("value"));
         Assert.Empty(cut.FindAll("[data-slot=form-password-toggle]"));
         Assert.Empty(cut.FindAll("[data-slot=form-control-clear]"));

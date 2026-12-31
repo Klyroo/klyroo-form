@@ -68,7 +68,7 @@ internal sealed class FormTextareaControl : FormControl
 internal sealed class FormPasswordControl : FormControl
 {
     private readonly KlyInput _input = new() { IsPassword = true, ReturnType = ReturnType.Done };
-    private readonly KlyButton _toggle = new() { Variant = ButtonVariant.Ghost, Color = KlyColor.Neutral, Size = KlySize.Xs, VerticalOptions = LayoutOptions.Center };
+    private readonly KlyButton _toggle = new() { Variant = KlyButtonVariant.Ghost, Color = KlyColor.Neutral, Size = KlySize.Xs, VerticalOptions = LayoutOptions.Center };
     private readonly VerticalStackLayout _requirements = new() { Spacing = 2, IsVisible = false };
     private readonly List<(FormPasswordRequirement Requirement, Label Mark, Label Text, View Line)> _rows = [];
     private bool _revealed;
