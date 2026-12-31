@@ -212,6 +212,32 @@ public sealed class AccessibilityTests : BunitContext
     });
 
     [Fact]
+    public async Task Only_the_open_tab_is_in_the_tab_order_once_the_script_handles_the_arrows()
+    {
+        _module.Setup<bool>("enableTabKeys").SetResult(true);
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, TabbedForm()));
+
+        cut.WaitForAssertion(() => Assert.Equal("0", cut.Find("[data-tab=general]").GetAttribute("tabindex")));
+        Assert.Equal("-1", cut.Find("[data-tab=contact]").GetAttribute("tabindex"));
+
+        await cut.Find("[data-tab=contact]").ClickAsync(new());
+
+        Assert.Equal("-1", cut.Find("[data-tab=general]").GetAttribute("tabindex"));
+        Assert.Equal("0", cut.Find("[data-tab=contact]").GetAttribute("tabindex"));
+        Assert.Single(_module.Invocations, i => i.Identifier == "enableTabKeys");
+    }
+
+    [Fact]
+    public void Every_tab_stays_in_the_tab_order_when_the_script_does_not_answer()
+    {
+        _module.Setup<bool>("enableTabKeys").SetException(new InvalidOperationException("no script"));
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, TabbedForm()));
+
+        cut.WaitForAssertion(() => Assert.Single(_module.Invocations, i => i.Identifier == "enableTabKeys"));
+        Assert.All(cut.FindAll("[role=tab]"), tab => Assert.False(tab.HasAttribute("tabindex")));
+    }
+
+    [Fact]
     public async Task Failed_submit_selects_the_tab_of_the_first_invalid_field_before_focusing_it()
     {
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, TabbedForm()));

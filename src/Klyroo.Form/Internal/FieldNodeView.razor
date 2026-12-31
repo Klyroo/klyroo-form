@@ -401,6 +401,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                     var tabKey = tab.Key;
                     <button type="button" role="tab" id="@(FormLayout.Id(form, $"{field.Key}-tab-{tab.Key}"))"
                             aria-selected="@(isSelected ? "true" : "false")" aria-controls="@panelId"
+                            tabindex="@(_tabKeys ? (isSelected ? "0" : "-1") : null)"
                             class="rounded-(--klyroo-radius) px-3 py-1 text-xs font-semibold @(isSelected ? "bg-(--klyroo-bg-muted) text-(--klyroo-text-highlighted)" : "text-(--klyroo-text-muted) hover:text-(--klyroo-text)")"
                             data-slot="form-tab-trigger" data-tab="@tab.Key"
                             @onclick="@(() => Ui.ActiveTabs[field.Key] = tabKey)"
@@ -427,6 +428,10 @@ else if (Engine is not null && Node is { } hidden && Posts)
     private FormJs? _js;
     private string? _focusAfterRender;
 
+    // Only the open tab is in the Tab order once the script handles the arrows. Before that, and without the script, every tab is.
+    private bool _tabKeys;
+    private bool _tabKeysAsked;
+
     private static string RowId(FormEngine form, FieldNode field, int index) => FormLayout.Id(form, $"{field.Key}-item-{index}");
 
     private static string AddButtonId(FormEngine form, FieldNode field) => FormLayout.Id(form, $"{field.Key}-add");
@@ -445,6 +450,12 @@ else if (Engine is not null && Node is { } hidden && Posts)
         {
             _focusAfterRender = null;
             await (_js ??= new FormJs(Js)).FocusAsync(target);
+        }
+        if (!_tabKeysAsked && Node?.Kind == FormFieldKind.Tabs && !Posts)
+        {
+            _tabKeysAsked = true;
+            _tabKeys = await (_js ??= new FormJs(Js)).EnableTabKeysAsync();
+            if (_tabKeys) StateHasChanged();
         }
     }
 

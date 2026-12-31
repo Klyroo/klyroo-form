@@ -174,6 +174,7 @@ public static class ProfileForm
 ```
 
 - The `FormTabsBuilder` that `Tabs` gives declares one tab per `Tab(...)` call, and a tab takes a `visibleWhen` like a card.
+- On the keyboard, the Tab key goes to the open tab, then into its fields. The left and right arrows open the next tab (they follow the direction of the page, so they are mirrored in a right-to-left one), Home the first and End the last.
 - The `tone` of an `Info` block is a `FormInfoTone`: `Neutral` (the default), `Info`, `Success`, `Warning` or `Error`.
 - A button runs your code with the controller and never submits the form.
 

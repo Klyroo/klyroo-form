@@ -67,7 +67,7 @@ public sealed class FormService : IDisposable
     /// <summary>Closes the open form without submitting and completes the task of <see cref="CreateFormAsync{TModel}"/> with <see cref="FormSubmitOutcome{TModel}.IsCompleted"/> set to <c>false</c>. Does nothing when no form is open.</summary>
     public void CloseForm() => Active?.Close();
 
-    /// <summary>Completes the task of the open form as if it had been closed, so that code awaiting it does not wait forever. The container calls it at the end of the scope (the end of the circuit in Blazor Server, of the app in .NET MAUI). No form can be opened after it.</summary>
+    /// <summary>Completes the task of the open form as if it had been closed, so that code awaiting it does not wait forever. Dependency injection calls it at the end of the scope (the end of the circuit in Blazor Server, of the app in .NET MAUI). No form can be opened after it.</summary>
     public void Dispose()
     {
         if (_disposed) return;

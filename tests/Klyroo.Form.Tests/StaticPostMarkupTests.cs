@@ -55,6 +55,20 @@ public sealed class StaticPostMarkupTests : BunitContext
     }
 
     [Fact]
+    public void Every_tab_of_a_static_post_stays_in_the_tab_order_and_asks_for_no_script()
+    {
+        SetRendererInfo(new RendererInfo("Static", false));
+        DynamicTabSchema Tab(string key) => new() { Key = key, Label = key, Fields = [new DynamicFieldSchema { Key = $"{key}-name" }] };
+        var schema = new DynamicFormSchema { Fields = [new DynamicFieldSchema { Key = "tabs", Kind = FormFieldKind.Tabs, Tabs = [Tab("a"), Tab("b")] }] };
+
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Schema, schema).Add(x => x.FormName, "tabs"));
+
+        Assert.All(cut.FindAll("[role=tab]"), tab => Assert.False(tab.HasAttribute("tabindex")));
+        Assert.All(cut.FindAll("[role=tab]"), tab => Assert.Equal("submit", tab.GetAttribute("type")));
+        Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "import");
+    }
+
+    [Fact]
     public void Rows_name_their_cells_and_the_item_they_were_loaded_from()
     {
         var cut = RenderPurchase(interactive: false, "order");
