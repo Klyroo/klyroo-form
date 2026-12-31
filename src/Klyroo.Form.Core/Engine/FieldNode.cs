@@ -11,6 +11,9 @@ internal sealed class ValidatorRule(string key, string message, Func<object?, Fo
     public string Message { get; } = message;
     public Func<object?, FormScope, bool> Validate { get; } = validate;
     public Func<FormMessages, string?>? LocalizedMessage { get; init; }
+
+    // A message that depends on the value that failed: too short or too long, below or above.
+    public Func<FormMessages, object?, string?>? ValueMessage { get; init; }
 }
 
 internal sealed class AsyncValidatorRule(string key, Func<object?, FormScope, CancellationToken, ValueTask<string?>> validate)

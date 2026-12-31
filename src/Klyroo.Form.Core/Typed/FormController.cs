@@ -11,6 +11,8 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     private readonly FormEngine _engine;
     private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
     private IReadOnlyList<IFormFieldAccess>? _access;
+    private IServiceProvider? _services;
+    private IServiceProvider? _hostServices;
 
     /// <summary>Creates a controller for <paramref name="schema"/>, with the values of <paramref name="model"/> as its baseline. Without a model the form starts from the default of each field (the <c>Default</c> of its declaration, else the default of the type).</summary>
     /// <param name="schema">The schema to run.</param>
@@ -60,6 +62,16 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         get => _engine.Messages;
         set => _engine.Messages = value;
     }
+
+    /// <summary>The services the checks of the model can ask for: the <c>ValidationContext</c> of your own attributes and of <c>IValidatableObject</c> offers them (see <c>Klyroo.Form.DataAnnotations</c>). A Klyroo.Form component that shows the form gives its own, those of the user's circuit or window, so a scoped service is never shared between users. Set it for a form without a component, as in a test, or to give others.</summary>
+    public IServiceProvider? Services
+    {
+        get => _services ?? _hostServices;
+        set => _services = value;
+    }
+
+    // What a component does when it shows the form. The last one wins: the services of a component that is gone may be disposed.
+    internal void UseHostServices(IServiceProvider? services) => _hostServices = services ?? _hostServices;
 
     /// <summary><c>true</c> when a value differs from the baseline taken at creation, by <see cref="Reset()"/> or after a successful submission.</summary>
     public bool IsDirty => _engine.IsDirty;
@@ -428,7 +440,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         _reported.Clear();
         var validators = Schema.State.Validators;
         if (validators.Count == 0) return true;
-        var errors = new FormModelErrors<TModel>(_engine.ActiveFields.Select(f => f.Key));
+        var errors = new FormModelErrors<TModel>(_engine.ActiveFields.Select(f => f.Key), Services);
         foreach (var validator in validators) validator(model, errors);
         foreach (var (member, message) in errors.Items)
         {

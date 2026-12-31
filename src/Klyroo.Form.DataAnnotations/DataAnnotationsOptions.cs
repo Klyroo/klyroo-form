@@ -14,8 +14,8 @@ public sealed class DataAnnotationsOptions
     /// are validator rules instead of the length limit and the bounds of the field: their messages are the ones of the attribute, the input gets no
     /// <c>maxlength</c>, <c>min</c> or <c>max</c>, and the value is compared the way the attribute compares it (<c>[Range(1, 5)]</c> on a <see cref="double"/>
     /// converts the value to an <see cref="int"/> first, so 5.3 passes).
-    /// <c>false</c>, the default: the engine checks <c>[Required]</c>, the length limit and the inclusive <see cref="int"/> or <see cref="double"/> bounds with
-    /// the localized messages of the form (<see cref="FormMessages"/>), compares numbers exactly, and the messages of the other attributes name the field by its label.
+    /// <c>false</c>, the default: every built-in attribute without an <c>ErrorMessage</c> shows a localized message of the form (<see cref="FormMessages"/>), and the
+    /// engine checks <c>[Required]</c>, the length limit and the inclusive <see cref="int"/> or <see cref="double"/> bounds, comparing numbers exactly.
     /// </summary>
     public bool AttributeMessages { get; set; }
 
@@ -27,12 +27,4 @@ public sealed class DataAnnotationsOptions
     /// <c>null</c> (<c>ConvertEmptyStringToNull</c>), and <c>[Compare]</c> compares the texts of the two fields.
     /// </summary>
     public bool ValidateEmptyText { get; set; }
-
-    /// <summary>
-    /// The services that the <see cref="System.ComponentModel.DataAnnotations.ValidationContext"/> of the submit checks offers through <c>GetService</c>: your own
-    /// attributes and <see cref="System.ComponentModel.DataAnnotations.IValidatableObject"/> receive it, as they receive the services of the request in MVC.
-    /// The schema keeps it for its lifetime, so give a provider that lives as long (the root provider of the app), not the scope of one request.
-    /// <c>null</c>, the default, offers none.
-    /// </summary>
-    public IServiceProvider? Services { get; set; }
 }

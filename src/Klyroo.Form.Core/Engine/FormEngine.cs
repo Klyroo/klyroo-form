@@ -627,7 +627,7 @@ internal sealed partial class FormEngine : IDisposable
             {
                 if (!rule.Validate(val, scope))
                 {
-                    return rule.LocalizedMessage?.Invoke(Messages) ?? rule.Message;
+                    return rule.ValueMessage?.Invoke(Messages, val) ?? rule.LocalizedMessage?.Invoke(Messages) ?? rule.Message;
                 }
             }
         }

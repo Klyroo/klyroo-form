@@ -134,6 +134,13 @@ public sealed class KlyFormEngine<[DynamicallyAccessedMembers(FormModelTrim.Memb
         return Task.CompletedTask;
     };
 
+    /// <inheritdoc />
+    protected override void OnHandlerChanged()
+    {
+        base.OnHandlerChanged();
+        _models?.Controller?.UseHostServices(Handler?.MauiContext?.Services);
+    }
+
     private void Reconfigure()
     {
         // The properties are set one by one while the view is built: nothing to show before the view has what it needs.
@@ -141,6 +148,7 @@ public sealed class KlyFormEngine<[DynamicallyAccessedMembers(FormModelTrim.Memb
         _models.Update(Form, Schema, Model);
         var controller = _models.Controller;
         controller?.UseLocaleMessages(FormTexts.Current.Messages);
+        controller?.UseHostServices(Handler?.MauiContext?.Services);
         _host.Bind(controller?.Engine, CompactWidth, null);
         AttachTemplates();
         if (_host.Shell is FormShellView shell)

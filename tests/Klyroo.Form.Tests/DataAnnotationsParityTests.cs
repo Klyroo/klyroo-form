@@ -24,11 +24,11 @@ internal static class Parity
     }
 
     // The errors of a submit of a form built from the model, and loaded with it. A form-level error is reported on "".
-    public static async Task<List<Error>> Klyroo<TModel>(TModel model, Func<FormSchemaBuilder<TModel>, FormSchemaBuilder<TModel>>? declare = null)
+    public static async Task<List<Error>> Klyroo<TModel>(TModel model, Func<FormSchemaBuilder<TModel>, FormSchemaBuilder<TModel>>? declare = null, IServiceProvider? services = null)
         where TModel : class
     {
         var schema = FormSchema.For<TModel>(s => (declare ?? (b => b.FromDataAnnotations()))(s));
-        var controller = new FormController<TModel>(schema, model);
+        var controller = new FormController<TModel>(schema, model) { Services = services };
         await controller.SubmitAsync();
         return controller.Errors.Select(e => new Error(e.Key == FormEngine.FormErrorKey ? "" : e.Key, e.Value)).ToList();
     }
@@ -317,7 +317,9 @@ public sealed class DataAnnotationsParityTests
     [Fact]
     public async Task A_box_that_must_be_checked_is_a_range_of_true_to_true()
     {
-        await Check(new MustBeChecked { Accept = false });
+        await Check(new MustBeChecked { Accept = false }, messages: false);
+        await CheckAsValidator(new MustBeChecked { Accept = false });
+        Assert.Equal(FormMessages.Default.Required, Assert.Single(await Parity.Klyroo(new MustBeChecked { Accept = false })).Message);
         await Check(new MustBeChecked { Accept = true });
     }
 
@@ -363,10 +365,11 @@ public sealed class DataAnnotationsParityTests
     public async Task Length_attributes_count_the_items_of_a_list_and_an_empty_list_is_one_they_check()
     {
         await Check(new Tags());
-        await Check(new Tags { Picks = [] });
-        await Check(new Tags { Codes = ["a", "b", "c"] });
-        await Check(new Tags { Keys = [] });
-        await Check(new Tags { Keys = ["a", "b", "c", "d"] });
+        foreach (var tags in new[] { new Tags { Picks = [] }, new Tags { Codes = ["a", "b", "c"] }, new Tags { Keys = [] }, new Tags { Keys = ["a", "b", "c", "d"] } })
+        {
+            await Check(tags, messages: false);
+            await CheckAsValidator(tags);
+        }
         Assert.False(FormSchema.For<Tags>(s => s.FromDataAnnotations()).Node("Topics").Required);
     }
 
@@ -374,11 +377,14 @@ public sealed class DataAnnotationsParityTests
     public async Task Compare_names_the_other_member_by_its_display_name()
     {
         await Check(new Passwords());
-        await Check(new Passwords { Confirm = "abd" });
-        await Check(new Passwords { Again = "abd" });
-        await Check(new Passwords { Repeat = "abd" });
-        await Check(new Passwords { Echo = "abd" });
-        Assert.Equal("'Confirm password' and 'New password' do not match.", (await Parity.Klyroo(new Passwords { Confirm = "x" })).Single().Message);
+        foreach (var passwords in new[] { new Passwords { Confirm = "abd" }, new Passwords { Again = "abd" }, new Passwords { Repeat = "abd" }, new Passwords { Echo = "abd" } })
+        {
+            await Check(passwords, messages: false);
+            await CheckAsValidator(passwords);
+        }
+        Assert.Equal("'Confirm password' and 'New password' do not match.",
+            (await Parity.Klyroo(new Passwords { Confirm = "x" }, AsValidator<Passwords>())).Single().Message);
+        Assert.Equal(FormMessages.Default.MustMatch("New password"), (await Parity.Klyroo(new Passwords { Confirm = "x" })).Single().Message);
 
         var previous = CultureInfo.CurrentUICulture;
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-FR");
@@ -514,12 +520,12 @@ public sealed class DataAnnotationsParityTests
     }
 
     [Fact]
-    public async Task By_default_the_engine_checks_show_the_localized_messages_and_the_attribute_messages_name_the_label()
+    public async Task By_default_the_checks_show_the_localized_messages_and_with_AttributeMessages_those_of_the_attributes()
     {
         Assert.Equal(FormMessages.Default.Required, (await Parity.Klyroo(new Profile { Name = "" })).Single().Message);
         Assert.Equal(FormMessages.Default.MaxLength(10), (await Parity.Klyroo(new Profile { Name = "Ada Lovelace King" })).Single().Message);
         Assert.Equal(FormMessages.Default.MinValue(18), (await Parity.Klyroo(new Profile { Age = 12 })).Single().Message);
-        Assert.Equal("The Work email field is not a valid e-mail address.", (await Parity.Klyroo(new Profile { WorkEmail = "nope" })).Single().Message);
+        Assert.Equal(FormMessages.Default.InvalidEmail, (await Parity.Klyroo(new Profile { WorkEmail = "nope" })).Single().Message);
 
         Assert.Equal("The Name field is required.", (await Parity.Klyroo(new Profile { Name = "" }, AsValidator<Profile>())).Single().Message);
         Assert.Equal("The WorkEmail field is not a valid e-mail address.",
@@ -530,12 +536,12 @@ public sealed class DataAnnotationsParityTests
     }
 
     [Fact]
-    public async Task The_submit_checks_get_the_services_of_the_options()
+    public async Task The_submit_checks_get_the_services_of_the_controller()
     {
         var services = new Services(new Clock());
         foreach (var trip in new[] { new Trip(), new Trip { Start = new(2026, 1, 1) }, new Trip { Nights = 400 } })
         {
-            Parity.Same(Parity.Validator(trip, services), await Parity.Klyroo(trip, s => s.FromDataAnnotations(o => o.Services = services)));
+            Parity.Same(Parity.Validator(trip, services), await Parity.Klyroo(trip, s => s.FromDataAnnotations(), services));
         }
         Assert.Equal("No clock", (await Parity.Klyroo(new Trip())).Single().Message);
     }

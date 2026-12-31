@@ -1144,21 +1144,21 @@ Which attribute becomes which rule:
 
 | Attribute | Becomes | Message |
 | --- | --- | --- |
-| `[Required]` on a string, a number, a date, an enum or a file | `Required` of the engine | Localized by the engine, or the `ErrorMessage` you set (fixed when the form is built) |
-| `[Required]` on a `bool?`, or with `AllowEmptyStrings = true` | A validator rule that refuses `null` only, as the attribute does (`false` and an empty or blank text are values) | Localized by the engine, or the `ErrorMessage` you set |
+| `[Required]` on a string, a number, a date, an enum or a file | `Required` of the engine | Localized, or the `ErrorMessage` you set (fixed when the form is built) |
+| `[Required]` on a `bool?`, or with `AllowEmptyStrings = true` | A validator rule that refuses `null` only, as the attribute does (`false` and an empty or blank text are values) | Localized, or the `ErrorMessage` you set |
 | `[Required]` on a `bool` or a list | Nothing: a `bool` is never `null` and the form writes an empty list, not `null`, so the attribute always passes. A box that must be checked is `[Range(typeof(bool), "true", "true")]`, a list that needs an item `[MinLength(1)]` | |
-| `[StringLength(max)]`, `[MaxLength]` on a string | `MaxLength` of the engine | Localized by the engine |
-| `[StringLength(max, MinimumLength = n)]`, `n > 0` | `MaxLength` of the engine, and a validator rule that checks both bounds | Too long: the engine one. Too short: the English message of the attribute |
+| `[StringLength(max)]`, `[MaxLength]` on a string | `MaxLength` of the engine | Localized |
+| `[StringLength(max, MinimumLength = n)]`, `n > 0` | `MaxLength` of the engine, and a validator rule that checks both bounds | Localized |
 | `[StringLength]` or `[MaxLength]` with an `ErrorMessage` | A validator rule only, with no `MaxLength` on the input | The message of the attribute |
-| `[Range(18, 65)]` or `[Range(0.5, 2.5)]` (int or double bounds, inclusive) on a `Number` field | `Min` and `Max` of the engine | Localized by the engine |
-| `[Range]` with `typeof(decimal)` or text bounds, an exclusive bound, an `ErrorMessage`, or on a field that is not a `Number` | A validator rule | The message of the attribute |
-| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule. An empty or blank text passes it (it is `[Required]`'s business), an empty list does not: `[MinLength]`, `[MaxLength]` and `[Length]` count the items of a list | The message of the attribute |
-| `[Compare]` | A validator rule, and the compared field in `DependsOn` | The message of the attribute, which names the other member by its `[Display]` name, as `Validator` does |
+| `[Range(18, 65)]` or `[Range(0.5, 2.5)]` (int or double bounds, inclusive) on a `Number` field | `Min` and `Max` of the engine | Localized |
+| `[Range]` with `typeof(decimal)` bounds, an exclusive bound, or on a field that is not a `Number` | A validator rule | Localized for a number; the message of the attribute for a date or another type |
+| `[Range]` with an `ErrorMessage` | A validator rule | The message of the attribute |
+| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule. An empty or blank text passes it (it is `[Required]`'s business), an empty list does not: `[MinLength]`, `[MaxLength]` and `[Length]` count the items of a list | Localized |
+| `[Compare]` | A validator rule, and the compared field in `DependsOn` | Localized, with the label of the other field |
 
 Your own `ValidationAttribute`, attributes on the class and `IValidatableObject` run at submit on the model, after the field rules passed, in the order of `Validator.TryValidateObject`: the attributes of the members first, the attributes of the class only when those pass, and `IValidatableObject` only when the class attributes pass too. An attribute of a member gets a `ValidationContext` with the object that holds the member, its `[Display]` name as `DisplayName` and its name as `MemberName`; its error goes to the members its result names, or to its own field when the result names none (as in MVC). The errors of the class and of `IValidatableObject` go to the fields they name, or to the form-level error summary when they name none.
 
-The message of an attribute is English unless you give it an `ErrorMessage` or a resource (`ErrorMessageResourceType` and `ErrorMessageResourceName`). The messages of validator rules, and the `[Display]` name they put in them, are worked out when the rule fails, so a form built once and shared by several cultures shows the message of the culture of the validation (`CultureInfo.CurrentUICulture`). What is fixed when `FormSchema.For` runs is the label, description and placeholder from `[Display]` and the `[Required]` message: build the schema once per culture, or set them yourself, when those must change with the culture. The messages the engine produces follow the `Messages` of the controller, not the thread culture.
-
+"Localized" is a message of `FormMessages` in the language of the form, in the 12 built-in languages: `[EmailAddress]` says "Enter a valid email address", and `with { InvalidEmail = "..." }` changes it for every form. Give an attribute an `ErrorMessage` or a resource (`ErrorMessageResourceType` and `ErrorMessageResourceName`) and that text is shown instead, always. Do it for `[RegularExpression]`: the built-in message can only say that the value "does not have the expected format". A resource message, and the `[Display]` name in it, are worked out when the rule fails, so a form built once and shared by several cultures shows the message of the culture of the validation (`CultureInfo.CurrentUICulture`). What is fixed when `FormSchema.For` runs is the label, description and placeholder from `[Display]` and the `[Required]` message: build the schema once per culture, or set them yourself, when those must change with the culture. The messages of the form follow the `Messages` of the controller, not the thread culture.
 
 ### How the checks compare with Validator
 
@@ -1166,8 +1166,7 @@ A model validates in the form as it does with `Validator.TryValidateObject`, whi
 
 | Case | `Validator` | The form, by default | With `AttributeMessages` and `ValidateEmptyText` |
 | --- | --- | --- | --- |
-| Messages of `[Required]`, `[StringLength]`, `[MaxLength]` and an inclusive int or double `[Range]` | The English message of the attribute (`The Name field is required.`) | The localized message of the form (`FormMessages`), unless the attribute has an `ErrorMessage` or a resource | The message of the attribute |
-| The name in the message of the other attributes, with no `[Display]` | The member name (`WorkEmail`) | The label of the field (`Work email`) | The member name |
+| Messages | The English message of the attribute, which names the member (`The WorkEmail field is required.`) | The localized message of the form (`FormMessages`), unless the attribute has an `ErrorMessage` or a resource | The message of the attribute, which names the member |
 | An empty or blank text, for an attribute other than `[Required]` (`[EmailAddress]` on `""`) | Checked: `""` is not an e-mail address | Passes, as with model binding in ASP.NET Core, which turns it into `null` | Checked |
 | `[Range(1, 5)]` on a `double` or a `decimal` | The value is converted to an `int` first, so 5.3 passes | The number itself is compared, so 5.3 fails | As `Validator` |
 | `[Compare]` of an empty text with `null` | Different | Equal: both are no text | Different |
@@ -1188,7 +1187,28 @@ var schema = FormSchema.For<Signup>(s => s.FromDataAnnotations(o =>
 }));
 ```
 
-These are the `DataAnnotationsOptions`. `AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check. The options take a third setting, `Services`: the `IServiceProvider` that the `ValidationContext` of your own attributes and of `IValidatableObject` offers through `GetService`, as the request services do in MVC (`o.Services = app.Services`). The schema keeps it as long as it lives, so give the root provider, or build the schema where the scope lives.
+These are the `DataAnnotationsOptions`. `AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check.
+
+### Use a service in an attribute or in IValidatableObject
+
+The `ValidationContext` of your own attributes and of `IValidatableObject` offers the services of the controller, as it offers those of the request in MVC:
+
+```csharp
+public sealed class Invitation : IValidatableObject
+{
+    [Required]
+    public string Team { get; set; } = "";
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        // Scoped: the teams of the user who fills in the form.
+        var teams = context.GetRequiredService<ICurrentUserTeams>();
+        if (!teams.Contains(Team)) yield return new ValidationResult("You are not in this team", [nameof(Team)]);
+    }
+}
+```
+
+There is nothing to set up. `KlyFormEngine`, `KlyFormPage` and `KlyFormFieldView` give the controller they show their own services, those of the circuit in Blazor Server and of the window in .NET MAUI, so one static schema serves every user and each gets their own scoped services. For a form without a component, such as a test or a console app, set them on the controller: `new FormController<Invitation>(schema, model) { Services = provider }`.
 
 ## Bind the form to an EditContext
 

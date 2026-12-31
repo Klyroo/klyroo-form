@@ -53,9 +53,17 @@ public sealed class KlyFormFieldView<[DynamicallyAccessedMembers(FormModelTrim.M
         _host.Resume();
     }
 
+    /// <inheritdoc />
+    protected override void OnHandlerChanged()
+    {
+        base.OnHandlerChanged();
+        EffectiveController?.UseHostServices(Handler?.MauiContext?.Services);
+    }
+
     private void Reconfigure()
     {
         if (_host is null) return;
+        EffectiveController?.UseHostServices(Handler?.MauiContext?.Services);
         if (EffectiveController is { } controller && Field is { } field) _host.Bind(controller.Engine, field.Node);
         else _host.Bind(null, null);
     }

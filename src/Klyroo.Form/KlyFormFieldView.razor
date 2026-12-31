@@ -1,6 +1,7 @@
 @namespace Klyroo.Form
 @inherits KlyComponentBase
 @typeparam TModel
+@inject IServiceProvider Services
 
 @if (Controller is { } form && Field is { } item)
 {
@@ -17,4 +18,7 @@
     [CascadingParameter] private FormController<TModel>? Enclosing { get; set; }
 
     private FormController<TModel>? Controller => Form ?? Enclosing;
+
+    // A page that lays out the fields itself has no other component to give the form its services.
+    protected override void OnParametersSet() => Controller?.UseHostServices(Services);
 }

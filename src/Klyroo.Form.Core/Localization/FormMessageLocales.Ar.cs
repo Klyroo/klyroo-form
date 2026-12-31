@@ -22,6 +22,17 @@ public static partial class FormMessageLocales
         NumberOutOfRange = (min, max) => $"أدخل رقمًا بين {Digits(min, ".")} و{Digits(max, ".")}",
         InvalidIdentifier = "أدخل معرّفًا صالحًا",
         InvalidValue = "أدخل قيمة صالحة",
+        MinLength = n => $"الحد الأدنى {n} من الأحرف",
+        MinItems = n => $"الحد الأدنى لعدد العناصر: {n}",
+        MaxItems = n => $"الحد الأقصى لعدد العناصر: {n}",
+        GreaterThan = n => $"يجب أن تكون القيمة أكبر من {Digits(n, ".")}",
+        LessThan = n => $"يجب أن تكون القيمة أقل من {Digits(n, ".")}",
+        InvalidFormat = "تنسيق هذه القيمة غير صحيح",
+        InvalidEmail = "أدخل عنوان بريد إلكتروني صالحًا",
+        InvalidPhone = "أدخل رقم هاتف صالحًا",
+        InvalidUrl = "أدخل عنوان ويب كاملًا، مثل https://example.com",
+        InvalidCreditCard = "أدخل رقم بطاقة صالحًا",
+        MustMatch = name => $"يجب أن تتطابق القيمة مع «{name}»",
         FileSize = bytes => FormFileValue.FormatSize(bytes, ".", ["B", "KB", "MB", "GB", "TB"]),
     };
 }

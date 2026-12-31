@@ -19,6 +19,8 @@ All notable changes to this project are documented in this file. The format is b
 - `SubmitAsync`, `NextStepAsync` and `PreviousStepAsync` take an optional `CancellationToken`, which reaches the asynchronous rules and the hooks. A cancelled call throws `OperationCanceledException`, leaves the form usable and does not count as a failed submission. `OnBeforeSubmit`, `OnSubmit`, `OnBeforeNext` and `OnBeforePrevious` have a form that receives the token.
 - `FormService.CreateFormAsync` and `DynamicFormService.CreateFormAsync` take an `onSave`: the dialog stays open, with what the user typed, when it returns `false` or throws. `SubmitActiveFormAsync` takes a `CancellationToken`.
 - `IFormFieldAccess` has `Error`, `IsDirty` and `IsValidating`, and a repeatable list is an `IFormListFieldAccess`: `RowCount`, `AddRow`, `RemoveRow`, `MoveRow` and `GetCells`, so code that does not know the model can fill in rows.
+- `FormController<TModel>.Services`: the services your own validation attributes and `IValidatableObject` get from their `ValidationContext`. The Blazor and MAUI components set it to their own, so a scoped service belongs to the user who fills in the form.
+- Localized messages, in the 12 languages, for the data annotations that had the English text of the attribute: `[MinLength]`, `[Length]`, the minimum of `[StringLength]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]`, `[RegularExpression]`, `[Compare]` and `[Range]` with decimal or exclusive bounds. They are new members of `FormMessages` (`MinLength`, `MinItems`, `MaxItems`, `GreaterThan`, `LessThan`, `InvalidFormat`, `InvalidEmail`, `InvalidPhone`, `InvalidUrl`, `InvalidCreditCard`, `MustMatch`).
 - `FormService` and `DynamicFormService` are `IDisposable`: the task of a form still open completes, not submitted, when the scope ends. It never completed before.
 - `examples/HeadlessFormExample` is a complete scenario: conditional fields, a repeatable list, an error from the server and a submit, without a page. CI publishes it with NativeAOT, with the whole library, and runs it, and the getting started guide points to it.
 
@@ -29,6 +31,8 @@ All notable changes to this project are documented in this file. The format is b
 - **Breaking:** a `FormRow<TItem>` stands for its row and not for a position. `Index` follows the row and is -1 once it was removed; a handle kept after a removal no longer reads the row that took its place.
 - **Breaking:** `SubmitAsync`, `NextStepAsync` and `PreviousStepAsync` of `IFormRuntime` have a `CancellationToken` parameter. A call does not change; your own implementation adds `CancellationToken cancellationToken = default`, and a method group passed as a `Func<Task<bool>>` becomes a lambda.
 - **Breaking:** every member of `IFormRuntime` and `IFormFieldAccess` is required. Your own implementation adds `IsSubmitting`, `IsFirstStep`, `IsLastStep` and `GetErrorEntries()`, and `Error`, `IsDirty` and `IsValidating` on its fields.
+- **Breaking:** `DataAnnotationsOptions.Services` is gone. A schema is shared by every user, so it could only hold services of the whole app. The components now give the services by themselves; without a component, set `FormController<TModel>.Services`.
+- An attribute without an `ErrorMessage` shows the localized message of the form instead of its own English text. `AttributeMessages = true` brings the texts of the attributes back.
 - `Klyroo.Form.Maui` declares Mac Catalyst 17 as its minimum instead of 15: the current .NET tools refuse to build an app for an older one. iOS stays at 15.
 
 ### Fixed

@@ -497,4 +497,76 @@ public class FormTypedTests
         Assert.Same(person, submitted);
         Assert.Equal("Ada", person.Name);
     }
+
+    private sealed class HandlerStub(IServiceProvider services) : Microsoft.Maui.IViewHandler
+    {
+        public bool HasContainer { get; set; }
+
+        public object? ContainerView => null;
+
+        public object? PlatformView => null;
+
+        public Microsoft.Maui.IView? VirtualView { get; private set; }
+
+        Microsoft.Maui.IElement? Microsoft.Maui.IElementHandler.VirtualView => VirtualView;
+
+        public Microsoft.Maui.IMauiContext? MauiContext { get; } = new Microsoft.Maui.MauiContext(services);
+
+        public Microsoft.Maui.Graphics.Size GetDesiredSize(double widthConstraint, double heightConstraint) => default;
+
+        public void PlatformArrange(Microsoft.Maui.Graphics.Rect frame)
+        {
+        }
+
+        public void SetMauiContext(Microsoft.Maui.IMauiContext mauiContext)
+        {
+        }
+
+        public void SetVirtualView(Microsoft.Maui.IElement view) => VirtualView = (Microsoft.Maui.IView)view;
+
+        public void UpdateValue(string property)
+        {
+        }
+
+        public void Invoke(string command, object? args = null)
+        {
+        }
+
+        public void DisconnectHandler()
+        {
+        }
+    }
+
+    private sealed class NoServices : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => null;
+    }
+
+    [Fact]
+    public void A_form_view_gives_the_controller_the_services_of_its_window_once_it_is_shown()
+    {
+        var form = new PersonForm();
+        // The context of a window wraps the provider it is given.
+        var firstWindow = new HandlerStub(new NoServices());
+        var secondWindow = new HandlerStub(new NoServices());
+        var (first, second) = (firstWindow.MauiContext!.Services, secondWindow.MauiContext!.Services);
+        var engine = new KlyFormEngine<Person> { Schema = form.Schema };
+        Assert.Null(engine.EffectiveController!.Services);
+
+        engine.Handler = firstWindow;
+        Assert.Same(first, engine.EffectiveController.Services);
+        engine.Schema = new PersonForm().Schema;
+        Assert.Same(first, engine.EffectiveController!.Services);
+
+        var controller = new FormController<Person>(form.Schema);
+        var field = new KlyFormFieldView<Person> { Form = controller, Field = form.Name, Handler = secondWindow };
+        Assert.Same(second, controller.Services);
+        field.Dispose();
+
+        var page = new KlyFormPage<Person> { Form = controller, Handler = firstWindow };
+        Assert.Same(first, controller.Services);
+        controller.Services = second;
+        Assert.Same(second, controller.Services);
+        page.Dispose();
+    }
 }

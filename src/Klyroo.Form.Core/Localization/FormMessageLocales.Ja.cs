@@ -22,6 +22,17 @@ public static partial class FormMessageLocales
         NumberOutOfRange = (min, max) => $"{Digits(min, ".")} から {Digits(max, ".")} までの数値を入力してください",
         InvalidIdentifier = "有効な識別子を入力してください",
         InvalidValue = "有効な値を入力してください",
+        MinLength = n => $"{n} 文字以上で入力してください",
+        MinItems = n => $"{n} 件以上必要です",
+        MaxItems = n => $"{n} 件以内にしてください",
+        GreaterThan = n => $"{Digits(n, ".")} より大きい値を入力してください",
+        LessThan = n => $"{Digits(n, ".")} より小さい値を入力してください",
+        InvalidFormat = "形式が正しくありません",
+        InvalidEmail = "有効なメールアドレスを入力してください",
+        InvalidPhone = "有効な電話番号を入力してください",
+        InvalidUrl = "https://example.com のような完全な URL を入力してください",
+        InvalidCreditCard = "有効なカード番号を入力してください",
+        MustMatch = name => $"「{name}」と同じ値を入力してください",
         FileSize = bytes => FormFileValue.FormatSize(bytes, ".", ["B", "KB", "MB", "GB", "TB"]),
     };
 }
