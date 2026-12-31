@@ -57,7 +57,7 @@
     {
         var done = OnSave is { } save
             ? await Form.SubmitAsync((f, ct) => save(f.BuildOutput(), ct), cancellationToken)
-            : await Form.SubmitAsync();
+            : await Form.SubmitAsync(cancellationToken);
         if (done && OnSubmit.HasDelegate) await OnSubmit.InvokeAsync(Form.BuildOutput());
         return done;
     }

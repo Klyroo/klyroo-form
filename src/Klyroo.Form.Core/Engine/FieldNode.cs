@@ -176,6 +176,6 @@ internal sealed class FormDefinition
 
     public Func<FormEngine, Task<bool>>? OnBeforeSubmit { get; init; }
     public Func<FormEngine, Task>? OnSubmit { get; init; }
-    public Func<FormEngine, int, Task<bool>>? OnBeforeNext { get; init; }
-    public Func<FormEngine, int, Task<bool>>? OnBeforePrevious { get; init; }
+    public Func<FormEngine, int, CancellationToken, Task<bool>>? OnBeforeNext { get; init; }
+    public Func<FormEngine, int, CancellationToken, Task<bool>>? OnBeforePrevious { get; init; }
 }

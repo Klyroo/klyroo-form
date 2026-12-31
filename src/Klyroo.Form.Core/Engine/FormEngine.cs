@@ -688,14 +688,15 @@ internal sealed partial class FormEngine : IDisposable
         return output;
     }
 
-    internal async Task<bool> NextStepAsync()
+    internal async Task<bool> NextStepAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!IsStepped || IsLastStep || IsSubmitting || _navigating) return false;
         _navigating = true;
         try
         {
             var valid = HasAsyncWork(currentStepOnly: true)
-                ? await ValidateAsync(currentStepOnly: true)
+                ? await ValidateAsync(currentStepOnly: true, cancellationToken)
                 : Validate(currentStepOnly: true);
             if (!valid)
             {
@@ -707,7 +708,7 @@ internal sealed partial class FormEngine : IDisposable
 
             if (Schema.OnBeforeNext is not null)
             {
-                var ok = await Schema.OnBeforeNext(this, CurrentStepIndex);
+                var ok = await Schema.OnBeforeNext(this, CurrentStepIndex, cancellationToken);
                 if (!ok) return false;
             }
 
@@ -730,15 +731,16 @@ internal sealed partial class FormEngine : IDisposable
         }
     }
 
-    internal async Task<bool> PreviousStepAsync()
+    internal async Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!IsStepped || IsFirstStep || IsSubmitting || _navigating) return false;
         _navigating = true;
         try
         {
             if (Schema.OnBeforePrevious is not null)
             {
-                var ok = await Schema.OnBeforePrevious(this, CurrentStepIndex);
+                var ok = await Schema.OnBeforePrevious(this, CurrentStepIndex, cancellationToken);
                 if (!ok) return false;
             }
 
@@ -761,7 +763,7 @@ internal sealed partial class FormEngine : IDisposable
         }
     }
 
-    internal Task<bool> SubmitAsync() => SubmitCoreAsync(null, CancellationToken.None);
+    internal Task<bool> SubmitAsync(CancellationToken cancellationToken = default) => SubmitCoreAsync(null, cancellationToken);
 
     internal Task<bool> SubmitAsync(Func<FormEngine, CancellationToken, Task<bool>> handler, CancellationToken cancellationToken = default)
     {
@@ -771,6 +773,7 @@ internal sealed partial class FormEngine : IDisposable
 
     private async Task<bool> SubmitCoreAsync(Func<FormEngine, CancellationToken, Task<bool>>? handler, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (IsSubmitting || _navigating) return false;
         // Waiting for an asynchronous rule is part of the submission: a second submit during that wait must be refused too.
         var waits = HasAsyncWork(currentStepOnly: false);
@@ -780,6 +783,7 @@ internal sealed partial class FormEngine : IDisposable
             Changed?.Invoke();
         }
         var succeeded = false;
+        var cancelled = false;
         try
         {
             var valid = waits ? await ValidateAsync(currentStepOnly: false, cancellationToken) : Validate(currentStepOnly: false);
@@ -791,10 +795,13 @@ internal sealed partial class FormEngine : IDisposable
                 Changed?.Invoke();
             }
 
+            // Cancelled before anything was done outside the form. From OnSubmit on, only the code that gets the token stops for it: what it did stays done.
+            cancellationToken.ThrowIfCancellationRequested();
             if (Schema.OnBeforeSubmit is not null)
             {
                 var allowed = await Schema.OnBeforeSubmit(this);
                 if (!allowed) return false;
+                cancellationToken.ThrowIfCancellationRequested();
             }
 
             if (Schema.OnSubmit is not null)
@@ -813,11 +820,20 @@ internal sealed partial class FormEngine : IDisposable
             succeeded = true;
             return true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            cancelled = true;
+            throw;
+        }
         finally
         {
             IsSubmitting = false;
-            SubmitFailed = !succeeded;
-            if (!succeeded) SubmitFailureCount++;
+            // A submission the caller called off is not a refused one: there is nothing to correct.
+            if (!cancelled)
+            {
+                SubmitFailed = !succeeded;
+                if (!succeeded) SubmitFailureCount++;
+            }
             Changed?.Invoke();
         }
     }

@@ -171,8 +171,8 @@ public sealed class FormSchema<TModel>
             Fields = fields,
             Steps = steps,
             Sections = sections,
-            OnBeforeNext = state.BeforeNext is { } next ? (e, i) => next((FormController<TModel>)e.Owner!, i) : null,
-            OnBeforePrevious = state.BeforePrevious is { } previous ? (e, i) => previous((FormController<TModel>)e.Owner!, i) : null,
+            OnBeforeNext = state.BeforeNext is { } next ? (e, i, ct) => next((FormController<TModel>)e.Owner!, i, ct) : null,
+            OnBeforePrevious = state.BeforePrevious is { } previous ? (e, i, ct) => previous((FormController<TModel>)e.Owner!, i, ct) : null,
         };
         var handles = new Dictionary<string, object>(scope.Handles, StringComparer.Ordinal);
         return new FormSchema<TModel>(state, definition, scope.Bindings.Cast<IFieldBinding<TModel>>().ToList(), handles, factory);

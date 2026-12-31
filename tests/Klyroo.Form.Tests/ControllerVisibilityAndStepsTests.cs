@@ -102,7 +102,7 @@ public sealed class ControllerVisibilityAndStepsTests
         };
         var form = new DynamicFormController(schema);
 
-        Assert.True(await form.SubmitAsync());
+        Assert.True(await form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.False(form.BuildOutput().ContainsKey("vat"));
     }
 
@@ -155,7 +155,7 @@ public sealed class ControllerVisibilityAndStepsTests
         Assert.Equal("intro", form.CurrentStep?.Key);
         Assert.False(form.IsLastStep);
 
-        Assert.True(await form.NextStepAsync());
+        Assert.True(await form.NextStepAsync(TestContext.Current.CancellationToken));
         Assert.Equal("details", form.CurrentStep?.Key);
         Assert.False(form.IsFirstStep);
         Assert.True(form.IsLastStep);

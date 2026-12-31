@@ -168,7 +168,7 @@ internal sealed class FormShellView : FormShellBase
     {
         var form = Engine;
         var moved = false;
-        var ok = await FormRun.RunAsync(async () => moved = await form.NextStepAsync(), form, FormTexts.Current, Token);
+        var ok = await FormRun.RunAsync(async () => moved = await form.NextStepAsync(Token), form, FormTexts.Current, Token);
         if (!ok || !moved) RequestFocus();
         return moved;
     }
@@ -178,7 +178,7 @@ internal sealed class FormShellView : FormShellBase
     {
         var form = Engine;
         var moved = false;
-        await FormRun.RunAsync(async () => moved = await form.PreviousStepAsync(), form, FormTexts.Current, Token);
+        await FormRun.RunAsync(async () => moved = await form.PreviousStepAsync(Token), form, FormTexts.Current, Token);
         return moved;
     }
 

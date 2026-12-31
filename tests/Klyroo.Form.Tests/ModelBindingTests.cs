@@ -560,7 +560,7 @@ public sealed class ModelBindingTests
         controller.Set(city, "Nowhere");
         controller.Set(age, 13);
 
-        Assert.False(await controller.SubmitAsync());
+        Assert.False(await controller.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Reserved name", controller.GetError(name));
         Assert.Equal("Unknown city", controller.GetError(city));
         Assert.Contains(controller.Errors, e => e.Value == "Thirteen is not allowed");
@@ -568,12 +568,12 @@ public sealed class ModelBindingTests
         controller.Set(name, "ada");
         controller.Set(city, "Lyon");
         controller.Set(age, 14);
-        Assert.False(await controller.SubmitAsync());
+        Assert.False(await controller.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.DoesNotContain(controller.Errors, e => e.Value == "Thirteen is not allowed");
         Assert.Contains(controller.Errors, e => e.Value == "Goes to the form");
 
         controller.Set(age, 30);
-        Assert.True(await controller.SubmitAsync());
+        Assert.True(await controller.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Empty(controller.Errors);
     }
 

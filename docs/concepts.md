@@ -141,7 +141,7 @@ A page form has no navigation. `GetSectionStates` computes a status for each vis
 ## Submission
 
 ```text
-SubmitAsync() / SubmitAsync(save, target, ct)
+SubmitAsync(ct) / SubmitAsync(save, target, ct)
    already submitting or changing step? -> false
    Validate() on every field            -> false on any error, or on a blocking
                                            form-level error (SubmitFailed = true)
@@ -154,11 +154,11 @@ SubmitAsync() / SubmitAsync(save, target, ct)
    IsSubmitting = false                 (also when a hook or the save step throws)
 ```
 
-`SubmitAsync(save, target)` exists so that the save step runs inside the lifecycle: `IsSubmitting` stays `true` while it works, and the snapshot is retaken only when it returns `true`. A step that fails, or a `save` that returns `false` or throws, puts the target back as it was: only the members the write changed, and nothing your hooks or your save step did. The components expose the save step as `OnSave` (`Func<TModel, CancellationToken, Task<bool>>`). Their `OnSubmit` callback is raised afterwards, with the model, and only on success. If `OnBeforeSubmit` or the save step returns `false`, or a hook throws, the snapshot is not replaced and the form stays dirty.
+`SubmitAsync(save, target)` exists so that the save step runs inside the lifecycle: `IsSubmitting` stays `true` while it works, and the snapshot is retaken only when it returns `true`. A step that fails, or a `save` that returns `false` or throws, puts the target back as it was: only the members the write changed, and nothing your hooks or your save step did. The components expose the save step as `OnSave` (`Func<TModel, CancellationToken, Task<bool>>`). Their `OnSubmit` callback is raised afterwards, with the model, and only on success. If `OnBeforeSubmit` or the save step returns `false`, or a hook throws, the snapshot is not replaced and the form stays dirty. A cancelled token ends the call with an `OperationCanceledException` and is not a failed submission: `SubmitFailed` keeps its value.
 
 An error set with `SetFormError` is a form-level error. A blocking one makes `Validate()` fail whatever step is validated, and it is listed in the error summary after the field errors.
 
-`FormService` opens typed forms as overlays. `CreateFormAsync<TModel>(schema, model, mode)` creates a controller, shows it in the provider and returns a task of `FormSubmitOutcome<TModel>`, which carries the submitted model. Submitting completes the task with `IsCompleted = true`; closing completes it with `false`, and so does opening another form, which replaces the first.
+`FormService` opens typed forms as overlays. `CreateFormAsync<TModel>(schema, model, mode)` creates a controller, shows it in the provider and returns a task of `FormSubmitOutcome<TModel>`, which carries the submitted model. Submitting completes the task with `IsCompleted = true`; closing completes it with `false`, and so does opening another form, which replaces the first, and the end of the scope of the service. A save step given as `onSave` runs before the form closes: when it returns `false` the form stays open.
 
 ## Localization
 

@@ -70,7 +70,7 @@ public sealed class RowGuideTests
         {
             Lines = [new() { Product = "shirt" }, new() { Product = "vase" }, new() { Product = "mug", Quantity = 11 }, new() { Product = "shoes", Size = "40" }],
         });
-        Assert.False(await form.SubmitAsync());
+        Assert.False(await form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal(["Lines[0].Size", "Lines[1].Product", "Lines[2].Quantity"], form.GetErrorEntries().Select(e => e.Path));
     }
 

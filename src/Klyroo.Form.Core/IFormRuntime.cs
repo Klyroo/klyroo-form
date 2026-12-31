@@ -41,19 +41,22 @@ public interface IFormRuntime
     event Action? Changed;
 
     /// <summary>Validates the form and runs its submission hooks, like the submit button does.</summary>
+    /// <param name="cancellationToken">Cancels the wait for the asynchronous rules. The call then throws <see cref="OperationCanceledException"/>, <see cref="IsSubmitting"/> is <c>false</c> again and the form can be submitted again.</param>
     /// <returns><c>true</c> when the form was submitted; <see cref="GetErrorEntries"/> lists the errors when it was not.</returns>
-    Task<bool> SubmitAsync();
+    Task<bool> SubmitAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Puts every field back to the baseline value and clears errors.</summary>
     void Reset();
 
     /// <summary>Moves to the next step, after validating the current one.</summary>
+    /// <param name="cancellationToken">Cancels the wait for the asynchronous rules. The call then throws <see cref="OperationCanceledException"/> and the form stays on its step.</param>
     /// <returns><c>true</c> when the step changed.</returns>
-    Task<bool> NextStepAsync();
+    Task<bool> NextStepAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Moves to the previous step.</summary>
+    /// <param name="cancellationToken">Calls the move off. The call then throws <see cref="OperationCanceledException"/> and the form stays on its step.</param>
     /// <returns><c>true</c> when the step changed.</returns>
-    Task<bool> PreviousStepAsync();
+    Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>One field of an <see cref="IFormRuntime"/>, seen as text and JSON so that code that does not know the type of its value can read and write it.</summary>

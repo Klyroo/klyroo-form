@@ -589,7 +589,7 @@ The value is a `FormFileValue` (or `null`) for a single file, or a `List<FormFil
 }
 ```
 
-`DynamicFormService.CreateFormAsync(schema, input, mode)` returns a task of `DynamicFormOutcome`: `IsCompleted` is `true` after a submit and `false` after a close, and `FormData` holds the output. Mount a `KlyFormProvider` in the layout, as in the [typed guide](guides.md#open-a-form-in-a-dialog-from-anywhere).
+`DynamicFormService.CreateFormAsync(schema, input, mode, onSave)` returns a task of `DynamicFormOutcome`: `IsCompleted` is `true` after a submit and `false` after a close, and `FormData` holds the output. With `onSave: async (form, ct) => ...` you save while the dialog is open: read the values with `form.BuildOutput()`, and return `false` after a `SetError` or a `SetFormError` to keep it open. Mount a `KlyFormProvider` in the layout, as in the [typed guide](guides.md#open-a-form-in-a-dialog-from-anywhere).
 
 ## Prefill, reset and drafts
 

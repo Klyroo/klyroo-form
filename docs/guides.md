@@ -398,6 +398,8 @@ public static readonly FormSchema<Registration> Register = FormSchema.For<Regist
 
 `OnBeforeSubmit` runs after local validation passes and before the save step. It receives the model the values were written into and the controller. Returning `false` cancels the submit, `SetError` puts the message on the field through its handle, and the next `Set` on that field clears it. `SubmitAsync()` returns `false` and the form stays dirty: the baseline is only retaken after a successful submit.
 
+Every hook has a form with a `CancellationToken` as its last parameter: `s.OnBeforeSubmit(async (registration, form, ct) => ...)`, and the same for `OnSubmit`, `OnBeforeNext` and `OnBeforePrevious`. Pass it to your service, and see [Cancel a submission](#cancel-a-submission).
+
 `SetError` takes a `blocking` argument. A blocking error makes `Validate()` and `SubmitAsync()` fail until it is cleared, without calling your service again. Use it when you set the error outside of the submit pipeline, for example from `OnBeforeNext` in a wizard. For an error set inside `OnBeforeSubmit`, which already returns `false`, the default is enough.
 
 `SetFormError(message)` reports a failure that belongs to no field. `ClearErrors(handle)` clears the errors of one field, and `ClearErrors()` clears every error.
@@ -681,6 +683,26 @@ public static class DraftSample
 
 A draft holds the values the user typed and the current step, not the model: restore it on a controller built from the same data. A restored draft is still dirty, because the baseline is the original data. Files are not part of drafts.
 
+## Cancel a submission
+
+Goal: give up on a slow server after ten seconds, without losing what the user typed.
+
+```csharp
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+try
+{
+    await form.SubmitAsync((order, ct) => api.SaveAsync(order, ct), order, timeout.Token);
+}
+catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+{
+    form.SetFormError("The server takes too long to answer. Try again.", blocking: false);
+}
+```
+
+`SubmitAsync`, `NextStepAsync` and `PreviousStepAsync` take an optional token. It reaches the asynchronous rules, the hooks that ask for it and the save step. A cancelled call throws `OperationCanceledException` and leaves the form usable: `IsSubmitting` is `false`, the edits stay, the step does not change, the model you passed has its previous values, and nothing counts as a failed submission. The form can be submitted again at once. After `OnSubmit` has started, only the code that receives the token stops for it, because the library cannot undo what your hook already did.
+
+The components pass a token of their own to the same places. It is cancelled when the component goes away, so a request does not outlive its page.
+
 ## Open a form in a dialog from anywhere
 
 Goal: open a form in a modal dialog or a side drawer from any component, and continue with the result after the user submits.
@@ -736,7 +758,25 @@ Then open a form from any interactive component:
 
 `CreateFormAsync<TModel>(schema, model, mode)` shows the form in the provider and returns a task of `FormSubmitOutcome<TModel>`. `TModel` is inferred from the schema, and the model is optional: without one the form creates a new model. The task completes with `IsCompleted` set to `true` and `Model` set to the submitted model after a successful submit (the one you passed with the values written into it, or the new one the form created), or with `IsCompleted` set to `false` and the model you passed, unchanged, if the user cancels. `FormShellMode.Modal` is the default and renders a centered dialog; `Drawer` renders a full-height panel docked to the end of the viewport, and `Fullscreen` covers the whole viewport. The overlay carries the mode in a `data-mode` attribute. It is a native modal dialog from Klyroo.UI (`KlyModal`, `KlySlideover` for `Drawer`), so focus stays inside it, Escape and a click on the backdrop close the form (the task completes with `IsCompleted = false`), and focus returns to the element that opened the form. While the form is saving it cannot be dismissed.
 
-Do the work after the `await`, as above. The schema hooks `OnBeforeSubmit` and `OnSubmit` run once per submit. Calling `CreateFormAsync` while another form is open replaces it, and the replaced form's task completes with `IsCompleted` set to `false`, as if the user had closed it. `AddKlyrooForm()` registers `FormService` and `DynamicFormService` as scoped services, and one `KlyFormProvider` hosts both.
+After the `await` the dialog is closed, which suits work that cannot fail. When the server can refuse the data, save in `onSave`: the dialog shows that it saves, and stays open with what the user typed when you return `false`.
+
+```csharp
+private async Task Create()
+{
+    var outcome = await Forms.CreateFormAsync(Schema, onSave: async (project, form, ct) =>
+    {
+        var response = await Http.PostAsJsonAsync("/api/projects", project, ct);
+        if (response.IsSuccessStatusCode) return true;
+        form.SetFormError("This name is already used. Choose another one.", blocking: false);
+        return false;
+    });
+    if (outcome.IsCompleted) _projects.Add(outcome.Model!.Name);
+}
+```
+
+`onSave` receives the model with the values written into it, the controller, on which you report the reason (`SetError` puts it on a field), and a token that is cancelled when the form goes away. When it returns `false` or throws, the model gets its previous values again; a call that throws also shows the general notice of the components. `SubmitActiveFormAsync(ct)` submits the open form from code and runs `onSave` too.
+
+The schema hooks `OnBeforeSubmit` and `OnSubmit` run once per submit. Calling `CreateFormAsync` while another form is open replaces it, and the replaced form's task completes with `IsCompleted` set to `false`, as if the user had closed it. The same happens to an open form when the scope of the service ends (a closed tab in Blazor Server), so your code after the `await` always runs: check `IsCompleted` before you use the model. `AddKlyrooForm()` registers `FormService` and `DynamicFormService` as scoped services, and one `KlyFormProvider` hosts both.
 
 ## Edit repeatable rows
 

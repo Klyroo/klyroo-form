@@ -155,6 +155,7 @@ public class KlyFormProvider : KlyOverlayHost
         if (_dynamic.BodyOf is { } body && ReferenceEquals(_dynamic.BodyForm, form)) return body;
         _dynamic.Body?.Dispose();
         var engine = new KlyDynamicFormEngine { Form = form, Shell = service.ActiveMode };
+        if (service.ActiveSave is { } save) engine.OnSave = (_, ct) => save(form, ct);
         engine.Submitted += (_, _) => service.CompleteSubmittedForm(form);
         engine.Cancelled += (_, _) => service.CloseForm();
         _dynamic.Body = engine;

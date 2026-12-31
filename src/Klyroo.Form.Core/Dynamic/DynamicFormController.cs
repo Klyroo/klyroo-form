@@ -73,7 +73,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <summary>Zero-based index of the current step. It stays 0 for a form without steps.</summary>
     public int CurrentStepIndex => _engine.CurrentStepIndex;
 
-    /// <summary><c>true</c> while <see cref="SubmitAsync()"/> is running.</summary>
+    /// <summary><c>true</c> while <see cref="SubmitAsync(CancellationToken)"/> is running.</summary>
     public bool IsSubmitting => _engine.IsSubmitting;
 
     /// <summary><c>true</c> when the schema declares steps.</summary>
@@ -154,7 +154,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <summary>Sets an error on a field, for example one returned by the server, and marks the field touched. The error is removed by the next <see cref="SetValue"/> on that key, by <see cref="ClearError"/> or by <see cref="Reset"/>.</summary>
     /// <param name="path">Key of the field.</param>
     /// <param name="message">The message to show.</param>
-    /// <param name="blocking"><c>true</c> to make <see cref="Validate"/> and <see cref="SubmitAsync()"/> fail until the error is cleared.</param>
+    /// <param name="blocking"><c>true</c> to make <see cref="Validate"/> and <see cref="SubmitAsync(CancellationToken)"/> fail until the error is cleared.</param>
     public void SetError(string path, string message, bool blocking = false) => _engine.SetError(path, message, blocking);
 
     /// <summary>Clears errors set with <see cref="SetError"/> and validation errors, for one field or for all. Clearing a repeatable list also clears the errors of its cells.</summary>
@@ -260,19 +260,22 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     public IReadOnlyDictionary<string, object?> BuildOutput() => _engine.BuildOutput();
 
     /// <summary>Moves to the next step that is not skipped. It validates the current step, then runs <see cref="DynamicFormSchema.OnBeforeNext"/>, and clears the touched state and validation errors of the new step.</summary>
+    /// <param name="cancellationToken">Passed to the asynchronous validators. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form stays on its step.</param>
     /// <returns><c>true</c> if the step changed. <c>false</c> when the form has no steps, is on its last step, is submitting or already changing step, fails validation or a hook returns <c>false</c>.</returns>
-    public Task<bool> NextStepAsync() => _engine.NextStepAsync();
+    public Task<bool> NextStepAsync(CancellationToken cancellationToken = default) => _engine.NextStepAsync(cancellationToken);
 
     /// <summary>Moves to the previous step that is not skipped, after <see cref="DynamicFormSchema.OnBeforePrevious"/>. Values are kept and the touched state and validation errors are cleared.</summary>
+    /// <param name="cancellationToken">When it is already cancelled the call throws <see cref="OperationCanceledException"/>.</param>
     /// <returns><c>true</c> if the step changed. <c>false</c> when the form has no steps, is on its first step, is submitting or already changing step, or a hook returns <c>false</c>.</returns>
-    public Task<bool> PreviousStepAsync() => _engine.PreviousStepAsync();
+    public Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default) => _engine.PreviousStepAsync(cancellationToken);
 
     /// <summary>Validates every field in effect, runs <see cref="DynamicFormSchema.OnBeforeSubmit"/> then <see cref="DynamicFormSchema.OnSubmit"/>, and on success takes a new initial snapshot so the form is no longer dirty. <see cref="IsSubmitting"/> is true meanwhile. Use <see cref="SubmitAsync(Func{DynamicFormController, CancellationToken, Task{bool}}, CancellationToken)"/> to run your own save step inside the same lifecycle.</summary>
+    /// <param name="cancellationToken">Passed to the asynchronous validators. When it is cancelled before <see cref="DynamicFormSchema.OnSubmit"/> starts, the call throws <see cref="OperationCanceledException"/> and the form can be edited and submitted again; it does not count as a failed submission.</param>
     /// <returns><c>true</c> if the form was submitted. <c>false</c> if a submission is already running, validation fails or <see cref="DynamicFormSchema.OnBeforeSubmit"/> returns <c>false</c>.</returns>
-    public Task<bool> SubmitAsync() => _engine.SubmitAsync();
+    public Task<bool> SubmitAsync(CancellationToken cancellationToken = default) => _engine.SubmitAsync(cancellationToken);
 
     /// <summary>
-    /// Submits like <see cref="SubmitAsync()"/> and runs <paramref name="handler"/>, your save step, after <see cref="DynamicFormSchema.OnSubmit"/>, while <see cref="IsSubmitting"/> is still <c>true</c>.
+    /// Submits like <see cref="SubmitAsync(CancellationToken)"/> and runs <paramref name="handler"/>, your save step, after <see cref="DynamicFormSchema.OnSubmit"/>, while <see cref="IsSubmitting"/> is still <c>true</c>.
     /// The dirty snapshot is retaken, and the form stops being dirty, only when every step succeeded, so a handler that returns <c>false</c> or throws leaves the user's edits
     /// dirty and the form editable again. <see cref="IsSubmitting"/> goes back to <c>false</c> in every case, and a second call while one runs returns <c>false</c> at once.
     /// </summary>
@@ -321,7 +324,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <summary>
     /// Validates like <see cref="Validate"/>, then runs the asynchronous rules (see <see cref="DynamicFieldSchema.AsyncValidators"/>) of the validated fields that have a non-empty value,
     /// pass their synchronous checks and have no result yet for the current value, in parallel across fields, and validates again with their results.
-    /// <see cref="SubmitAsync()"/> and <see cref="NextStepAsync"/> call it.
+    /// <see cref="SubmitAsync(CancellationToken)"/> and <see cref="NextStepAsync"/> call it.
     /// </summary>
     /// <param name="currentStepOnly"><c>true</c> to validate only the fields of the current step.</param>
     /// <param name="cancellationToken">Cancels the rules that run. The rules run now, so a background run of the same field is cancelled and its result is not reused.</param>
@@ -363,7 +366,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
 
     /// <summary>Sets an error on the form as a whole, for a failure that belongs to no field (a server rejection, a conflict). It is a <see cref="SetError"/> on <see cref="FormErrorKey"/>, so it shows in the error summary, and it clears with <see cref="ClearError"/> or <see cref="Reset"/>.</summary>
     /// <param name="message">The message to show.</param>
-    /// <param name="blocking"><c>true</c> to make <see cref="Validate"/> and <see cref="SubmitAsync()"/> fail until the error is cleared. The default is <c>true</c>, since a form-level error usually means the data cannot be saved as it is; fields do not clear it when they change, so call <see cref="ClearError"/> when the user fixes the cause.</param>
+    /// <param name="blocking"><c>true</c> to make <see cref="Validate"/> and <see cref="SubmitAsync(CancellationToken)"/> fail until the error is cleared. The default is <c>true</c>, since a form-level error usually means the data cannot be saved as it is; fields do not clear it when they change, so call <see cref="ClearError"/> when the user fixes the cause.</param>
     public void SetFormError(string message, bool blocking = true) => _engine.SetFormError(message, blocking);
 
     /// <summary>The messages of the form-level errors: those set with <see cref="SetError"/> on a key that matches no field of the schema, such as <see cref="FormErrorKey"/>.</summary>

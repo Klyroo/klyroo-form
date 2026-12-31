@@ -433,7 +433,7 @@ public sealed class ExtensibilityTests : BunitContext
         var form = Form(FileField());
         form.SetValue("doc", FormFileValue.FromBytes("a.txt", [1]));
 
-        Assert.True(await form.SubmitAsync());
+        Assert.True(await form.SubmitAsync(TestContext.Current.CancellationToken));
 
         Assert.False(form.IsDirty);
         Assert.Equal("a.txt", form.GetValue<FormFileValue>("doc")!.Name);

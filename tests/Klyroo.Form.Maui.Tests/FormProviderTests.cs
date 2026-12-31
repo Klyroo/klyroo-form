@@ -72,11 +72,11 @@ public class FormProviderTests
     {
         var service = new FormService();
         Provider(service);
-        Assert.False(await service.SubmitActiveFormAsync());
+        Assert.False(await service.SubmitActiveFormAsync(TestContext.Current.CancellationToken));
 
         var outcome = service.CreateFormAsync(PersonSchema(), new Person { Name = "Ada" });
 
-        Assert.True(await service.SubmitActiveFormAsync());
+        Assert.True(await service.SubmitActiveFormAsync(TestContext.Current.CancellationToken));
         Assert.True((await outcome).IsCompleted);
     }
 
@@ -87,7 +87,7 @@ public class FormProviderTests
         var provider = Provider(service);
         var outcome = service.CreateFormAsync(PersonSchema(), new Person());
 
-        Assert.False(await service.SubmitActiveFormAsync());
+        Assert.False(await service.SubmitActiveFormAsync(TestContext.Current.CancellationToken));
 
         Assert.True(service.IsOpen);
         Assert.True(provider.TypedModal.IsOpen);
@@ -146,6 +146,63 @@ public class FormProviderTests
 
         gate.SetResult(true);
         await submit;
+    }
+
+    [Fact]
+    public async Task A_refused_save_keeps_the_form_open_with_its_reason_and_an_accepted_one_closes_it()
+    {
+        var service = new FormService();
+        var provider = Provider(service);
+        var accept = false;
+        var person = new Person { Name = "Ada" };
+        var form = new PersonForm();
+        var outcome = service.CreateFormAsync(form.Schema, person, onSave: (_, controller, _) =>
+        {
+            if (!accept) controller.SetError(form.Name, "This name is taken.");
+            return Task.FromResult(accept);
+        });
+        var body = (KlyFormEngine<Person>)provider.TypedModal.Body!;
+
+        Assert.False(await body.SubmitAsync());
+
+        Assert.True(provider.TypedModal.IsOpen);
+        Assert.False(outcome.IsCompleted);
+        Assert.Equal("This name is taken.", body.ShellView!.Views<FormFieldView>().First().Field.Error);
+
+        accept = true;
+        Assert.True(await body.SubmitAsync());
+        Assert.False(provider.TypedModal.IsOpen);
+        Assert.True((await outcome).IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_refused_save_keeps_the_dynamic_form_open_and_an_accepted_one_closes_it()
+    {
+        var service = new DynamicFormService();
+        Provider(dynamic: service);
+        var accept = false;
+        var outcome = service.CreateFormAsync(new DynamicFormSchema { Fields = [new DynamicFieldSchema { Key = "name" }] }, onSave: (_, _) => Task.FromResult(accept));
+
+        Assert.False(await service.SubmitActiveFormAsync(TestContext.Current.CancellationToken));
+        Assert.True(service.IsOpen);
+        Assert.False(outcome.IsCompleted);
+
+        accept = true;
+        Assert.True(await service.SubmitActiveFormAsync(TestContext.Current.CancellationToken));
+        Assert.True((await outcome).IsCompleted);
+    }
+
+    [Fact]
+    public async Task Disposing_the_service_completes_the_task_of_the_open_form()
+    {
+        var service = new FormService();
+        var outcome = service.CreateFormAsync(PersonSchema(), new Person());
+
+        service.Dispose();
+
+        Assert.True(outcome.IsCompleted);
+        Assert.False((await outcome).IsCompleted);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => service.CreateFormAsync(PersonSchema()));
     }
 
     [Fact]

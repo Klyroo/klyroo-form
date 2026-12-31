@@ -336,21 +336,24 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     public Task<bool> ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default) => _engine.ValidateAsync(currentStepOnly, cancellationToken);
 
     /// <summary>Moves to the next step that is not skipped, after validating the current one and running the <c>OnBeforeNext</c> hook.</summary>
+    /// <param name="cancellationToken">Passed to the asynchronous rules and to the hook. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form stays on its step.</param>
     /// <returns><c>true</c> if the step changed.</returns>
-    public Task<bool> NextStepAsync() => _engine.NextStepAsync();
+    public Task<bool> NextStepAsync(CancellationToken cancellationToken = default) => _engine.NextStepAsync(cancellationToken);
 
     /// <summary>Moves to the previous step that is not skipped, after the <c>OnBeforePrevious</c> hook.</summary>
+    /// <param name="cancellationToken">Passed to the hook.</param>
     /// <returns><c>true</c> if the step changed.</returns>
-    public Task<bool> PreviousStepAsync() => _engine.PreviousStepAsync();
+    public Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default) => _engine.PreviousStepAsync(cancellationToken);
 
     /// <summary>Validates every field in effect, runs the model checks, <c>OnBeforeSubmit</c> and <c>OnSubmit</c>, and on success takes a new baseline so the form is no longer dirty. The model is created from the values for the checks and hooks and then dropped; use the overload with a save step to get it.</summary>
+    /// <param name="cancellationToken">Passed to the asynchronous rules and to the hooks. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form can be edited and submitted again; it does not count as a failed submission. Once <c>OnSubmit</c> has started, only the code that receives the token stops for it.</param>
     /// <returns><c>true</c> if the form was submitted.</returns>
-    public Task<bool> SubmitAsync() => _engine.SubmitAsync((_, ct) => RunAsync(null, default, ct), CancellationToken.None);
+    public Task<bool> SubmitAsync(CancellationToken cancellationToken = default) => _engine.SubmitAsync((_, ct) => RunAsync(null, default, ct), cancellationToken);
 
     /// <summary>Submits the form with your save step inside the same lifecycle. The steps are: validate (waiting for asynchronous rules); write the values into <paramref name="target"/>, or create a new model when there is none; run the model checks and <c>OnBeforeSubmit</c> and <c>OnSubmit</c> on that model; call <paramref name="save"/>. When a step fails, or <paramref name="save"/> returns <c>false</c> or throws, the members the write changed get their previous values again (a list or a multiple choice holds its previous items, and a row gets its previous cells). Members the form did not write are not touched, and nothing that <c>OnBeforeSubmit</c>, <c>OnSubmit</c> or <paramref name="save"/> did is undone, neither on the model nor outside it: <c>OnSubmit</c> runs before <paramref name="save"/>, so its side effects stay when the save fails. When all succeed the baseline is retaken, so the form is no longer dirty.</summary>
     /// <param name="save">Saves the model. Return <c>false</c> to report a failure.</param>
     /// <param name="target">The model to write into, or <c>null</c> to save a new one.</param>
-    /// <param name="cancellationToken">Passed to the waits and to <paramref name="save"/>.</param>
+    /// <param name="cancellationToken">Passed to the asynchronous rules, to the hooks and to <paramref name="save"/>. When it is cancelled the call throws <see cref="OperationCanceledException"/>, the model gets its previous values again and the form can be submitted again; it does not count as a failed submission.</param>
     /// <returns><c>true</c> if the form was submitted and saved.</returns>
     public Task<bool> SubmitAsync(Func<TModel, CancellationToken, Task<bool>> save, TModel? target = default, CancellationToken cancellationToken = default)
     {
@@ -386,8 +389,9 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
             if (model is not null)
             {
                 if (!CheckModel(model)) return Rollback(plan);
-                if (state.BeforeSubmit is { } before && !await before(model, this)) return Rollback(plan);
-                if (state.OnSubmit is { } submit) await submit(model, this);
+                if (state.BeforeSubmit is { } before && !await before(model, this, cancellationToken)) return Rollback(plan);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (state.OnSubmit is { } submit) await submit(model, this, cancellationToken);
             }
             if (save is not null && !await save(model!, cancellationToken)) return Rollback(plan);
             AdoptRows(plan, written);
@@ -449,7 +453,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     /// <returns>The draft, which <see cref="FormDraft.ToJson"/> writes as JSON.</returns>
     public FormDraft ExportDraft(bool includeSensitive = false) => _engine.ExportState(includeSensitive);
 
-    /// <summary>Puts the values of a draft back into the form, as if the user had typed them. The baseline of dirty tracking is not touched, so the restored fields count as unsaved changes. A value of the draft that is not a value of its field (<c>abc</c> for a date) is kept as the text it is and reported by <see cref="Validate"/> and <see cref="SubmitAsync()"/> as an error of the field. The rows of a restored list come from no item of a model, so a write creates new items for them.</summary>
+    /// <summary>Puts the values of a draft back into the form, as if the user had typed them. The baseline of dirty tracking is not touched, so the restored fields count as unsaved changes. A value of the draft that is not a value of its field (<c>abc</c> for a date) is kept as the text it is and reported by <see cref="Validate"/> and <see cref="SubmitAsync(CancellationToken)"/> as an error of the field. The rows of a restored list come from no item of a model, so a write creates new items for them.</summary>
     /// <param name="draft">The draft, from <see cref="ExportDraft"/> or <see cref="FormDraft.FromJson"/>.</param>
     public void RestoreDraft(FormDraft draft) => _engine.RestoreDraft(draft);
 

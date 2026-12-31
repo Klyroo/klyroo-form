@@ -74,8 +74,8 @@ internal static class DynamicCompiler
             Sections = schema.Sections.Select(s => Section(s, walk)).ToList(),
             OnBeforeSubmit = Adapt(schema.OnBeforeSubmit),
             OnSubmit = Adapt(schema.OnSubmit),
-            OnBeforeNext = schema.OnBeforeNext is { } next ? (e, i) => next(Owner(e), i) : null,
-            OnBeforePrevious = schema.OnBeforePrevious is { } previous ? (e, i) => previous(Owner(e), i) : null,
+            OnBeforeNext = schema.OnBeforeNext is { } next ? (e, i, _) => next(Owner(e), i) : null,
+            OnBeforePrevious = schema.OnBeforePrevious is { } previous ? (e, i, _) => previous(Owner(e), i) : null,
         };
         CheckKeys(definition);
         return new CompiledDynamic { Definition = definition, Nodes = nodes };

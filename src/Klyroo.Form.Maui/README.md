@@ -63,6 +63,8 @@ var outcome = await FormService.Default.CreateFormAsync(schema, model, FormShell
 if (outcome.IsCompleted) await SaveAsync(outcome.Model!);
 ```
 
+To keep the overlay open when the server refuses the data, save in `onSave: async (model, form, token) => ...` and return `false`.
+
 Guard a page:
 
 ```csharp

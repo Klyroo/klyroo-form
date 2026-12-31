@@ -41,13 +41,13 @@ internal sealed class BuilderState<TModel>
 
     public List<string> IgnoreDirty { get; } = [];
 
-    public Func<TModel, FormController<TModel>, Task<bool>>? BeforeSubmit { get; set; }
+    public Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? BeforeSubmit { get; set; }
 
-    public Func<TModel, FormController<TModel>, Task>? OnSubmit { get; set; }
+    public Func<TModel, FormController<TModel>, CancellationToken, Task>? OnSubmit { get; set; }
 
-    public Func<FormController<TModel>, int, Task<bool>>? BeforeNext { get; set; }
+    public Func<FormController<TModel>, int, CancellationToken, Task<bool>>? BeforeNext { get; set; }
 
-    public Func<FormController<TModel>, int, Task<bool>>? BeforePrevious { get; set; }
+    public Func<FormController<TModel>, int, CancellationToken, Task<bool>>? BeforePrevious { get; set; }
 
     public void Claim(string key)
     {
@@ -562,14 +562,34 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
     public FormSchemaBuilder<TModel> OnBeforeSubmit(Func<TModel, FormController<TModel>, Task<bool>> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
+        State.BeforeSubmit = (model, form, _) => hook(model, form);
+        return this;
+    }
+
+    /// <summary>Runs a check that can be cancelled before the save step. See <see cref="OnBeforeSubmit(Func{TModel, FormController{TModel}, Task{bool}})"/>.</summary>
+    /// <param name="hook">Receives the model, the controller and the token given to <c>SubmitAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnBeforeSubmit(Func<TModel, FormController<TModel>, CancellationToken, Task<bool>> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
         State.BeforeSubmit = hook;
         return this;
     }
 
-    /// <summary>Runs when the form is submitted and validation and <see cref="OnBeforeSubmit"/> succeeded, before the save step. An exception it throws propagates to the caller of <c>SubmitAsync</c>.</summary>
+    /// <summary>Runs when the form is submitted and validation and <c>OnBeforeSubmit</c> succeeded, before the save step. An exception it throws propagates to the caller of <c>SubmitAsync</c>.</summary>
     /// <param name="hook">Receives the model and the controller.</param>
     /// <returns>The builder.</returns>
     public FormSchemaBuilder<TModel> OnSubmit(Func<TModel, FormController<TModel>, Task> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
+        State.OnSubmit = (model, form, _) => hook(model, form);
+        return this;
+    }
+
+    /// <summary>Runs work that can be cancelled when the form is submitted. See <see cref="OnSubmit(Func{TModel, FormController{TModel}, Task})"/>.</summary>
+    /// <param name="hook">Receives the model, the controller and the token given to <c>SubmitAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnSubmit(Func<TModel, FormController<TModel>, CancellationToken, Task> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
         State.OnSubmit = hook;
@@ -582,6 +602,16 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
     public FormSchemaBuilder<TModel> OnBeforeNext(Func<FormController<TModel>, int, Task<bool>> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
+        State.BeforeNext = (form, step, _) => hook(form, step);
+        return this;
+    }
+
+    /// <summary>Runs a check that can be cancelled before moving forward. See <see cref="OnBeforeNext(Func{FormController{TModel}, int, Task{bool}})"/>.</summary>
+    /// <param name="hook">Receives the controller, the index of the current step and the token given to <c>NextStepAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnBeforeNext(Func<FormController<TModel>, int, CancellationToken, Task<bool>> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
         State.BeforeNext = hook;
         return this;
     }
@@ -590,6 +620,16 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
     /// <param name="hook">Receives the controller and the index of the current step.</param>
     /// <returns>The builder.</returns>
     public FormSchemaBuilder<TModel> OnBeforePrevious(Func<FormController<TModel>, int, Task<bool>> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
+        State.BeforePrevious = (form, step, _) => hook(form, step);
+        return this;
+    }
+
+    /// <summary>Runs a check that can be cancelled before moving back. See <see cref="OnBeforePrevious(Func{FormController{TModel}, int, Task{bool}})"/>.</summary>
+    /// <param name="hook">Receives the controller, the index of the current step and the token given to <c>PreviousStepAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnBeforePrevious(Func<FormController<TModel>, int, CancellationToken, Task<bool>> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
         State.BeforePrevious = hook;

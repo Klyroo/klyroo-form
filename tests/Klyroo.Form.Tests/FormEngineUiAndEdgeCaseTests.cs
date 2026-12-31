@@ -159,14 +159,14 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
             ]
         });
 
-        Assert.False(await wizard.NextStepAsync());
+        Assert.False(await wizard.NextStepAsync(TestContext.Current.CancellationToken));
         Assert.Equal("info", wizard.CurrentStep?.Key);
 
         allowNext = true;
-        Assert.True(await wizard.NextStepAsync());
+        Assert.True(await wizard.NextStepAsync(TestContext.Current.CancellationToken));
         Assert.Equal("confirm", wizard.CurrentStep?.Key);
 
-        Assert.True(await wizard.PreviousStepAsync());
+        Assert.True(await wizard.PreviousStepAsync(TestContext.Current.CancellationToken));
         Assert.Equal("info", wizard.CurrentStep?.Key);
     }
 

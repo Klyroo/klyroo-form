@@ -111,13 +111,13 @@ public sealed class RowConditionTests : BunitContext
     {
         var (schema, h) = Declare(size: (f, h) => f.Required().VisibleWhen((row, _) => row.Get(h.Product) == "shirt"));
         var form = new FormController<Quote>(schema, new Quote { Lines = [new() { Product = "shirt" }] });
-        Assert.False(await form.SubmitAsync());
+        Assert.False(await form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.True(form.HasBlockingErrors);
 
         form.Rows(h.Lines)[0].Set(h.Product, "mug");
         Assert.False(form.HasBlockingErrors);
         Assert.Empty(form.Errors);
-        Assert.True(await form.SubmitAsync());
+        Assert.True(await form.SubmitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public sealed class RowConditionTests : BunitContext
         var (schema, h) = Declare(product: (f, h) => { checks.On(f, h); f.VisibleWhen((row, _) => row.Index != 1); });
         var form = new FormController<Quote>(schema, new Quote { Lines = [new() { Product = "a" }, new() { Product = "hidden" }, new() { Product = "c" }] });
 
-        var submit = form.SubmitAsync();
+        var submit = form.SubmitAsync(TestContext.Current.CancellationToken);
         Assert.False(submit.IsCompleted);
         Assert.Equal(["a", "c"], checks.Calls.Select(c => c.Value));
         checks.Calls[0].Answer.SetResult(null);
@@ -315,7 +315,7 @@ public sealed class RowConditionTests : BunitContext
         Assert.Equal("taken", form.Rows(h.Lines)[2].GetError(h.Product));
 
         form.Rows(h.Lines)[2].Set(h.Product, "d");
-        submit = form.SubmitAsync();
+        submit = form.SubmitAsync(TestContext.Current.CancellationToken);
         checks.Calls[^1].Answer.SetResult(null);
         Assert.True(await submit);
         Assert.Equal(["a", "c", "d"], checks.Calls.Select(c => c.Value));
@@ -327,7 +327,7 @@ public sealed class RowConditionTests : BunitContext
         var checks = new Checks();
         var (schema, h) = Declare(product: checks.On);
         var form = new FormController<Quote>(schema, new Quote { Lines = [new() { Product = "a" }, new() { Product = "b" }] });
-        var submit = form.SubmitAsync();
+        var submit = form.SubmitAsync(TestContext.Current.CancellationToken);
         form.RemoveRow(h.Lines, 0);
         checks.Calls[1].Answer.SetResult(null);
         Assert.True(await submit);
@@ -421,7 +421,7 @@ public sealed class RowConditionTests : BunitContext
                 },
             ],
         }, new Dictionary<string, object?> { ["lines"] = new List<Dictionary<string, object?>> { new() { ["sku"] = "bad" }, new() { ["sku"] = "good" } } });
-        Assert.False(await form.SubmitAsync());
+        Assert.False(await form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal(["lines[0].sku"], form.Errors.Keys);
         form.MoveArrayItem("lines", 0, 1);
         Assert.Equal(["lines[1].sku"], form.Errors.Keys);

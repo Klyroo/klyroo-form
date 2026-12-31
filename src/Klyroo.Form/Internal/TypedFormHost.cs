@@ -62,7 +62,7 @@ internal sealed class TypedFormHost<[DynamicallyAccessedMembers(FormModelTrim.Me
         CancellationToken cancellationToken)
     {
         if (Controller is not { } form) return false;
-        if (onSave is null && !onSubmit.HasDelegate) return await form.SubmitAsync().ConfigureAwait(false);
+        if (onSave is null && !onSubmit.HasDelegate) return await form.SubmitAsync(cancellationToken).ConfigureAwait(false);
         TModel? submitted = default;
         var done = await form.SubmitAsync(
             async (value, ct) =>

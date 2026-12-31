@@ -202,7 +202,7 @@ public sealed class AsyncValidationTests : BunitContext
         await Until(() => gate.Calls.Count == 1);
         Assert.True(form.IsSubmitting);
         Assert.True(form.IsValidating("username"));
-        Assert.False(await form.SubmitAsync());
+        Assert.False(await form.SubmitAsync(TestContext.Current.CancellationToken));
 
         gate.Release("ada", "Taken");
 
@@ -220,7 +220,7 @@ public sealed class AsyncValidationTests : BunitContext
         var form = Form(Username(gate));
         form.SetValue("username", "ada");
 
-        var submit = form.SubmitAsync();
+        var submit = form.SubmitAsync(TestContext.Current.CancellationToken);
         await Until(() => gate.Calls.Count == 1);
         gate.Release("ada");
 
@@ -238,7 +238,7 @@ public sealed class AsyncValidationTests : BunitContext
         gate.Release("ada");
         await Until(() => !form.IsValidating("username"));
 
-        Assert.True(await form.SubmitAsync());
+        Assert.True(await form.SubmitAsync(TestContext.Current.CancellationToken));
 
         Assert.Single(gate.Calls);
     }
@@ -251,7 +251,7 @@ public sealed class AsyncValidationTests : BunitContext
         form.SetValue("username", "ada", markTouched: true);
         await Until(() => gate.Calls.Count == 1);
 
-        var submit = form.SubmitAsync();
+        var submit = form.SubmitAsync(TestContext.Current.CancellationToken);
         await Task.Delay(30, Xunit.TestContext.Current.CancellationToken);
         gate.Release("ada");
 
@@ -267,7 +267,7 @@ public sealed class AsyncValidationTests : BunitContext
         form.SetValue("username", "ada", markTouched: true);
         Assert.True(form.IsValidating("username"));
 
-        var submit = form.SubmitAsync();
+        var submit = form.SubmitAsync(TestContext.Current.CancellationToken);
         await Until(() => gate.Calls.Count == 1);
         gate.Release("ada");
 
@@ -296,7 +296,7 @@ public sealed class AsyncValidationTests : BunitContext
         Assert.Equal(1, calls);
         Assert.Null(form.GetError("username"));
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => form.SubmitAsync());
+        await Assert.ThrowsAsync<HttpRequestException>(() => form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.False(form.IsSubmitting);
         Assert.Equal(2, calls);
     }
@@ -316,7 +316,7 @@ public sealed class AsyncValidationTests : BunitContext
         });
         form.SetValue("username", "ada");
 
-        var next = form.NextStepAsync();
+        var next = form.NextStepAsync(TestContext.Current.CancellationToken);
         await Until(() => gate.Calls.Count == 1);
         Assert.Equal(0, form.CurrentStepIndex);
         gate.Release("ada", "Taken");
@@ -329,7 +329,7 @@ public sealed class AsyncValidationTests : BunitContext
         await Until(() => gate.Calls.Count == 2);
         gate.Release("bob");
         await Until(() => !form.IsValidating("username"));
-        Assert.True(await form.NextStepAsync());
+        Assert.True(await form.NextStepAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, form.CurrentStepIndex);
         Assert.Equal(2, gate.Calls.Count);
     }
@@ -528,7 +528,7 @@ public sealed class AsyncValidationTests : BunitContext
         });
         form.SetValue("username", "ada");
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => form.SubmitAsync());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, calls);
         Assert.False(form.IsSubmitting);
     }

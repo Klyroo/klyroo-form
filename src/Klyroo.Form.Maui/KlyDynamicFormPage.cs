@@ -70,7 +70,7 @@ public sealed class KlyDynamicFormPage : ContentView, IDisposable
         if (Form is not { } form) return false;
         var done = OnSave is { } save
             ? await form.SubmitAsync((f, ct) => save(f.BuildOutput(), ct), cancellationToken)
-            : await form.SubmitAsync();
+            : await form.SubmitAsync(cancellationToken);
         if (done) Submitted?.Invoke(this, new DynamicFormOutputEventArgs(form.BuildOutput()));
         return done;
     }

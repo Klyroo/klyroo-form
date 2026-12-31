@@ -161,7 +161,7 @@ internal sealed class FormModelHost<[DynamicallyAccessedMembers(FormModelTrim.Me
     public async Task<bool> SubmitAsync(Func<TModel, CancellationToken, Task<bool>>? onSave, Action<TModel>? onSubmitted, TModel? model, CancellationToken cancellationToken)
     {
         if (Controller is not { } form) return false;
-        if (onSave is null && onSubmitted is null) return await form.SubmitAsync();
+        if (onSave is null && onSubmitted is null) return await form.SubmitAsync(cancellationToken);
         TModel? submitted = default;
         var done = await form.SubmitAsync(
             async (value, ct) =>

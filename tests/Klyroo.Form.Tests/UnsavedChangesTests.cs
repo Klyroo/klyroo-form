@@ -322,7 +322,7 @@ public sealed class UnsavedChangesTests : BunitContext
         }));
         form.SetValue("name", "Grace");
 
-        Assert.True(await form.SubmitAsync());
+        Assert.True(await form.SubmitAsync(TestContext.Current.CancellationToken));
         await Navigate(nav, "/after-save");
 
         Assert.Equal(0, asked);

@@ -11,4 +11,8 @@
     <ProjectReference Include="..\..\src\Klyroo.Form\Klyroo.Form.csproj" />
     <ProjectReference Include="..\..\src\Klyroo.Form.DataAnnotations\Klyroo.Form.DataAnnotations.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- bUnit has a TestContext too. -->
+    <Using Include="Xunit.TestContext" Alias="TestContext" />
+  </ItemGroup>
 </Project>
