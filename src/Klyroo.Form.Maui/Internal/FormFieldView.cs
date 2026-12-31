@@ -324,7 +324,7 @@ internal sealed class FormArrayView : FormNodeView
         public void Show(IReadOnlyList<FormFieldView> views)
         {
             Shown = views;
-            Grid.SetItems([.. views.Select(v => ((View)v, v.Node.Span))]);
+            Grid.SetItems(((View View, int Span)[])[.. views.Select(v => ((View)v, v.Node.Span))]);
         }
     }
 }
