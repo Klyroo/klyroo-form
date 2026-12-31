@@ -14,8 +14,15 @@ internal static class RowOrigin
     public static object? Get(IReadOnlyDictionary<string, object?> row) =>
         row is Dictionary<string, object?> dictionary && Origins.TryGetValue(dictionary, out var item) ? item : null;
 
+    // What two copies of the same row have in common: the row of the form and the one of the baseline it was copied from.
+    private static readonly ConditionalWeakTable<Dictionary<string, object?>, object> Identities = new();
+
+    public static bool IsSameRow(Dictionary<string, object?> a, Dictionary<string, object?> b) =>
+        ReferenceEquals(a, b) || (Identities.TryGetValue(a, out var x) && Identities.TryGetValue(b, out var y) && ReferenceEquals(x, y));
+
     public static Dictionary<string, object?> Carry(Dictionary<string, object?> from, Dictionary<string, object?> to)
     {
+        Identities.AddOrUpdate(to, Identities.GetValue(from, _ => new object()));
         if (Origins.TryGetValue(from, out var item)) Origins.AddOrUpdate(to, item);
         return to;
     }

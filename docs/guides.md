@@ -1340,8 +1340,34 @@ if (!await form.SubmitAsync())
 
 - `TrySet` checks the value before it stores it. A choice is matched by its value or its label, a date is read as `yyyy-MM-dd`, and a refused value changes nothing. The `FormWriteResult` says why in `Error`.
 - `WriteValue(writer)` writes the current value as JSON. A password or a one-time code (`Sensitive`) writes `null`.
+- `Error` is the message to show for the field, `IsDirty` whether its value differs from the baseline, and `IsValidating` whether an asynchronous rule is checking it.
 - `Options` lists the choices of a field as text, `IsRequired` whether it must have a value now, and `IsOffPage` whether it belongs to another step of a wizard.
 - `form.SubmitAsync()`, `NextStepAsync()`, `PreviousStepAsync()` and `Reset()` act on the form. A submit runs the rules and the hooks, not the `OnSave` of the component that shows it.
+
+A repeatable list is an `IFormListFieldAccess`. It adds, removes and moves rows, and `GetCells(row)` returns the cells of a row as `IFormFieldAccess`, named by their column:
+
+```csharp
+/// <summary>Adds a row per element of a JSON array of objects, and returns why some cells were refused.</summary>
+public static IReadOnlyList<string> Import(IFormRuntime form, string listKey, JsonElement rows)
+{
+    var refused = new List<string>();
+    if (form.Fields.FirstOrDefault(f => f.Key == listKey) is not IFormListFieldAccess { IsHidden: false, IsDisabled: false } list) return refused;
+    foreach (var values in rows.EnumerateArray())
+    {
+        list.AddRow();
+        var row = list.RowCount - 1;
+        foreach (var cell in list.GetCells(row))
+        {
+            if (cell.IsDisabled || !values.TryGetProperty(cell.Key, out var value)) continue;
+            var result = cell.TrySet(value);
+            if (!result.Ok) refused.Add($"Row {row + 1}, {cell.Label}: {result.Error}");
+        }
+    }
+    return refused;
+}
+```
+
+A cell answers for its row: `IsHidden`, `IsRequired`, `IsDisabled` and `Options` follow the conditions of the column for that row, and the cell stays with the row when `MoveRow` or `RemoveRow` changes its position. The cells of a row added since the baseline are all dirty.
 
 [Klyroo.Agent](https://github.com/Klyroo/klyroo-agent) builds its form tools on this interface.
 

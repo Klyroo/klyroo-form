@@ -234,6 +234,14 @@ public class FormSupportTests
 
         public IReadOnlyList<IFormFieldAccess> Fields => [];
 
+        public bool IsSubmitting => false;
+
+        public bool IsFirstStep => true;
+
+        public bool IsLastStep => true;
+
+        public IReadOnlyList<FormErrorEntry> GetErrorEntries() => [];
+
         public event Action? Changed
         {
             add { }
@@ -249,16 +257,6 @@ public class FormSupportTests
         public Task<bool> NextStepAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
 
         public Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
-    }
-
-    [Fact]
-    public void A_runtime_of_the_application_needs_none_of_the_members_with_a_default()
-    {
-        IFormRuntime form = new NotOurs();
-        Assert.Empty(form.GetErrorEntries());
-        Assert.False(form.IsSubmitting);
-        Assert.True(form.IsFirstStep);
-        Assert.True(form.IsLastStep);
     }
 
     [Fact]

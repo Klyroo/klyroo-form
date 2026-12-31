@@ -9,10 +9,10 @@ namespace Klyroo.Form;
 internal sealed partial class FormEngine
 {
     // What a state belongs to: a field, or the cell of a column in a row. The equality of a row is the identity of the object.
-    private readonly record struct NodeKey(string Field, Dictionary<string, object?>? Row = null, string? Column = null);
+    internal readonly record struct NodeKey(string Field, Dictionary<string, object?>? Row = null, string? Column = null);
 
     // A field, or the cell of a column in a row, with their definitions.
-    private readonly record struct Target(FieldNode Node, FieldNode? List = null, Dictionary<string, object?>? Row = null)
+    internal readonly record struct Target(FieldNode Node, FieldNode? List = null, Dictionary<string, object?>? Row = null)
     {
         public NodeKey Key => List is null ? new NodeKey(Node.Key) : new NodeKey(List.Key, Row, Node.Key);
     }
@@ -21,11 +21,11 @@ internal sealed partial class FormEngine
 
     private object? ValueOf(Target target) => target.Row is null ? GetValue(target.Node.Key) : target.Row.GetValueOrDefault(target.Node.Key);
 
-    private bool IsInEffect(Target target) => target.List is null
+    internal bool IsInEffect(Target target) => target.List is null
         ? ActiveFields.Contains(target.Node)
         : IndexOfRow(target.List.Key, target.Row!) >= 0 && ActiveFields.Contains(target.List) && ShouldRenderField(target.Node, ScopeOf(target));
 
-    private static bool IsList(FieldNode field) => field.Kind is FormFieldKind.ArrayList or FormFieldKind.ArrayTable;
+    internal static bool IsList(FieldNode field) => field.Kind is FormFieldKind.ArrayList or FormFieldKind.ArrayTable;
 
     // The children of a repeatable list that are columns: stateful leaves. Whether a cell is visible is asked for each row.
     internal static IEnumerable<FieldNode> Columns(FieldNode arrayField) =>
@@ -213,6 +213,40 @@ internal sealed partial class FormEngine
         if (_cellErrors.IsEmpty || !TryGetRow(arrayKey, index, out var row)) return null;
         var cell = new NodeKey(arrayKey, row, childKey);
         return _touchedCells.Contains(cell) && _cellErrors.TryGetValue(cell, out var err) && new ActiveCells(this).Contains(cell) ? err : null;
+    }
+
+    // The row of the baseline a row was copied from, or null for a row added since.
+    private Dictionary<string, object?>? BaselineRow(string arrayKey, Dictionary<string, object?> row) =>
+        (GetInitialValue(arrayKey) as List<Dictionary<string, object?>>)?.Find(r => RowOrigin.IsSameRow(r, row));
+
+    // A cell of a row added since the baseline has no value to go back to: it is not saved, whatever it holds.
+    internal bool IsCellDirty(string arrayKey, Dictionary<string, object?> row, string childKey) =>
+        !IsDirtyIgnored(arrayKey)
+        && (BaselineRow(arrayKey, row) is not { } baseline || !ValuesEqual(row.GetValueOrDefault(childKey), baseline.GetValueOrDefault(childKey)));
+
+    // Puts a cell back to its value in the baseline, or to the default of its column in a row added since.
+    internal void ResetCell(FieldNode arrayField, Dictionary<string, object?> row, FieldNode child)
+    {
+        var index = IndexOfRow(arrayField.Key, row);
+        if (index < 0) return;
+        var value = BaselineRow(arrayField.Key, row) is { } baseline ? CloneValue(baseline.GetValueOrDefault(child.Key))
+            : child.DefaultFactory is { } factory ? factory(this) : child.DefaultValue;
+        var changed = !ValuesEqual(row.GetValueOrDefault(child.Key), value);
+        row[child.Key] = value;
+        var target = new Target(child, arrayField, row);
+        _customErrors.Remove(CellPath(arrayField.Key, index, child.Key));
+        _cellErrors.TryRemove(target.Key, out _);
+        _touchedCells.Remove(target.Key);
+        CancelPendingValidation(target.Key);
+        _asyncResults.TryRemove(target.Key, out _);
+        if (changed)
+        {
+            child.Watch?.Invoke(value, ScopeOf(target));
+            AfterListChanged(arrayField, GetArrayItems(arrayField.Key), row, child.Key);
+        }
+        // A change hook may have moved the row, or removed it.
+        if (IndexOfRow(arrayField.Key, row) is >= 0 and var current) ValuesReset?.Invoke(CellPath(arrayField.Key, current, child.Key));
+        Changed?.Invoke();
     }
 
     private void ValidateArrayCells(FieldNode arrayField)

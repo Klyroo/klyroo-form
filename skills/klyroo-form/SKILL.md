@@ -19,7 +19,7 @@ Declare every form with the typed API. Use the runtime mode (last section) only 
 - Register with `AddKlyrooForm()` and mount one `KlyFormProvider` in the layout for overlays, with the render mode of the pages (`<KlyFormProvider @rendermode="InteractiveServer" />`; none when the whole app is interactive): `FormService.CreateFormAsync(schema, model, mode)` returns `FormSubmitOutcome<TModel>` (`IsCompleted`, `Model`).
 - Save with `OnSave` (or `SubmitAsync(save, target, ct)` without the component) so `IsSubmitting` stays true during the save and the form stays dirty on failure; use `SetFormError` for failures that belong to no field.
 - Use `DependsOn` for cross-field rules, `RuleAsync` for per-field checks that need I/O, `KlyFormNavigationGuard` with `ExportDraft()` and `RestoreDraft(FormDraft.FromJson(json))` for unsaved changes, and `FormFileValue` members (`FormFileValue?` or `List<FormFileValue>`) for uploads.
-- `FormController<TModel>` implements `IFormRuntime`: `Fields` lists `IFormFieldAccess` with `TrySet(JsonElement)`, `WriteValue(Utf8JsonWriter)`, `Clear`, `Toggle` and `Reset`, for agents.
+- `FormController<TModel>` implements `IFormRuntime`: `Fields` lists `IFormFieldAccess` with `TrySet(JsonElement)`, `WriteValue(Utf8JsonWriter)`, `Clear`, `Toggle`, `Reset`, `Error`, `IsDirty` and `IsValidating`, for agents. A repeatable list is an `IFormListFieldAccess`: `RowCount`, `AddRow()`, `RemoveRow(row)`, `MoveRow(from, to)` and `GetCells(row)`.
 - Texts and validation messages follow the Klyroo.UI locale: change them with `AddKlyrooForm(f => f.Texts("fr", t => t with { ... }))`, or set `Messages` on the controller without Blazor.
 
 ## Forms defined at runtime

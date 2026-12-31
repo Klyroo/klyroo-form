@@ -29,7 +29,7 @@ Klyroo.Form.Core (no UI dependency)
     DynamicFormService          CreateFormAsync() -> Task<DynamicFormOutcome>
 
   Both modes compile to one internal FieldNode tree and run on one internal FormEngine.
-  IFormRuntime and IFormFieldAccess give a driver (an agent) a JSON view of either controller.
+  IFormRuntime, IFormFieldAccess and IFormListFieldAccess give a driver (an agent) a JSON view of either controller.
 
 Klyroo.Form (Blazor, builds on Klyroo.UI)
 
