@@ -55,7 +55,7 @@ Troubleshooting, known limitations and common questions. Each entry is something
 ## Known limitations
 
 - The controller is not thread safe.
-- A bound model only reaches fields that are in effect and have a public setter, and the messages of the attribute rules (`[MinLength]`, `[EmailAddress]`, `[RegularExpression]` and others) are not localized: see the questions below.
+- A bound model only reaches fields that are in effect and have a public setter (see the questions below).
 - `Rule` is synchronous. Use `RuleAsync` for a per-field check that needs I/O, and `OnBeforeSubmit` or `OnBeforeNext` with `SetError` for checks on the whole submission.
 - The `Condition` of a column of a repeatable list in a runtime schema receives the controller, not the row: it hides the column in every row. In a typed form, the `VisibleWhen` of a column receives the row and can hide a single cell.
 - Tabs have no arrow-key navigation: each tab button is reached with Tab.
