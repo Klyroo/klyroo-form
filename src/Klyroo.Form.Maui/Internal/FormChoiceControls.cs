@@ -26,7 +26,7 @@ internal sealed class FormChoiceControl : FormControl
 
     protected override void Show()
     {
-        var options = Slot.Engine.GetFieldOptions(Slot.Field);
+        var options = Slot.Options;
         if (!_built || !options.SequenceEqual(_options)) Rebuild(options);
         ShowValue();
     }
@@ -167,7 +167,7 @@ internal sealed class FormSelectControl : FormControl
     {
         var placeholder = slot.Field.Placeholder ?? FormTexts.Current.SelectPlaceholder;
         _empty = new FormChoice(null, placeholder);
-        var options = slot.Engine.GetFieldOptions(slot.Field);
+        var options = slot.Options;
         if (options.Any(o => !string.IsNullOrEmpty(o.Group) || o.Disabled))
         {
             _menu = new KlySelectMenu { Placeholder = placeholder };
@@ -201,7 +201,7 @@ internal sealed class FormSelectControl : FormControl
 
     protected override void Show()
     {
-        var options = Slot.Engine.GetFieldOptions(Slot.Field);
+        var options = Slot.Options;
         var value = Slot.Value?.ToString();
         if (_options is null || !options.SequenceEqual(_options))
         {
@@ -256,7 +256,7 @@ internal sealed class FormAutoCompleteControl : FormControl
 
     protected override void Show()
     {
-        var options = Slot.Engine.GetFieldOptions(Slot.Field);
+        var options = Slot.Options;
         if (!options.SequenceEqual(_options))
         {
             _options = options;

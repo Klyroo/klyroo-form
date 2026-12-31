@@ -65,6 +65,7 @@
         _host.Update(Form, Schema, Model);
         if (_host.Restarted) (Services.GetService(typeof(FormWarnings)) as FormWarnings)?.Restarted(nameof(KlyFormPage<>), _host.Controller?.Title);
         _host.Controller?.UseLocaleMessages(Texts.Messages);
+        _host.Controller?.UseHostServices(Services);
         _edit.Update(EditContext, CascadeEditContext, _host.Controller, Model, InvokeAsync);
     }
 

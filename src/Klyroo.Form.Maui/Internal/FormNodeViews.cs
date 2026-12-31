@@ -63,7 +63,7 @@ internal sealed class FormNodeGrid
     }
 
     /// <summary>The nodes of a list that the form renders now.</summary>
-    public IEnumerable<FieldNode> InEffect(IEnumerable<FieldNode> nodes) => nodes.Where(_context.Engine.ShouldRenderField);
+    public IEnumerable<FieldNode> InEffect(IEnumerable<FieldNode> nodes) => nodes.Where(n => _context.Engine.ShouldRenderField(n));
 }
 
 /// <summary>A horizontal rule.</summary>
@@ -86,10 +86,10 @@ internal sealed class FormHeadingView : FormNodeView
     public FormHeadingView(FormContext context, FieldNode node)
         : base(context, node)
     {
-        var title = FormUi.NewLabel(14, KlyTheme.TextHighlighted, FontAttributes.Bold);
+        var title = FormUi.NewLabel(14, KlyMauiTheme.TextHighlighted, FontAttributes.Bold);
         title.Text = node.Label;
         SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level3);
-        var description = FormUi.NewLabel(12, KlyTheme.TextMuted);
+        var description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
         FormUi.Show(description, node.Description);
         Title = title;
         Content = new VerticalStackLayout { Spacing = 2, Padding = new Thickness(0, 8, 0, 0), Children = { title, description } };
@@ -122,8 +122,8 @@ internal sealed class FormInfoView : FormNodeView
         var text = node.DisplayText ?? node.Description;
         if (node.DisplayKind == FormInfoKind.Text)
         {
-            var textColor = tone == FormInfoTone.Neutral ? KlyTheme.TextMuted : KlyTheme.Resolve(color).Text;
-            var title = FormUi.NewLabel(12, tone == FormInfoTone.Neutral ? KlyTheme.TextHighlighted : KlyTheme.Resolve(color).Text, FontAttributes.Bold);
+            var textColor = tone == FormInfoTone.Neutral ? KlyMauiTheme.TextMuted : KlyMauiTheme.Resolve(color).Text;
+            var title = FormUi.NewLabel(12, tone == FormInfoTone.Neutral ? KlyMauiTheme.TextHighlighted : KlyMauiTheme.Resolve(color).Text, FontAttributes.Bold);
             FormUi.Show(title, node.Label);
             var body = FormUi.NewLabel(12, textColor);
             FormUi.Show(body, text);
@@ -164,9 +164,9 @@ internal sealed class FormButtonView : FormNodeView
     public FormButtonView(FormContext context, FieldNode node)
         : base(context, node)
     {
-        _button = new KlyButton { Text = node.Label ?? node.Key, Variant = ButtonVariant.Outline, Color = KlyColor.Neutral, HorizontalOptions = LayoutOptions.Start, AutomationId = FormUi.Id(context.Engine, node.Key) };
+        _button = new KlyButton { Text = node.Label ?? node.Key, Variant = KlyButtonVariant.Outline, Color = KlyColor.Neutral, HorizontalOptions = LayoutOptions.Start, AutomationId = FormUi.Id(context.Engine, node.Key) };
         _button.Clicked += async (_, _) => await ClickAsync();
-        var help = FormUi.NewLabel(12, KlyTheme.TextMuted);
+        var help = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
         FormUi.Show(help, node.Help);
         Content = new VerticalStackLayout { Spacing = 4, Children = { _button, help } };
         Button = _button;
@@ -205,16 +205,16 @@ internal sealed class FormContainerView : FormNodeView
         var body = new VerticalStackLayout { Spacing = 12 };
         if (!node.Collapsible && !string.IsNullOrEmpty(node.Label))
         {
-            var title = FormUi.NewLabel(14, KlyTheme.TextHighlighted, FontAttributes.Bold);
+            var title = FormUi.NewLabel(14, KlyMauiTheme.TextHighlighted, FontAttributes.Bold);
             title.Text = node.Label;
             SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level4);
-            var description = FormUi.NewLabel(12, KlyTheme.TextMuted);
+            var description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
             FormUi.Show(description, node.Description);
             body.Add(new VerticalStackLayout { Spacing = 2, Children = { title, description } });
         }
         else if (node.Collapsible && !string.IsNullOrEmpty(node.Description))
         {
-            var description = FormUi.NewLabel(12, KlyTheme.TextMuted);
+            var description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
             description.Text = node.Description;
             body.Add(description);
         }

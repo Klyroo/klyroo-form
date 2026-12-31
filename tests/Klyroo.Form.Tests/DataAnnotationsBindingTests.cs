@@ -256,11 +256,11 @@ public sealed class DataAnnotationsBindingTests
     {
         var c = Controller();
         c.SetRaw("Lucky", 7.0);
-        Assert.False(await c.SubmitAsync());
+        Assert.False(await c.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Lucky must be even", c.ErrorOf("Lucky"));
 
         c.SetRaw("Lucky", 8.0);
-        Assert.True(await c.SubmitAsync());
+        Assert.True(await c.SubmitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public sealed class DataAnnotationsBindingTests
             s.UseDataAnnotations();
         });
         var c = new FormController<Annotated>(form, new Annotated { Name = "Ada", Lucky = 3 });
-        Assert.True(await c.SubmitAsync());
+        Assert.True(await c.SubmitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -281,21 +281,21 @@ public sealed class DataAnnotationsBindingTests
     {
         var form = FormSchema.For<Order>(s => s.FromDataAnnotations());
         var c = new FormController<Order>(form, new Order { Item = "pen", Quantity = 20 });
-        Assert.False(await c.SubmitAsync());
+        Assert.False(await c.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Too many for the limit", c.ErrorOf("Quantity"));
 
         c.SetRaw("Quantity", -1.0);
-        Assert.False(await c.SubmitAsync());
+        Assert.False(await c.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Contains(c.Errors, e => e.Key == FormEngine.FormErrorKey && e.Value == "Negative order");
 
         c.SetRaw("Quantity", 3.0);
         c.SetRaw("Item", "both");
-        Assert.False(await c.SubmitAsync());
+        Assert.False(await c.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Both fields", c.ErrorOf("Item"));
         Assert.Equal("Both fields", c.ErrorOf("Quantity"));
 
         c.SetRaw("Item", "pen");
-        Assert.True(await c.SubmitAsync());
+        Assert.True(await c.SubmitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed class DataAnnotationsBindingTests
     {
         var form = FormSchema.For<Order>(s => s.FromDataAnnotations());
         var c = new FormController<Order>(form, new Order { Item = null, Quantity = 20 });
-        Assert.False(await c.SubmitAsync());
+        Assert.False(await c.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("This field is required", c.ErrorOf("Item"));
         Assert.Null(c.ErrorOf("Quantity"));
     }
@@ -326,7 +326,7 @@ public sealed class DataAnnotationsBindingTests
         Assert.True(form.Node("Address.City").Required);
 
         var c = new FormController<Customer>(form, new Customer { Name = "x", Address = new ShippingAddress { City = "Lyon", Floor = 3 } });
-        Assert.False(await c.SubmitAsync());
+        Assert.False(await c.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Floor must be even", c.ErrorOf("Address.Floor"));
     }
 
@@ -458,7 +458,7 @@ public sealed class DataAnnotationsBindingTests
         c.SetRaw("Address.City", "Lyon");
         c.SetRaw("Password", "longenough");
         c.SetRaw("ConfirmPassword", "longenough");
-        Assert.False(await c.SubmitAsync());
+        Assert.False(await c.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("You must accept the terms", c.ErrorOf("AcceptTerms"));
 
         c.SetRaw("AcceptTerms", true);

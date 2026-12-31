@@ -31,14 +31,15 @@ internal sealed class FieldSettings
     public object? DefaultValue { get; set; }
     public Func<FormEngine, object?>? DefaultFactory { get; set; }
     public bool Required { get; set; }
-    public Func<FormEngine, bool>? RequiredWhen { get; set; }
+    public Func<FormScope, bool>? RequiredWhen { get; set; }
     public string? RequiredMessage { get; set; }
     public FormValidationTrigger Trigger { get; set; } = FormValidationTrigger.Blur;
     public IReadOnlyList<string>? DependsOn { get; set; }
+    public IReadOnlyList<string>? DependsOnColumns { get; set; }
     public bool Disabled { get; set; }
-    public Func<FormEngine, bool>? DisabledWhen { get; set; }
+    public Func<FormScope, bool>? DisabledWhen { get; set; }
     public string? DisabledReason { get; set; }
-    public Func<FormEngine, bool>? Condition { get; set; }
+    public Func<FormScope, bool>? Condition { get; set; }
     public bool Ignore { get; set; }
     public bool OmitFromOutput { get; set; }
     public bool DirtyCheck { get; set; }
@@ -57,14 +58,14 @@ internal sealed class FieldSettings
     public bool Multiple { get; set; }
     public bool Clearable { get; set; }
     public IReadOnlyList<FormOptionItem>? Options { get; set; }
-    public Func<FormEngine, IReadOnlyList<FormOptionItem>>? OptionsFactory { get; set; }
+    public Func<FormScope, IReadOnlyList<FormOptionItem>>? OptionsFactory { get; set; }
     public Func<string, FormOptionItem?>? OnCreateOption { get; set; }
     public IReadOnlyList<FormPasswordRequirement>? PasswordRequirements { get; set; }
     public IReadOnlyList<ValidatorRule>? Validators { get; set; }
     public IReadOnlyList<AsyncValidatorRule>? AsyncValidators { get; set; }
     public Func<object?, object?>? TransformInput { get; set; }
     public Func<object?, object?>? TransformOutput { get; set; }
-    public Action<object?, FormEngine>? Watch { get; set; }
+    public Action<object?, FormScope>? Watch { get; set; }
     public Func<FormEngine, Task>? OnClick { get; set; }
     public FormInfoKind? DisplayKind { get; set; }
     public string? DisplayText { get; set; }
@@ -95,6 +96,7 @@ internal sealed class FieldSettings
         RequiredMessage = RequiredMessage,
         Trigger = Trigger,
         DependsOn = DependsOn,
+        DependsOnColumns = DependsOnColumns,
         Disabled = Disabled,
         DisabledWhen = DisabledWhen,
         DisabledReason = DisabledReason,

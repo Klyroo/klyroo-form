@@ -9,13 +9,17 @@ public delegate void FormFieldConvention(FormFieldConventionContext field);
 /// <summary>The member a field is declared from and the metadata a <see cref="FormFieldConvention"/> may set on it: label, description, placeholder, kind, requirement, length, range, pattern and options.</summary>
 public sealed class FormFieldConventionContext
 {
-    internal FormFieldConventionContext(FormMemberInfo member, FieldSettings settings)
+    internal FormFieldConventionContext(FormMemberInfo member, FieldSettings settings, bool isColumn)
     {
+        IsColumn = isColumn;
         Member = member;
         Settings = settings;
     }
 
     internal FieldSettings Settings { get; }
+
+    // The member is a column of a repeatable list: its siblings are the other cells of the row.
+    internal bool IsColumn { get; }
 
     /// <summary>The member the field is declared from.</summary>
     public FormMemberInfo Member { get; }

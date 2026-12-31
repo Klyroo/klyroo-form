@@ -15,8 +15,8 @@ public sealed record DynamicValidatorRule(
 
 /// <summary>
 /// An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field
-/// (and again, debounced, as they edit it), a newer run cancels an older one, and <see cref="DynamicFormController.SubmitAsync()"/> and <see cref="DynamicFormController.NextStepAsync"/>
-/// wait for it. It does not run for an empty value or for a value that already fails a synchronous rule, and it applies to fields, not to the cells of a repeatable list.
+/// (and again, debounced, as they edit it), a newer run cancels an older one, and <see cref="DynamicFormController.SubmitAsync(CancellationToken)"/> and <see cref="DynamicFormController.NextStepAsync"/>
+/// wait for it. It does not run for an empty value or for a value that already fails a synchronous rule. On a column of a repeatable list it runs for each row, with the value of the cell.
 /// </summary>
 /// <param name="Key">Identifier of the rule.</param>
 /// <param name="Validate">Receives the current field value, the controller and a token that is cancelled when the value changes or a newer run starts. Returns the error message, or <c>null</c> when the value is valid. An exception it throws in a background run is swallowed and the value stays unchecked until submission, where the exception propagates to the caller.</param>
@@ -133,7 +133,7 @@ public sealed class DynamicFieldSchema
     public IReadOnlyList<FormPasswordRequirement>? PasswordRequirements { get; init; }
     /// <summary>Custom validation rules, run in order after the built-in checks. The first failing rule sets the error.</summary>
     public IReadOnlyList<DynamicValidatorRule>? Validators { get; init; }
-    /// <summary>Asynchronous rules, run after the synchronous checks pass and the value is not empty. They run in the background after the field is touched and while it is edited (see <see cref="DynamicAsyncValidatorRule.Debounce"/>), and <see cref="DynamicFormController.SubmitAsync()"/>, <see cref="DynamicFormController.NextStepAsync"/> and <see cref="DynamicFormController.ValidateAsync"/> wait for them. <see cref="DynamicFormController.IsValidating"/> tells whether one is running, which the components show next to the field.</summary>
+    /// <summary>Asynchronous rules, run after the synchronous checks pass and the value is not empty. They run in the background after the field is touched and while it is edited (see <see cref="DynamicAsyncValidatorRule.Debounce"/>), and <see cref="DynamicFormController.SubmitAsync(CancellationToken)"/>, <see cref="DynamicFormController.NextStepAsync"/> and <see cref="DynamicFormController.ValidateAsync"/> wait for them. <see cref="DynamicFormController.IsValidating"/> tells whether one is running, which the components show next to the field.</summary>
     public IReadOnlyList<DynamicAsyncValidatorRule>? AsyncValidators { get; init; }
 
     // Transforms & watchers
@@ -227,7 +227,7 @@ public sealed class DynamicFormSchema
 
     /// <summary>Runs after validation succeeds and before <see cref="OnSubmit"/>. Return <c>false</c> to cancel the submission, for example after a failed server check.</summary>
     public Func<DynamicFormController, Task<bool>>? OnBeforeSubmit { get; init; }
-    /// <summary>Runs when the form is submitted and validation (and <see cref="OnBeforeSubmit"/>) succeeded. An exception it throws propagates to the caller of <see cref="DynamicFormController.SubmitAsync()"/>.</summary>
+    /// <summary>Runs when the form is submitted and validation (and <see cref="OnBeforeSubmit"/>) succeeded. An exception it throws propagates to the caller of <see cref="DynamicFormController.SubmitAsync(CancellationToken)"/>.</summary>
     public Func<DynamicFormController, Task>? OnSubmit { get; init; }
     /// <summary>Runs after the current step validates and before moving forward, with the index of the current step. Return <c>false</c> to stay on the step.</summary>
     public Func<DynamicFormController, int, Task<bool>>? OnBeforeNext { get; init; }

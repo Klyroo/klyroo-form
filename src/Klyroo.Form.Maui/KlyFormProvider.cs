@@ -155,6 +155,7 @@ public class KlyFormProvider : KlyOverlayHost
         if (_dynamic.BodyOf is { } body && ReferenceEquals(_dynamic.BodyForm, form)) return body;
         _dynamic.Body?.Dispose();
         var engine = new KlyDynamicFormEngine { Form = form, Shell = service.ActiveMode };
+        if (service.ActiveSave is { } save) engine.OnSave = (_, ct) => save(form, ct);
         engine.Submitted += (_, _) => service.CompleteSubmittedForm(form);
         engine.Cancelled += (_, _) => service.CloseForm();
         _dynamic.Body = engine;
@@ -308,7 +309,7 @@ internal sealed class FormFullscreen : Border
         StrokeThickness = 0;
         HorizontalOptions = LayoutOptions.Fill;
         VerticalOptions = LayoutOptions.Fill;
-        this.SetThemeColor(BackgroundColorProperty, KlyTheme.Background);
+        this.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Background);
         body.HorizontalOptions = LayoutOptions.Fill;
         var column = new Grid { MaximumWidthRequest = 768, HorizontalOptions = LayoutOptions.Center, Padding = new Thickness(16) };
         FormUi.Detach(body);

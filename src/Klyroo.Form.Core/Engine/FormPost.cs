@@ -134,14 +134,16 @@ internal static class FormPostBinder
                 && from < loaded.Count && used.Add(from)
                 ? RowOrigin.Carry(loaded[from], new Dictionary<string, object?>(loaded[from], StringComparer.Ordinal))
                 : engine.NewArrayRow(field);
-            foreach (var child in Bindable(field.Fields ?? []))
+            // As for the fields, the options of a choice may depend on the other cells of the row, so choices are read last.
+            var scope = new FormScope(engine, key, row);
+            foreach (var child in Bindable(field.Fields ?? []).OrderBy(IsChoice))
             {
                 if (child.Disabled || child.Kind is FormFieldKind.File or FormFieldKind.ArrayList or FormFieldKind.ArrayTable
                     || !cells.TryGetValue(child.Key, out var values))
                 {
                     continue;
                 }
-                switch (Read(child, engine.GetFieldOptions(child), values, culture, out var control))
+                switch (Read(child, engine.GetFieldOptions(child, scope), values, culture, out var control))
                 {
                     case ReadResult.Value:
                         row[child.Key] = control;

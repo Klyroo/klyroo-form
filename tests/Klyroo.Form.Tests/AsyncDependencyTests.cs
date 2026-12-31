@@ -71,7 +71,7 @@ public sealed class AsyncDependencyTests
         form.SetValue("domain", "old");
         await Until(() => !form.IsValidating("username"));
 
-        Assert.False(await form.SubmitAsync());
+        Assert.False(await form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Taken", form.GetError("username"));
         Assert.Contains(("ada", "old"), directory.Calls);
     }
@@ -86,7 +86,7 @@ public sealed class AsyncDependencyTests
         await Until(() => !form.IsValidating("username"));
         var calls = directory.Calls.Count;
 
-        Assert.True(await form.SubmitAsync());
+        Assert.True(await form.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.Equal(calls, directory.Calls.Count);
     }
 }

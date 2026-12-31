@@ -311,7 +311,7 @@
     {
         var form = Engine;
         if (form is null) return;
-        if (!await FormRun.RunAsync(form.NextStepAsync, form, Logger, Texts, _disposed.Token)) RequestFocus(form);
+        if (!await FormRun.RunAsync(() => form.NextStepAsync(_disposed.Token), form, Logger, Texts, _disposed.Token)) RequestFocus(form);
     }
 
     private Task OnPreviousAsync() => Engine?.PreviousStepAsync() ?? Task.CompletedTask;

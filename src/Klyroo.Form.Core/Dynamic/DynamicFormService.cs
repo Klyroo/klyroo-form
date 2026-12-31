@@ -8,8 +8,10 @@ public sealed record DynamicFormOutcome(
     IReadOnlyDictionary<string, object?> FormData);
 
 /// <summary>Opens a form as an overlay and returns its result as a task. Register it with <c>AddKlyrooForm()</c> (scoped) and mount one <c>KlyFormProvider</c> in the layout so the form has somewhere to render.</summary>
-public sealed class DynamicFormService
+public sealed class DynamicFormService : IDisposable
 {
+    private bool _disposed;
+
     /// <summary>Raised when a form is opened, submitted or closed. <c>KlyFormProvider</c> subscribes to it to re-render.</summary>
     public event Action? Changed;
 
@@ -18,6 +20,9 @@ public sealed class DynamicFormService
     /// <summary>The shell mode of the open form. The default is <see cref="FormShellMode.Modal"/>.</summary>
     public FormShellMode ActiveMode { get; private set; } = FormShellMode.Modal;
     private TaskCompletionSource<DynamicFormOutcome>? _tcs;
+
+    // The save step of the open form.
+    internal Func<DynamicFormController, CancellationToken, Task<bool>>? ActiveSave { get; private set; }
 
     // Set by AddKlyrooForm() in Development, to say when a form opens and no provider shows it.
     internal Action? Opened { get; set; }
@@ -34,16 +39,21 @@ public sealed class DynamicFormService
     /// <param name="schema">The form to show.</param>
     /// <param name="input">Initial values by field key.</param>
     /// <param name="mode">How to present the form.</param>
-    /// <returns>A task that completes with <see cref="DynamicFormOutcome.IsCompleted"/> set to <c>true</c> after a successful submit, or <c>false</c> after <see cref="CloseForm"/> or when another form replaces it.</returns>
+    /// <param name="onSave">Your save step, called with the controller after validation and the schema hooks, while the form is still open and shows that it saves. Return <c>true</c> to close the form. Return <c>false</c> to keep it open with what the user typed, after reporting the reason with <see cref="DynamicFormController.SetError"/> or <see cref="DynamicFormController.SetFormError"/>. An exception keeps it open too, with a general message. The token is cancelled when the form goes away. Without a save step the form closes as soon as it is valid, and you save after the task ends.</param>
+    /// <returns>A task that completes with <see cref="DynamicFormOutcome.IsCompleted"/> set to <c>true</c> after a successful submit, or <c>false</c> after <see cref="CloseForm"/>, when another form replaces it or when the service is disposed.</returns>
+    /// <exception cref="ObjectDisposedException">The service was disposed.</exception>
     public Task<DynamicFormOutcome> CreateFormAsync(
         DynamicFormSchema schema,
         IReadOnlyDictionary<string, object?>? input = null,
-        FormShellMode mode = FormShellMode.Modal)
+        FormShellMode mode = FormShellMode.Modal,
+        Func<DynamicFormController, CancellationToken, Task<bool>>? onSave = null)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         var replaced = ActiveForm;
         var replacedTcs = _tcs;
         ActiveForm = new DynamicFormController(schema, input);
         ActiveMode = mode;
+        ActiveSave = onSave;
         _tcs = new TaskCompletionSource<DynamicFormOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         Changed?.Invoke();
         Opened?.Invoke();
@@ -55,12 +65,13 @@ public sealed class DynamicFormService
         return _tcs.Task;
     }
 
-    /// <summary>Submits the open form with <see cref="DynamicFormController.SubmitAsync()"/>. On success it closes the form and completes the task of <see cref="CreateFormAsync"/>.</summary>
+    /// <summary>Submits the open form, with the save step given to <see cref="CreateFormAsync"/>. On success it closes the form and completes the task of <see cref="CreateFormAsync"/>.</summary>
+    /// <param name="cancellationToken">Passed to the asynchronous validators and to the save step. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form stays open.</param>
     /// <returns><c>true</c> if the form was submitted; <c>false</c> if no form is open or submission failed.</returns>
-    public async Task<bool> SubmitActiveFormAsync()
+    public async Task<bool> SubmitActiveFormAsync(CancellationToken cancellationToken = default)
     {
         if (ActiveForm is not { } form) return false;
-        var ok = await form.SubmitAsync();
+        var ok = ActiveSave is { } save ? await form.SubmitAsync(save, cancellationToken) : await form.SubmitAsync(cancellationToken);
         if (ok) CompleteSubmittedForm(form);
         return ok;
     }
@@ -72,6 +83,7 @@ public sealed class DynamicFormService
         var data = form.BuildOutput();
         var tcs = _tcs;
         ActiveForm = null;
+        ActiveSave = null;
         _tcs = null;
         Changed?.Invoke();
         tcs?.TrySetResult(new DynamicFormOutcome(true, data));
@@ -86,10 +98,21 @@ public sealed class DynamicFormService
         var data = closing.BuildOutput();
         var tcs = _tcs;
         ActiveForm = null;
+        ActiveSave = null;
         _tcs = null;
         Changed?.Invoke();
         tcs?.TrySetResult(new DynamicFormOutcome(false, data));
         closing.Dispose();
+    }
+
+    /// <summary>Completes the task of the open form as if it had been closed, so that code awaiting it does not wait forever. The container calls it at the end of the scope (the end of the circuit in Blazor Server, of the app in .NET MAUI). No form can be opened after it.</summary>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        // Nobody is told: the provider goes away with the scope.
+        Changed = null;
+        CloseForm();
     }
 }
 

@@ -41,13 +41,13 @@ internal sealed class BuilderState<TModel>
 
     public List<string> IgnoreDirty { get; } = [];
 
-    public Func<TModel, FormController<TModel>, Task<bool>>? BeforeSubmit { get; set; }
+    public Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? BeforeSubmit { get; set; }
 
-    public Func<TModel, FormController<TModel>, Task>? OnSubmit { get; set; }
+    public Func<TModel, FormController<TModel>, CancellationToken, Task>? OnSubmit { get; set; }
 
-    public Func<FormController<TModel>, int, Task<bool>>? BeforeNext { get; set; }
+    public Func<FormController<TModel>, int, CancellationToken, Task<bool>>? BeforeNext { get; set; }
 
-    public Func<FormController<TModel>, int, Task<bool>>? BeforePrevious { get; set; }
+    public Func<FormController<TModel>, int, CancellationToken, Task<bool>>? BeforePrevious { get; set; }
 
     public void Claim(string key)
     {
@@ -108,7 +108,7 @@ public abstract class FormScopeBuilder<[DynamicallyAccessedMembers(FormModelTrim
         {
             bind = codec => new ReflectedBinding<TModel>(info, codec.Kind, codec.NullableReference);
         }
-        Items.Add(new PendingField<TModel, TModel, TValue>(handle, info, builder, bind));
+        Items.Add(new PendingField<TModel, TValue>(handle, info, builder, bind));
         return handle;
     }
 
@@ -156,7 +156,7 @@ public abstract class FormScopeBuilder<[DynamicallyAccessedMembers(FormModelTrim
             s.Options = list.Select(o => FormFieldBuilderExtensions.Item(element.Format(o.Value), o)).ToList();
         });
         var make = CollectionShape.Maker<TElement>(info.Type, info.Key);
-        Items.Add(new PendingField<TModel, TModel, IReadOnlyList<TElement>>(handle, info, builder, codec => new MultiBinding<TModel, THolder, TElement>(_holder, info, codec, make), _ => new MultiCodec<TElement>(FormCodec<TElement>.For(FormFieldKind.Select, nullableReference: false))));
+        Items.Add(new PendingField<TModel, IReadOnlyList<TElement>>(handle, info, builder, codec => new MultiBinding<TModel, THolder, TElement>(_holder, info, codec, make), _ => new MultiCodec<TElement>(FormCodec<TElement>.For(FormFieldKind.Select, nullableReference: false))));
         return handle;
     }
 
@@ -351,7 +351,7 @@ public abstract class FormScopeBuilder<[DynamicallyAccessedMembers(FormModelTrim
         return handle;
     }
 
-    private static Func<FormEngine, bool>? Visible(Func<FormController<TModel>, bool>? when) =>
+    private static Func<FormScope, bool>? Visible(Func<FormController<TModel>, bool>? when) =>
         when is null ? null : e => when((FormController<TModel>)e.Owner!);
 
     private FormMemberInfo MemberOf(FormModelPath path)
@@ -562,14 +562,34 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
     public FormSchemaBuilder<TModel> OnBeforeSubmit(Func<TModel, FormController<TModel>, Task<bool>> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
+        State.BeforeSubmit = (model, form, _) => hook(model, form);
+        return this;
+    }
+
+    /// <summary>Runs a check that can be cancelled before the save step. See <see cref="OnBeforeSubmit(Func{TModel, FormController{TModel}, Task{bool}})"/>.</summary>
+    /// <param name="hook">Receives the model, the controller and the token given to <c>SubmitAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnBeforeSubmit(Func<TModel, FormController<TModel>, CancellationToken, Task<bool>> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
         State.BeforeSubmit = hook;
         return this;
     }
 
-    /// <summary>Runs when the form is submitted and validation and <see cref="OnBeforeSubmit"/> succeeded, before the save step. An exception it throws propagates to the caller of <c>SubmitAsync</c>.</summary>
+    /// <summary>Runs when the form is submitted and validation and <c>OnBeforeSubmit</c> succeeded, before the save step. An exception it throws propagates to the caller of <c>SubmitAsync</c>.</summary>
     /// <param name="hook">Receives the model and the controller.</param>
     /// <returns>The builder.</returns>
     public FormSchemaBuilder<TModel> OnSubmit(Func<TModel, FormController<TModel>, Task> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
+        State.OnSubmit = (model, form, _) => hook(model, form);
+        return this;
+    }
+
+    /// <summary>Runs work that can be cancelled when the form is submitted. See <see cref="OnSubmit(Func{TModel, FormController{TModel}, Task})"/>.</summary>
+    /// <param name="hook">Receives the model, the controller and the token given to <c>SubmitAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnSubmit(Func<TModel, FormController<TModel>, CancellationToken, Task> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
         State.OnSubmit = hook;
@@ -582,6 +602,16 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
     public FormSchemaBuilder<TModel> OnBeforeNext(Func<FormController<TModel>, int, Task<bool>> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
+        State.BeforeNext = (form, step, _) => hook(form, step);
+        return this;
+    }
+
+    /// <summary>Runs a check that can be cancelled before moving forward. See <see cref="OnBeforeNext(Func{FormController{TModel}, int, Task{bool}})"/>.</summary>
+    /// <param name="hook">Receives the controller, the index of the current step and the token given to <c>NextStepAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnBeforeNext(Func<FormController<TModel>, int, CancellationToken, Task<bool>> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
         State.BeforeNext = hook;
         return this;
     }
@@ -590,6 +620,16 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
     /// <param name="hook">Receives the controller and the index of the current step.</param>
     /// <returns>The builder.</returns>
     public FormSchemaBuilder<TModel> OnBeforePrevious(Func<FormController<TModel>, int, Task<bool>> hook)
+    {
+        ArgumentNullException.ThrowIfNull(hook);
+        State.BeforePrevious = (form, step, _) => hook(form, step);
+        return this;
+    }
+
+    /// <summary>Runs a check that can be cancelled before moving back. See <see cref="OnBeforePrevious(Func{FormController{TModel}, int, Task{bool}})"/>.</summary>
+    /// <param name="hook">Receives the controller, the index of the current step and the token given to <c>PreviousStepAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> OnBeforePrevious(Func<FormController<TModel>, int, CancellationToken, Task<bool>> hook)
     {
         ArgumentNullException.ThrowIfNull(hook);
         State.BeforePrevious = hook;
@@ -673,19 +713,19 @@ public sealed class FormRowBuilder<[DynamicallyAccessedMembers(FormModelTrim.Mem
 
     internal List<PendingItem> Items { get; } = [];
 
-    /// <summary>Declares a column bound to a member of the item type. The conditions of the column receive the controller of the whole form.</summary>
+    /// <summary>Declares a column bound to a member of the item type. Its conditions and rules receive the row and the controller of the form.</summary>
     /// <typeparam name="TValue">The type of the member.</typeparam>
     /// <param name="member">The member, as in <c>l =&gt; l.Quantity</c>.</param>
     /// <param name="configure">Sets the label, rules and conditions of the column.</param>
     /// <returns>The handle of the column, to read a cell with <see cref="FormRow{TItem}.Get{TValue}"/>.</returns>
-    public FormField<TItem, TValue> Field<TValue>(Expression<Func<TItem, TValue>> member, Action<FormFieldBuilder<TModel, TValue>>? configure = null)
+    public FormField<TItem, TValue> Field<TValue>(Expression<Func<TItem, TValue>> member, Action<FormCellBuilder<TModel, TItem, TValue>>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(member);
         var path = FormModelPath.Resolve(member, typeof(TValue));
         var info = new FormMemberInfo(path.Key, path.Properties, typeof(TItem));
         if (!_keys.Add(info.Key)) throw new ArgumentException($"A column with the key '{info.Key}' is already declared.", nameof(member));
         var handle = new FormField<TItem, TValue>(info.Key);
-        var builder = new FormFieldBuilder<TModel, TValue>(handle);
+        var builder = new FormCellBuilder<TModel, TItem, TValue>(handle);
         configure?.Invoke(builder);
         Func<FormCodec<TValue>, IFieldBinding<TItem>> bind;
         if (path.Properties.Count == 1)
@@ -699,7 +739,7 @@ public sealed class FormRowBuilder<[DynamicallyAccessedMembers(FormModelTrim.Mem
         {
             bind = codec => new ReflectedBinding<TItem>(info, codec.Kind, codec.NullableReference);
         }
-        Items.Add(new PendingField<TItem, TModel, TValue>(handle, info, builder, bind));
+        Items.Add(new PendingField<TItem, TValue>(handle, info, builder, bind));
         return handle;
     }
 }

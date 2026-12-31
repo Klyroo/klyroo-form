@@ -55,6 +55,20 @@ public sealed class StaticPostMarkupTests : BunitContext
     }
 
     [Fact]
+    public void Every_tab_of_a_static_post_stays_in_the_tab_order_and_asks_for_no_script()
+    {
+        SetRendererInfo(new RendererInfo("Static", false));
+        DynamicTabSchema Tab(string key) => new() { Key = key, Label = key, Fields = [new DynamicFieldSchema { Key = $"{key}-name" }] };
+        var schema = new DynamicFormSchema { Fields = [new DynamicFieldSchema { Key = "tabs", Kind = FormFieldKind.Tabs, Tabs = [Tab("a"), Tab("b")] }] };
+
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Schema, schema).Add(x => x.FormName, "tabs"));
+
+        Assert.All(cut.FindAll("[role=tab]"), tab => Assert.False(tab.HasAttribute("tabindex")));
+        Assert.All(cut.FindAll("[role=tab]"), tab => Assert.Equal("submit", tab.GetAttribute("type")));
+        Assert.DoesNotContain(JSInterop.Invocations, i => i.Identifier == "import");
+    }
+
+    [Fact]
     public void Rows_name_their_cells_and_the_item_they_were_loaded_from()
     {
         var cut = RenderPurchase(interactive: false, "order");
@@ -126,6 +140,23 @@ public sealed class StaticPostMarkupTests : BunitContext
     }
 
     [Fact]
+    public async Task Posted_list_actions_round_trip_literal_pipes_and_percent_sequences()
+    {
+        SetRendererInfo(new RendererInfo("Static", false));
+        const string key = "a|b%7C";
+        var form = new DynamicFormController(new DynamicFormSchema
+        {
+            FormKey = "order",
+            Fields = [new DynamicFieldSchema { Key = key, Kind = FormFieldKind.ArrayList, Fields = [new DynamicFieldSchema { Key = "sku" }] }],
+        });
+        var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Form, form).Add(x => x.FormName, "order"));
+        var action = cut.Find("[data-slot=form-array-add]").GetAttribute("value")!;
+        Assert.Equal("add|a%7Cb%257C", action);
+        Assert.True(await Internal.FormPostHandler.RunFieldActionAsync(form.Engine, action));
+        Assert.Single(form.Engine.GetArrayItems(key));
+    }
+
+    [Fact]
     public void Script_only_parts_are_left_out_and_passwords_are_not_written()
     {
         SetRendererInfo(new RendererInfo("Static", false));
@@ -135,13 +166,15 @@ public sealed class StaticPostMarkupTests : BunitContext
             Fields =
             [
                 new DynamicFieldSchema { Key = "password", Kind = FormFieldKind.Password, Clearable = true },
+                new DynamicFieldSchema { Key = "otp", Kind = FormFieldKind.OneTimeCode },
                 new DynamicFieldSchema { Key = "tags", Kind = FormFieldKind.Tag },
                 new DynamicFieldSchema { Key = "doc", Kind = FormFieldKind.File },
                 new DynamicFieldSchema { Key = "stars", Kind = FormFieldKind.Rating },
             ],
-        }, new Dictionary<string, object?> { ["password"] = "hunter2", ["tags"] = new List<string> { "a", "b" } });
+        }, new Dictionary<string, object?> { ["password"] = "hunter2", ["otp"] = "481632", ["tags"] = new List<string> { "a", "b" } });
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Form, form).Add(x => x.FormName, "secret"));
 
+        Assert.DoesNotContain("481632", cut.Markup);
         Assert.Null(cut.Find("[name='kf[password]']").GetAttribute("value"));
         Assert.Empty(cut.FindAll("[data-slot=form-password-toggle]"));
         Assert.Empty(cut.FindAll("[data-slot=form-control-clear]"));

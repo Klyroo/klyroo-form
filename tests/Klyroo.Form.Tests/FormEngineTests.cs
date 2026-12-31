@@ -65,7 +65,7 @@ public sealed class FormEngineTests : BunitContext
         Assert.Equal("User Profile", cut.Find("[data-slot=form-title]").TextContent);
 
         // Company is visible because age default is 25 >= 21, and required
-        Assert.False(await controller.SubmitAsync());
+        Assert.False(await controller.SubmitAsync(TestContext.Current.CancellationToken));
         cut.Render();
         Assert.Contains("This field is required", cut.Find("[data-form-field=company] [data-slot=form-field-error]").TextContent);
 
@@ -82,7 +82,7 @@ public sealed class FormEngineTests : BunitContext
         // Fix password and add trailing whitespace to name to test TransformOutput
         controller.SetValue("password", "strongpass123", markTouched: true);
         controller.SetValue("name", "  Alice Smith  ", markTouched: true);
-        Assert.True(await controller.SubmitAsync());
+        Assert.True(await controller.SubmitAsync(TestContext.Current.CancellationToken));
 
         // After successful submit, snapshot is rebaselined so IsDirty is false
         Assert.False(controller.IsDirty);

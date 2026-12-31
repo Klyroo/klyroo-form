@@ -330,11 +330,11 @@ public sealed class TypedSchemaTests
         });
         var controller = new FormController<Basket>(schema);
         Assert.Equal("a", controller.CurrentStepKey);
-        Assert.False(await controller.NextStepAsync());
+        Assert.False(await controller.NextStepAsync(TestContext.Current.CancellationToken));
         controller.Set(schema.Field(b => b.Owner), "x");
-        Assert.True(await controller.NextStepAsync());
+        Assert.True(await controller.NextStepAsync(TestContext.Current.CancellationToken));
         Assert.Equal("b", controller.CurrentStepKey);
-        Assert.True(await controller.PreviousStepAsync());
+        Assert.True(await controller.PreviousStepAsync(TestContext.Current.CancellationToken));
 
         var sections = FormSchema.For<Basket>(s =>
         {
@@ -396,7 +396,7 @@ public sealed class TypedSchemaTests
         foreach (var runtime in new[] { typed, dynamic })
         {
             Assert.Empty(runtime.GetErrorEntries());
-            Assert.False(await runtime.SubmitAsync());
+            Assert.False(await runtime.SubmitAsync(TestContext.Current.CancellationToken));
             var error = Assert.Single(runtime.GetErrorEntries());
             Assert.Equal("Owner", error.FieldKey);
             Assert.NotEmpty(error.Message);
@@ -438,7 +438,7 @@ public sealed class TypedSchemaTests
             seats.WriteValue(writer);
         }
         Assert.Equal("3", System.Text.Encoding.UTF8.GetString(stream.ToArray()));
-        Assert.True(await runtime.SubmitAsync());
+        Assert.True(await runtime.SubmitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

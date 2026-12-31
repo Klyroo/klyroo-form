@@ -54,6 +54,18 @@ internal sealed class FormSlot
 
     public bool IsCell { get; }
 
+    /// <summary>The row the control is in, for a cell.</summary>
+    public FormScope? Scope { get; init; }
+
+    /// <summary>The list the control is in, for a cell.</summary>
+    public FieldNode? List { get; init; }
+
+    /// <summary>True while the whole list is disabled, and the cell with it.</summary>
+    public bool DisabledByList => List is not null && Engine.IsFieldDisabled(List);
+
+    /// <summary>The options of a choice control, for its row when it is a cell.</summary>
+    public IReadOnlyList<FormOptionItem> Options => Engine.GetFieldOptions(Field, Scope);
+
     /// <summary>Called when the user presses the return key in a single-line input: the form submits, or goes to the next step.</summary>
     public Action? Enter { get; set; }
 
@@ -85,7 +97,7 @@ internal sealed class FormSlot
     {
         var error = Error;
         var describedBy = error is null ? null : Id + "-error";
-        return new ControlBinding(Engine, Field, Id, Value, _value, Set, Commit, Blur, error, Disabled, Required, Validating, _labelledBy, describedBy, IsCell ? "form-array-input" : "form-control", IsCell);
+        return new ControlBinding(Engine, Field, Id, Value, _value, Set, Commit, Blur, error, Disabled, Required, Validating, _labelledBy, describedBy, IsCell ? "form-array-input" : "form-control", IsCell) { Scope = Scope };
     }
 
     private void Write(Action action)

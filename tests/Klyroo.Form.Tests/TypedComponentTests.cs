@@ -250,7 +250,7 @@ public sealed class TypedComponentTests : BunitContext
         var summary = Render<KlyFormErrorSummary>(p => p.Add(x => x.Form, controller));
         Assert.Empty(summary.FindAll("[data-slot=form-error-summary]"));
 
-        await controller.SubmitAsync();
+        await controller.SubmitAsync(TestContext.Current.CancellationToken);
         summary.Render();
         Assert.Single(summary.FindAll("[data-slot=form-error-summary-item]"));
         Render<KlyFormNavigationGuard>(p => p.Add(x => x.Form, controller));

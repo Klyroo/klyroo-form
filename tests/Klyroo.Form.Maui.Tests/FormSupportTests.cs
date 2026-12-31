@@ -234,31 +234,29 @@ public class FormSupportTests
 
         public IReadOnlyList<IFormFieldAccess> Fields => [];
 
+        public bool IsSubmitting => false;
+
+        public bool IsFirstStep => true;
+
+        public bool IsLastStep => true;
+
+        public IReadOnlyList<FormErrorEntry> GetErrorEntries() => [];
+
         public event Action? Changed
         {
             add { }
             remove { }
         }
 
-        public Task<bool> SubmitAsync() => Task.FromResult(false);
+        public Task<bool> SubmitAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
 
         public void Reset()
         {
         }
 
-        public Task<bool> NextStepAsync() => Task.FromResult(false);
+        public Task<bool> NextStepAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
 
-        public Task<bool> PreviousStepAsync() => Task.FromResult(false);
-    }
-
-    [Fact]
-    public void A_runtime_of_the_application_needs_none_of_the_members_with_a_default()
-    {
-        IFormRuntime form = new NotOurs();
-        Assert.Empty(form.GetErrorEntries());
-        Assert.False(form.IsSubmitting);
-        Assert.True(form.IsFirstStep);
-        Assert.True(form.IsLastStep);
+        public Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 
     [Fact]
@@ -286,7 +284,7 @@ public class FormSupportTests
         form.SetError("a", "Not good");
         Assert.False(summary.Box.IsVisible);
 
-        await form.SubmitAsync();
+        await form.SubmitAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, summary.Entries.Count);
         Assert.Equal("A: Not good", summary.Lines[0].Label.Text);
@@ -317,7 +315,7 @@ public class FormSupportTests
     {
         var form = new DynamicFormController(FormKit.Schema(new DynamicFieldSchema { Key = "a", Label = "A", Required = true }));
         var summary = new KlyFormErrorSummary { Form = form };
-        await form.SubmitAsync();
+        await form.SubmitAsync(TestContext.Current.CancellationToken);
         FormErrorEntry? selected = null;
         summary.EntrySelected += (_, e) => selected = e.Entry;
         var tap = Assert.IsType<TapGestureRecognizer>(Assert.Single(summary.Lines[0].Label.GestureRecognizers));
@@ -335,7 +333,7 @@ public class FormSupportTests
         var summary = new KlyFormErrorSummary { Form = form };
         Assert.Equal("", summary.LiveText);
 
-        await form.SubmitAsync();
+        await form.SubmitAsync(TestContext.Current.CancellationToken);
         Assert.Equal($"{FormTexts.Current.ErrorsToFix(1)}. A: {FormMessages.Default.Required}", summary.LiveText);
 
         form.SetValue("a", "x");

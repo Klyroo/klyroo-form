@@ -5,14 +5,14 @@ namespace Klyroo.Form.Maui;
 /// </summary>
 internal sealed class FormPageShellView : FormShellBase
 {
-    private readonly Label _eyebrow = FormUi.NewLabel(12, KlyTheme.Resolve(KlyColor.Primary).Text, FontAttributes.Bold);
-    private readonly Label _title = FormUi.NewLabel(20, KlyTheme.TextHighlighted, FontAttributes.Bold);
-    private readonly Label _description = FormUi.NewLabel(12, KlyTheme.TextMuted);
-    private readonly Label _summaryText = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _eyebrow = FormUi.NewLabel(12, KlyMauiTheme.Resolve(KlyColor.Primary).Text, FontAttributes.Bold);
+    private readonly Label _title = FormUi.NewLabel(20, KlyMauiTheme.TextHighlighted, FontAttributes.Bold);
+    private readonly Label _description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
+    private readonly Label _summaryText = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly VerticalStackLayout _header = new() { Spacing = 4 };
     private readonly Border _headerLine = new() { HeightRequest = 1, StrokeThickness = 0 };
     private readonly Border _nav = new() { Padding = new Thickness(12), StrokeThickness = 1 };
-    private readonly Label _navTitle = FormUi.NewLabel(11, KlyTheme.TextMuted, FontAttributes.Bold);
+    private readonly Label _navTitle = FormUi.NewLabel(11, KlyMauiTheme.TextMuted, FontAttributes.Bold);
     private readonly VerticalStackLayout _navList = new() { Spacing = 2 };
     private readonly FormGrid _sections;
     private readonly Dictionary<string, SectionView> _views = new(StringComparer.Ordinal);
@@ -37,12 +37,12 @@ internal sealed class FormPageShellView : FormShellBase
         _header.Add(_title);
         _header.Add(_description);
         _header.Add(_summaryText);
-        _headerLine.SetThemeColor(BackgroundColorProperty, KlyTheme.Border);
+        _headerLine.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Border);
 
         _navTitle.TextTransform = TextTransform.Uppercase;
-        _nav.SetRadius(KlyTheme.RadiusOf(1.5));
-        _nav.SetThemeColor(BackgroundColorProperty, KlyTheme.Background);
-        _nav.SetStroke(KlyTheme.Border);
+        _nav.SetRadius(KlyMauiTheme.RadiusOf(1.5));
+        _nav.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Background);
+        _nav.SetStroke(KlyMauiTheme.Border);
         _nav.Content = new VerticalStackLayout { Spacing = 6, Children = { _navTitle, _navList } };
 
         _sections = new FormGrid(12, compactWidth: 720, spacing: 16);
@@ -122,14 +122,14 @@ internal sealed class FormPageShellView : FormShellBase
             foreach (var state in states)
             {
                 var key = state.Key;
-                var label = FormUi.NewLabel(12, KlyTheme.Text, FontAttributes.Bold, LineBreakMode.TailTruncation);
+                var label = FormUi.NewLabel(12, KlyMauiTheme.Text, FontAttributes.Bold, LineBreakMode.TailTruncation);
                 label.VerticalOptions = LayoutOptions.Center;
                 var badge = new KlyBadge { Variant = KlyVariant.Subtle, Size = KlySize.Sm, VerticalOptions = LayoutOptions.Center };
                 var grid = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
                 grid.Add(label, 0);
                 grid.Add(badge, 1);
                 var row = new Border { StrokeThickness = 0, Padding = new Thickness(10, 8), BackgroundColor = Colors.Transparent, Content = grid, MinimumHeightRequest = 40 };
-                row.SetRadius(KlyTheme.RadiusOf(1));
+                row.SetRadius(KlyMauiTheme.RadiusOf(1));
                 row.AutomationId = Engine.IdPrefix + "nav-" + key;
                 FormUi.Tap(row, () => GoTo(key));
                 _navList.Add(row);
@@ -163,8 +163,8 @@ internal sealed class FormPageShellView : FormShellBase
     {
         private readonly FormPageShellView _owner;
         private readonly SectionNode _section;
-        private readonly Label _title = FormUi.NewLabel(14, KlyTheme.TextHighlighted, FontAttributes.Bold);
-        private readonly Label _description = FormUi.NewLabel(12, KlyTheme.TextMuted);
+        private readonly Label _title = FormUi.NewLabel(14, KlyMauiTheme.TextHighlighted, FontAttributes.Bold);
+        private readonly Label _description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
         private readonly Border _line = new() { HeightRequest = 1, StrokeThickness = 0 };
 
         public SectionView(FormPageShellView owner, SectionNode section)
@@ -172,12 +172,12 @@ internal sealed class FormPageShellView : FormShellBase
             _owner = owner;
             _section = section;
             Fields = new FormNodeGrid(owner.Context);
-            Reset = new KlyButton { Variant = ButtonVariant.Ghost, Size = KlySize.Xs, VerticalOptions = LayoutOptions.Start, IsVisible = false };
+            Reset = new KlyButton { Variant = KlyButtonVariant.Ghost, Size = KlySize.Xs, VerticalOptions = LayoutOptions.Start, IsVisible = false };
             Reset.Clicked += (_, _) => owner.Engine.ResetSection(section.Key);
             _title.Text = section.Label;
             SemanticProperties.SetHeadingLevel(_title, SemanticHeadingLevel.Level2);
             FormUi.Show(_description, section.Description);
-            _line.SetThemeColor(BackgroundColorProperty, KlyTheme.Border);
+            _line.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Border);
             var head = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
             head.Add(new VerticalStackLayout { Spacing = 2, Children = { _title, _description } }, 0);
             head.Add(Reset, 1);
@@ -193,7 +193,7 @@ internal sealed class FormPageShellView : FormShellBase
 
         public void Refresh(FormPageSectionState state, FormTexts texts)
         {
-            Card.SetStroke(state.Dirty ? KlyTheme.Resolve(KlyColor.Primary).Text : KlyTheme.Border);
+            Card.SetStroke(state.Dirty ? KlyMauiTheme.Resolve(KlyColor.Primary).Text : KlyMauiTheme.Border);
             Reset.Text = texts.Reset;
             Reset.IsVisible = state.Dirty;
             Reset.IsEnabled = !_owner.Engine.IsSubmitting;

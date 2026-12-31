@@ -73,4 +73,37 @@ public sealed record FormMessages
 
     /// <summary>The error of a <see cref="Guid"/> member of a bound model whose text is not an identifier (<c>"Enter a valid identifier"</c>). Added by the typed schema, see <c>FormSchema.For</c>.</summary>
     public string InvalidIdentifier { get; init; } = "Enter a valid identifier";
+
+    /// <summary>The error of a text shorter than its minimum, given the minimum (<c>"Must be at least 8 characters"</c>). Used by the length attributes of <c>Klyroo.Form.DataAnnotations</c>, like the messages below.</summary>
+    public Func<int, string> MinLength { get; init; } = n => n == 1 ? "Must be at least 1 character" : $"Must be at least {n.ToString(CultureInfo.InvariantCulture)} characters";
+
+    /// <summary>The error of a list or a multiple choice with fewer items than its minimum, given the minimum (<c>"At least 2 items are needed"</c>).</summary>
+    public Func<int, string> MinItems { get; init; } = n => n == 1 ? "At least 1 item is needed" : $"At least {n.ToString(CultureInfo.InvariantCulture)} items are needed";
+
+    /// <summary>The error of a list or a multiple choice with more items than its maximum, given the maximum (<c>"At most 5 items are allowed"</c>).</summary>
+    public Func<int, string> MaxItems { get; init; } = n => n == 1 ? "At most 1 item is allowed" : $"At most {n.ToString(CultureInfo.InvariantCulture)} items are allowed";
+
+    /// <summary>The error of a number that must be above a bound and not equal to it, given the bound as exact invariant text (<c>"Value must be greater than 0"</c>).</summary>
+    public Func<string, string> GreaterThan { get; init; } = n => $"Value must be greater than {n}";
+
+    /// <summary>The error of a number that must be below a bound and not equal to it, given the bound as exact invariant text (<c>"Value must be less than 100"</c>).</summary>
+    public Func<string, string> LessThan { get; init; } = n => $"Value must be less than {n}";
+
+    /// <summary>The error of a text that does not match a regular expression (<c>"This value does not have the expected format"</c>). Say what you expect with the <c>ErrorMessage</c> of the attribute when you can: this message cannot know it.</summary>
+    public string InvalidFormat { get; init; } = "This value does not have the expected format";
+
+    /// <summary>The error of a text that is not an e-mail address (<c>"Enter a valid email address"</c>).</summary>
+    public string InvalidEmail { get; init; } = "Enter a valid email address";
+
+    /// <summary>The error of a text that is not a phone number (<c>"Enter a valid phone number"</c>).</summary>
+    public string InvalidPhone { get; init; } = "Enter a valid phone number";
+
+    /// <summary>The error of a text that is not a full web address (<c>"Enter a full web address, such as https://example.com"</c>).</summary>
+    public string InvalidUrl { get; init; } = "Enter a full web address, such as https://example.com";
+
+    /// <summary>The error of a text that is not the number of a payment card (<c>"Enter a valid card number"</c>).</summary>
+    public string InvalidCreditCard { get; init; } = "Enter a valid card number";
+
+    /// <summary>The error of a field that must repeat another one, given the label of the other (<c>"Must be the same as “Password”"</c>).</summary>
+    public Func<string, string> MustMatch { get; init; } = name => $"Must be the same as “{name}”";
 }

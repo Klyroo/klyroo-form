@@ -68,7 +68,7 @@ internal static class FormMissingRenderer
 {
     public static View Notice(FieldNode field)
     {
-        var label = FormUi.NewLabel(12, KlyTheme.Resolve(KlyColor.Warning).Text);
+        var label = FormUi.NewLabel(12, KlyMauiTheme.Resolve(KlyColor.Warning).Text);
         label.Text = $"No renderer is registered for the custom field \"{field.CustomKey ?? field.Key}\"{(field.ValueType is { } type ? $" of {type.Name}" : "")}.";
         return label;
     }

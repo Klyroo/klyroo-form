@@ -22,7 +22,7 @@ The three packages target `net10.0` and `net11.0`. `Klyroo.Form.Core` has no pac
 
 ## Render modes
 
-`KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView<TModel>`, `KlyFieldTemplate`, `KlyDynamicFormEngine`, `KlyDynamicFormPage`, `KlyDynamicFieldView` and `KlyFormProvider` are built from standard Blazor events (`@oninput`, `@onchange`, `@onclick`, `@onkeydown`, `@onsubmit`) and make no JavaScript interop calls except one best-effort focus helper (`klyroo-form.js`, loaded on demand; the form works without it). `KlyFormProvider` hosts its overlay in `KlyModal` and `KlySlideover` of Klyroo.UI, so it needs the Klyroo.UI script like those components do. They need an interactive render mode to respond to input.
+`KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView<TModel>`, `KlyFieldTemplate`, `KlyDynamicFormEngine`, `KlyDynamicFormPage`, `KlyDynamicFieldView` and `KlyFormProvider` are built from standard Blazor events (`@oninput`, `@onchange`, `@onclick`, `@onkeydown`, `@onsubmit`) and make no JavaScript interop calls except the best-effort helpers of `klyroo-form.js`, which move focus and handle the arrow keys of the tabs (loaded on demand; the form works without them). `KlyFormProvider` hosts its overlay in `KlyModal` and `KlySlideover` of Klyroo.UI, so it needs the Klyroo.UI script like those components do. They need an interactive render mode to respond to input.
 
 **Interactive Server.** Works. Add `@rendermode InteractiveServer` to the page, or set the render mode globally. `FormService` and `DynamicFormService` are registered as scoped services, so they live as long as the circuit, and one `<KlyFormProvider @rendermode="InteractiveServer" />` in the layout serves the whole circuit (without the render mode when interactivity is set globally).
 
@@ -44,7 +44,7 @@ The theme tokens (`--klyroo-*`) come from Klyroo.UI, and the form's own classes 
 <link rel="stylesheet" href="@Assets["_content/Klyroo.Form/klyroo-form.css"]" />
 ```
 
-The form relies on Klyroo.UI tokens for color, border and radius, so with only `klyroo-form.css` the colors resolve to nothing. The Klyroo.UI [repository](https://github.com/klyroo/klyroo-ui) describes its other styling modes, including Tailwind compiled by your app; this package ships its classes as the precompiled `klyroo-form.css` and this documentation does not cover mixing it with your own Tailwind build.
+The form relies on Klyroo.UI tokens for color, border and radius, so with only `klyroo-form.css` the colors resolve to nothing. An app that compiles Tailwind loads its own stylesheet in place of the three: see [If your app compiles Tailwind](getting-started.md#if-your-app-compiles-tailwind).
 
 ## .NET MAUI Blazor Hybrid
 

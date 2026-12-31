@@ -11,6 +11,8 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     private readonly FormEngine _engine;
     private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
     private IReadOnlyList<IFormFieldAccess>? _access;
+    private IServiceProvider? _services;
+    private IServiceProvider? _hostServices;
 
     /// <summary>Creates a controller for <paramref name="schema"/>, with the values of <paramref name="model"/> as its baseline. Without a model the form starts from the default of each field (the <c>Default</c> of its declaration, else the default of the type).</summary>
     /// <param name="schema">The schema to run.</param>
@@ -60,6 +62,16 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         get => _engine.Messages;
         set => _engine.Messages = value;
     }
+
+    /// <summary>The services the checks of the model can ask for: the <c>ValidationContext</c> of your own attributes and of <c>IValidatableObject</c> offers them (see <c>Klyroo.Form.DataAnnotations</c>). A Klyroo.Form component that shows the form gives its own, those of the user's circuit or window, so a scoped service is never shared between users. Set it for a form without a component, as in a test, or to give others.</summary>
+    public IServiceProvider? Services
+    {
+        get => _services ?? _hostServices;
+        set => _services = value;
+    }
+
+    // What a component does when it shows the form. The last one wins: the services of a component that is gone may be disposed.
+    internal void UseHostServices(IServiceProvider? services) => _hostServices = services ?? _hostServices;
 
     /// <summary><c>true</c> when a value differs from the baseline taken at creation, by <see cref="Reset()"/> or after a successful submission.</summary>
     public bool IsDirty => _engine.IsDirty;
@@ -259,7 +271,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     public IReadOnlyList<FormRow<TItem>> Rows<TItem>(FormListField<TModel, TItem> list)
     {
         ArgumentNullException.ThrowIfNull(list);
-        return Enumerable.Range(0, _engine.GetArrayItems(list.Key).Count).Select(i => new FormRow<TItem>(_engine, list.Key, i)).ToList();
+        return _engine.GetArrayItems(list.Key).Select(row => new FormRow<TItem>(_engine, list.Key, row)).ToList();
     }
 
     /// <summary>Appends a row to a repeatable list. Each cell starts from the default of its column, or from <paramref name="seed"/> when one is given.</summary>
@@ -276,7 +288,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         foreach (var column in list.Rows.Columns) _engine.SetArrayItemValue(list.Key, index, column.Key, column.ReadControl(seed));
     }
 
-    /// <summary>Removes a row from a repeatable list, moving the errors of the following rows up.</summary>
+    /// <summary>Removes a row from a repeatable list. The other rows keep their errors, and the asynchronous rules that run on the row are cancelled.</summary>
     /// <typeparam name="TItem">The type of a row.</typeparam>
     /// <param name="list">The list.</param>
     /// <param name="index">The zero-based index of the row.</param>
@@ -284,6 +296,17 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     {
         ArgumentNullException.ThrowIfNull(list);
         _engine.RemoveArrayItem(list.Key, index);
+    }
+
+    /// <summary>Moves a row of a repeatable list to another position. Its errors and the asynchronous rules that run on it go with it. It does nothing when an index is out of range.</summary>
+    /// <typeparam name="TItem">The type of a row.</typeparam>
+    /// <param name="list">The list.</param>
+    /// <param name="from">The zero-based index of the row.</param>
+    /// <param name="to">The zero-based index it takes.</param>
+    public void MoveRow<TItem>(FormListField<TModel, TItem> list, int from, int to)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        _engine.MoveArrayItem(list.Key, from, to);
     }
 
     /// <summary>Builds a new model from the values of the fields in effect. Fields that are hidden, or in a skipped step, keep the default of their member. The items of a repeatable list are new items: they are never the items of a model the form was loaded from, which this method does not change. Use <see cref="ApplyTo"/> to keep them.</summary>
@@ -325,21 +348,24 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     public Task<bool> ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default) => _engine.ValidateAsync(currentStepOnly, cancellationToken);
 
     /// <summary>Moves to the next step that is not skipped, after validating the current one and running the <c>OnBeforeNext</c> hook.</summary>
+    /// <param name="cancellationToken">Passed to the asynchronous rules and to the hook. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form stays on its step.</param>
     /// <returns><c>true</c> if the step changed.</returns>
-    public Task<bool> NextStepAsync() => _engine.NextStepAsync();
+    public Task<bool> NextStepAsync(CancellationToken cancellationToken = default) => _engine.NextStepAsync(cancellationToken);
 
     /// <summary>Moves to the previous step that is not skipped, after the <c>OnBeforePrevious</c> hook.</summary>
+    /// <param name="cancellationToken">Passed to the hook.</param>
     /// <returns><c>true</c> if the step changed.</returns>
-    public Task<bool> PreviousStepAsync() => _engine.PreviousStepAsync();
+    public Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default) => _engine.PreviousStepAsync(cancellationToken);
 
     /// <summary>Validates every field in effect, runs the model checks, <c>OnBeforeSubmit</c> and <c>OnSubmit</c>, and on success takes a new baseline so the form is no longer dirty. The model is created from the values for the checks and hooks and then dropped; use the overload with a save step to get it.</summary>
+    /// <param name="cancellationToken">Passed to the asynchronous rules and to the hooks. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form can be edited and submitted again; it does not count as a failed submission. Once <c>OnSubmit</c> has started, only the code that receives the token stops for it.</param>
     /// <returns><c>true</c> if the form was submitted.</returns>
-    public Task<bool> SubmitAsync() => _engine.SubmitAsync((_, ct) => RunAsync(null, default, ct), CancellationToken.None);
+    public Task<bool> SubmitAsync(CancellationToken cancellationToken = default) => _engine.SubmitAsync((_, ct) => RunAsync(null, default, ct), cancellationToken);
 
     /// <summary>Submits the form with your save step inside the same lifecycle. The steps are: validate (waiting for asynchronous rules); write the values into <paramref name="target"/>, or create a new model when there is none; run the model checks and <c>OnBeforeSubmit</c> and <c>OnSubmit</c> on that model; call <paramref name="save"/>. When a step fails, or <paramref name="save"/> returns <c>false</c> or throws, the members the write changed get their previous values again (a list or a multiple choice holds its previous items, and a row gets its previous cells). Members the form did not write are not touched, and nothing that <c>OnBeforeSubmit</c>, <c>OnSubmit</c> or <paramref name="save"/> did is undone, neither on the model nor outside it: <c>OnSubmit</c> runs before <paramref name="save"/>, so its side effects stay when the save fails. When all succeed the baseline is retaken, so the form is no longer dirty.</summary>
     /// <param name="save">Saves the model. Return <c>false</c> to report a failure.</param>
     /// <param name="target">The model to write into, or <c>null</c> to save a new one.</param>
-    /// <param name="cancellationToken">Passed to the waits and to <paramref name="save"/>.</param>
+    /// <param name="cancellationToken">Passed to the asynchronous rules, to the hooks and to <paramref name="save"/>. When it is cancelled the call throws <see cref="OperationCanceledException"/>, the model gets its previous values again and the form can be submitted again; it does not count as a failed submission.</param>
     /// <returns><c>true</c> if the form was submitted and saved.</returns>
     public Task<bool> SubmitAsync(Func<TModel, CancellationToken, Task<bool>> save, TModel? target = default, CancellationToken cancellationToken = default)
     {
@@ -352,6 +378,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         var state = Schema.State;
         var needsModel = save is not null || state.Validators.Count > 0 || state.BeforeSubmit is not null || state.OnSubmit is not null;
         FormWritePlan? plan = null;
+        IReadOnlyList<IReadOnlyList<Dictionary<string, object?>>> written = [];
         TModel? model = default;
         if (needsModel)
         {
@@ -359,6 +386,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
             if (target is not null)
             {
                 plan = Schema.PlanWrite(values, target).Apply();
+                written = plan.Lists.Select(l => (IReadOnlyList<Dictionary<string, object?>>)_engine.GetArrayItems(l.Key).ToList()).ToList();
                 model = target;
             }
             else
@@ -373,11 +401,12 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
             if (model is not null)
             {
                 if (!CheckModel(model)) return Rollback(plan);
-                if (state.BeforeSubmit is { } before && !await before(model, this)) return Rollback(plan);
-                if (state.OnSubmit is { } submit) await submit(model, this);
+                if (state.BeforeSubmit is { } before && !await before(model, this, cancellationToken)) return Rollback(plan);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (state.OnSubmit is { } submit) await submit(model, this, cancellationToken);
             }
             if (save is not null && !await save(model!, cancellationToken)) return Rollback(plan);
-            AdoptRows(plan);
+            AdoptRows(plan, written);
             return true;
         }
         catch
@@ -387,16 +416,14 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         }
     }
 
-    // After a write into a target, each row of a list stands for the item the target now holds at its position, so the next write goes into the same items (and
-    // keeps what a save step set on them, such as an identifier).
-    private void AdoptRows(FormWritePlan? plan)
+    // After a write into a target, each row that was written stands for the item the target now holds for it, so the next write goes into the same items (and
+    // keeps what a save step set on them, such as an identifier). The rows are the ones of the write: they may have been moved or removed since.
+    private static void AdoptRows(FormWritePlan? plan, IReadOnlyList<IReadOnlyList<Dictionary<string, object?>>> written)
     {
         if (plan is null) return;
-        foreach (var (key, items) in plan.Lists)
+        foreach (var ((_, items), rows) in plan.Lists.Zip(written))
         {
-            var rows = _engine.GetArrayItems(key);
-            if (rows.Count != items.Count) continue;
-            for (var i = 0; i < rows.Count; i++) RowOrigin.Set(rows[i], items[i]);
+            foreach (var (row, item) in rows.Zip(items)) RowOrigin.Set(row, item);
         }
     }
 
@@ -413,7 +440,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         _reported.Clear();
         var validators = Schema.State.Validators;
         if (validators.Count == 0) return true;
-        var errors = new FormModelErrors<TModel>(_engine.ActiveFields.Select(f => f.Key));
+        var errors = new FormModelErrors<TModel>(_engine.ActiveFields.Select(f => f.Key), Services);
         foreach (var validator in validators) validator(model, errors);
         foreach (var (member, message) in errors.Items)
         {
@@ -438,7 +465,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     /// <returns>The draft, which <see cref="FormDraft.ToJson"/> writes as JSON.</returns>
     public FormDraft ExportDraft(bool includeSensitive = false) => _engine.ExportState(includeSensitive);
 
-    /// <summary>Puts the values of a draft back into the form, as if the user had typed them. The baseline of dirty tracking is not touched, so the restored fields count as unsaved changes. A value of the draft that is not a value of its field (<c>abc</c> for a date) is kept as the text it is and reported by <see cref="Validate"/> and <see cref="SubmitAsync()"/> as an error of the field. The rows of a restored list come from no item of a model, so a write creates new items for them.</summary>
+    /// <summary>Puts the values of a draft back into the form, as if the user had typed them. The baseline of dirty tracking is not touched, so the restored fields count as unsaved changes. A value of the draft that is not a value of its field (<c>abc</c> for a date) is kept as the text it is and reported by <see cref="Validate"/> and <see cref="SubmitAsync(CancellationToken)"/> as an error of the field. The rows of a restored list come from no item of a model, so a write creates new items for them.</summary>
     /// <param name="draft">The draft, from <see cref="ExportDraft"/> or <see cref="FormDraft.FromJson"/>.</param>
     public void RestoreDraft(FormDraft draft) => _engine.RestoreDraft(draft);
 

@@ -106,6 +106,7 @@
         @<div class="@(mode == FormShellMode.Fullscreen ? "mx-auto w-full max-w-3xl" : "w-full")">
             <KlyDynamicFormEngine @key="form" Form="@form"
                            Shell="@mode"
+                           OnSave="@(DynamicApi.ActiveSave is { } save ? (_, ct) => save(form, ct) : null)"
                            OnSubmit="@(_ => DynamicApi.CompleteSubmittedForm(form))"
                            OnCancel="@(_ => DynamicApi.CloseForm())" />
         </div>;

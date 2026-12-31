@@ -5,18 +5,21 @@ namespace Klyroo.Form;
 internal delegate bool JsonControlReader(JsonElement element, FieldNode field, IReadOnlyList<FormOptionItem> options, out object? control, out string? reason);
 
 // Plain classes, not records: nothing compares, prints or copies a rule, and a record would add ten members to the assembly for each.
-internal sealed class ValidatorRule(string key, string message, Func<object?, FormEngine, bool> validate)
+internal sealed class ValidatorRule(string key, string message, Func<object?, FormScope, bool> validate)
 {
     public string Key { get; } = key;
     public string Message { get; } = message;
-    public Func<object?, FormEngine, bool> Validate { get; } = validate;
+    public Func<object?, FormScope, bool> Validate { get; } = validate;
     public Func<FormMessages, string?>? LocalizedMessage { get; init; }
+
+    // A message that depends on the value that failed: too short or too long, below or above.
+    public Func<FormMessages, object?, string?>? ValueMessage { get; init; }
 }
 
-internal sealed class AsyncValidatorRule(string key, Func<object?, FormEngine, CancellationToken, ValueTask<string?>> validate)
+internal sealed class AsyncValidatorRule(string key, Func<object?, FormScope, CancellationToken, ValueTask<string?>> validate)
 {
     public string Key { get; } = key;
-    public Func<object?, FormEngine, CancellationToken, ValueTask<string?>> Validate { get; } = validate;
+    public Func<object?, FormScope, CancellationToken, ValueTask<string?>> Validate { get; } = validate;
     public TimeSpan Debounce { get; init; } = TimeSpan.FromMilliseconds(300);
 }
 
@@ -58,16 +61,19 @@ internal sealed class FieldNode
     public Func<FormEngine, object?>? DefaultFactory { get; init; }
 
     public bool Required { get; init; }
-    public Func<FormEngine, bool>? RequiredWhen { get; init; }
+    public Func<FormScope, bool>? RequiredWhen { get; init; }
     public string? RequiredMessage { get; init; }
     public FormValidationTrigger Trigger { get; init; } = FormValidationTrigger.Blur;
     public IReadOnlyList<string>? DependsOn { get; init; }
 
+    // A column of a list: the keys of the other columns of the row its rules read.
+    public IReadOnlyList<string>? DependsOnColumns { get; init; }
+
     public bool Disabled { get; init; }
-    public Func<FormEngine, bool>? DisabledWhen { get; init; }
+    public Func<FormScope, bool>? DisabledWhen { get; init; }
     public string? DisabledReason { get; init; }
 
-    public Func<FormEngine, bool>? Condition { get; init; }
+    public Func<FormScope, bool>? Condition { get; init; }
     public bool Ignore { get; init; }
     public bool OmitFromOutput { get; init; }
     public bool DirtyCheck { get; init; }
@@ -88,7 +94,7 @@ internal sealed class FieldNode
     public bool Multiple { get; init; }
     public bool Clearable { get; init; }
     public IReadOnlyList<FormOptionItem>? Options { get; init; }
-    public Func<FormEngine, IReadOnlyList<FormOptionItem>>? OptionsFactory { get; init; }
+    public Func<FormScope, IReadOnlyList<FormOptionItem>>? OptionsFactory { get; init; }
     public Func<string, FormOptionItem?>? OnCreateOption { get; init; }
     public IReadOnlyList<FormPasswordRequirement>? PasswordRequirements { get; init; }
     public IReadOnlyList<ValidatorRule>? Validators { get; init; }
@@ -97,7 +103,7 @@ internal sealed class FieldNode
     // Transforms & watchers
     public Func<object?, object?>? TransformInput { get; init; }
     public Func<object?, object?>? TransformOutput { get; init; }
-    public Action<object?, FormEngine>? Watch { get; init; }
+    public Action<object?, FormScope>? Watch { get; init; }
     public Func<FormEngine, Task>? OnClick { get; init; }
 
     // Display / Info block
@@ -173,6 +179,6 @@ internal sealed class FormDefinition
 
     public Func<FormEngine, Task<bool>>? OnBeforeSubmit { get; init; }
     public Func<FormEngine, Task>? OnSubmit { get; init; }
-    public Func<FormEngine, int, Task<bool>>? OnBeforeNext { get; init; }
-    public Func<FormEngine, int, Task<bool>>? OnBeforePrevious { get; init; }
+    public Func<FormEngine, int, CancellationToken, Task<bool>>? OnBeforeNext { get; init; }
+    public Func<FormEngine, int, CancellationToken, Task<bool>>? OnBeforePrevious { get; init; }
 }

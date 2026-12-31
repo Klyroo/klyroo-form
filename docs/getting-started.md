@@ -119,6 +119,16 @@ The components use the theme tokens of Klyroo.UI and classes that this package s
 
 An app where Klyroo.UI is [set up](https://github.com/klyroo/klyroo-ui#installation) already has the first two: add the third after them. Without these three files the form renders unstyled.
 
+#### If your app compiles Tailwind
+
+Do not load `klyroo-form.css`: a second stylesheet repeats base classes and can override the responsive ones of the first. With `<KlyrooTailwind>true</KlyrooTailwind>`, the Tailwind build of Klyroo.UI, there is nothing to do, since it generates the classes of the form with yours. With Node or another pipeline, import the list of classes that the package copies to `obj/klyroo/` on every build:
+
+```css
+@import "tailwindcss";
+@import "../obj/klyroo/klyroo.theme.css";
+@import "../obj/klyroo/klyroo-form.theme.css";
+```
+
 ## 3. Render the schema
 
 Create `Contact.cs` in your project with the `Contact` class and the `Topic` enum of step 1. Put `namespace Acme.Web;` on its first line, with the name of your project: `_Imports.razor` already imports that namespace.

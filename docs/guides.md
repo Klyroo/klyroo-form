@@ -174,6 +174,7 @@ public static class ProfileForm
 ```
 
 - The `FormTabsBuilder` that `Tabs` gives declares one tab per `Tab(...)` call, and a tab takes a `visibleWhen` like a card.
+- On the keyboard, the Tab key goes to the open tab, then into its fields. The left and right arrows open the next tab (they follow the direction of the page, so they are mirrored in a right-to-left one), Home the first and End the last.
 - The `tone` of an `Info` block is a `FormInfoTone`: `Neutral` (the default), `Info`, `Success`, `Warning` or `Error`.
 - A button runs your code with the controller and never submits the form.
 
@@ -218,13 +219,25 @@ public static class ShipmentForm
 }
 ```
 
-`FormFieldBuilder<TModel, TValue>` is the builder of one field, so `ShortCode` above is a setting of your own. The other builders are:
+`FormFieldBuilder<TModel, TValue>` is the builder of one field, so `ShortCode` above is a setting of your own. A column of a repeatable list has its own builder, `FormCellBuilder<TModel, TItem, TValue>`, whose conditions and rules receive the row. What the two have in common is in their base, `FormFieldBuilderBase<TModel, TValue, TBuilder>`: write a setting on it to use it on both.
+
+```csharp
+public static class SharedSettings
+{
+    public static TBuilder Reference<TModel, TBuilder>(this FormFieldBuilderBase<TModel, string, TBuilder> field)
+        where TBuilder : FormFieldBuilderBase<TModel, string, TBuilder> =>
+        field.MaxLength(12).Placeholder("REF-0000").Rule(value => value.Length == 0 || value.StartsWith("REF-", StringComparison.Ordinal), "Start with REF-");
+}
+```
+
+`f.Reference()` then works in `s.Field(...)` and in `row.Field(...)`. The other builders are:
 
 | Builder | Where you get it |
 | :--- | :--- |
 | `FormSchemaBuilder<TModel>` | `FormSchema.For`: a scope, plus the steps, the sections, the hooks and the settings of the form |
 | `FormGroupBuilder<TModel, THolder>` | `Group`, `Card`, `Tab`, `Step` and `Section`: a scope |
 | `FormRowBuilder<TModel, TItem>` | `List`: the columns of a row |
+| `FormCellBuilder<TModel, TItem, TValue>` | `row.Field(...)` in a `List`: one column |
 
 ### Render the model in Blazor
 
@@ -386,6 +399,8 @@ public static readonly FormSchema<Registration> Register = FormSchema.For<Regist
 
 `OnBeforeSubmit` runs after local validation passes and before the save step. It receives the model the values were written into and the controller. Returning `false` cancels the submit, `SetError` puts the message on the field through its handle, and the next `Set` on that field clears it. `SubmitAsync()` returns `false` and the form stays dirty: the baseline is only retaken after a successful submit.
 
+Every hook has a form with a `CancellationToken` as its last parameter: `s.OnBeforeSubmit(async (registration, form, ct) => ...)`, and the same for `OnSubmit`, `OnBeforeNext` and `OnBeforePrevious`. Pass it to your service, and see [Cancel a submission](#cancel-a-submission).
+
 `SetError` takes a `blocking` argument. A blocking error makes `Validate()` and `SubmitAsync()` fail until it is cleared, without calling your service again. Use it when you set the error outside of the submit pipeline, for example from `OnBeforeNext` in a wizard. For an error set inside `OnBeforeSubmit`, which already returns `false`, the default is enough.
 
 `SetFormError(message)` reports a failure that belongs to no field. `ClearErrors(handle)` clears the errors of one field, and `ClearErrors()` clears every error.
@@ -409,7 +424,7 @@ The rule returns the error message, or `null` when the value is valid. It runs a
 
 `SubmitAsync()` and `NextStepAsync()` wait for the rules of the fields they validate, keep `IsSubmitting` set meanwhile, and fail if a rule returns a message. A run that already called the service with the current value is joined, not repeated, and an answer that is already known is reused. `await form.ValidateAsync()` does the same without submitting; the synchronous `Validate()` only uses the answers that are already known.
 
-If the service is unreachable during a background run, the exception is swallowed and the field simply stays unchecked: the user can still fix other fields, and `SubmitAsync()` runs the rule again and lets the exception reach your code, like any other hook that throws, including an `OperationCanceledException` the rule raises on its own (the timeout of an `HttpClient`). A value that is edited while its rule runs is checked again, and a submit never succeeds with a value no rule has seen: if results keep going stale, `SubmitAsync()` returns `false`. An edit that replaces a running rule cancels it silently, never as an `OperationCanceledException` from `SubmitAsync()` or `ValidateAsync()`. Dispose the controller (`FormController<TModel>` is `IDisposable`) when you are done with it, which cancels the runs still pending; the components do it for the controller they create, and `FormService` for the form it closes. A rule does not apply to the cells of a repeatable list. In a host without a synchronization context (a console app, a test), background runs finish on a thread-pool thread, and `Changed` is raised there.
+If the service is unreachable during a background run, the exception is swallowed and the field simply stays unchecked: the user can still fix other fields, and `SubmitAsync()` runs the rule again and lets the exception reach your code, like any other hook that throws, including an `OperationCanceledException` the rule raises on its own (the timeout of an `HttpClient`). A value that is edited while its rule runs is checked again, and a submit never succeeds with a value no rule has seen: if results keep going stale, `SubmitAsync()` returns `false`. An edit that replaces a running rule cancels it silently, never as an `OperationCanceledException` from `SubmitAsync()` or `ValidateAsync()`. Dispose the controller (`FormController<TModel>` is `IDisposable`) when you are done with it, which cancels the runs still pending; the components do it for the controller they create, and `FormService` for the form it closes. On a column of a repeatable list, a rule runs for each row ([Make a cell depend on its row](#make-a-cell-depend-on-its-row)). In a host without a synchronization context (a console app, a test), background runs finish on a thread-pool thread, and `Changed` is raised there.
 
 ## Save from the component and keep the form busy
 
@@ -669,6 +684,26 @@ public static class DraftSample
 
 A draft holds the values the user typed and the current step, not the model: restore it on a controller built from the same data. A restored draft is still dirty, because the baseline is the original data. Files are not part of drafts.
 
+## Cancel a submission
+
+Goal: give up on a slow server after ten seconds, without losing what the user typed.
+
+```csharp
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+try
+{
+    await form.SubmitAsync((order, ct) => api.SaveAsync(order, ct), order, timeout.Token);
+}
+catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+{
+    form.SetFormError("The server takes too long to answer. Try again.", blocking: false);
+}
+```
+
+`SubmitAsync`, `NextStepAsync` and `PreviousStepAsync` take an optional token. It reaches the asynchronous rules, the hooks that ask for it and the save step. A cancelled call throws `OperationCanceledException` and leaves the form usable: `IsSubmitting` is `false`, the edits stay, the step does not change, the model you passed has its previous values, and nothing counts as a failed submission. The form can be submitted again at once. After `OnSubmit` has started, only the code that receives the token stops for it, because the library cannot undo what your hook already did.
+
+The components pass a token of their own to the same places. It is cancelled when the component goes away, so a request does not outlive its page.
+
 ## Open a form in a dialog from anywhere
 
 Goal: open a form in a modal dialog or a side drawer from any component, and continue with the result after the user submits.
@@ -724,7 +759,25 @@ Then open a form from any interactive component:
 
 `CreateFormAsync<TModel>(schema, model, mode)` shows the form in the provider and returns a task of `FormSubmitOutcome<TModel>`. `TModel` is inferred from the schema, and the model is optional: without one the form creates a new model. The task completes with `IsCompleted` set to `true` and `Model` set to the submitted model after a successful submit (the one you passed with the values written into it, or the new one the form created), or with `IsCompleted` set to `false` and the model you passed, unchanged, if the user cancels. `FormShellMode.Modal` is the default and renders a centered dialog; `Drawer` renders a full-height panel docked to the end of the viewport, and `Fullscreen` covers the whole viewport. The overlay carries the mode in a `data-mode` attribute. It is a native modal dialog from Klyroo.UI (`KlyModal`, `KlySlideover` for `Drawer`), so focus stays inside it, Escape and a click on the backdrop close the form (the task completes with `IsCompleted = false`), and focus returns to the element that opened the form. While the form is saving it cannot be dismissed.
 
-Do the work after the `await`, as above. The schema hooks `OnBeforeSubmit` and `OnSubmit` run once per submit. Calling `CreateFormAsync` while another form is open replaces it, and the replaced form's task completes with `IsCompleted` set to `false`, as if the user had closed it. `AddKlyrooForm()` registers `FormService` and `DynamicFormService` as scoped services, and one `KlyFormProvider` hosts both.
+After the `await` the dialog is closed, which suits work that cannot fail. When the server can refuse the data, save in `onSave`: the dialog shows that it saves, and stays open with what the user typed when you return `false`.
+
+```csharp
+private async Task Create()
+{
+    var outcome = await Forms.CreateFormAsync(Schema, onSave: async (project, form, ct) =>
+    {
+        var response = await Http.PostAsJsonAsync("/api/projects", project, ct);
+        if (response.IsSuccessStatusCode) return true;
+        form.SetFormError("This name is already used. Choose another one.", blocking: false);
+        return false;
+    });
+    if (outcome.IsCompleted) _projects.Add(outcome.Model!.Name);
+}
+```
+
+`onSave` receives the model with the values written into it, the controller, on which you report the reason (`SetError` puts it on a field), and a token that is cancelled when the form goes away. When it returns `false` or throws, the model gets its previous values again; a call that throws also shows the general notice of the components. `SubmitActiveFormAsync(ct)` submits the open form from code and runs `onSave` too.
+
+The schema hooks `OnBeforeSubmit` and `OnSubmit` run once per submit. Calling `CreateFormAsync` while another form is open replaces it, and the replaced form's task completes with `IsCompleted` set to `false`, as if the user had closed it. The same happens to an open form when the scope of the service ends (a closed tab in Blazor Server), so your code after the `await` always runs: check `IsCompleted` before you use the model. `AddKlyrooForm()` registers `FormService` and `DynamicFormService` as scoped services, and one `KlyFormProvider` hosts both.
 
 ## Edit repeatable rows
 
@@ -798,7 +851,64 @@ var listError = form.GetError(invoice.Lines);             // Each SKU can appear
 form.RemoveRow(invoice.Lines, 1);
 ```
 
-`Rows` returns a `FormRow<TItem>` for each row. Each cell is validated with the rules of its column (`Required`, `Range`, `MaxLength` and the others) when you validate or submit, and a cell the user edited is checked as it changes, following the column's `Trigger`. The error shows under the cell, and `row.GetError(column)` reads it. A row remembers the item it was loaded from, so `ApplyTo(model)` and a submit write the edited columns into that same item and keep the members that are not columns (the `Id` above). The [things to know](#things-to-know-when-binding-a-model) describe the supported collection shapes.
+`Rows` returns a `FormRow<TItem>` for each row. It stands for the row and not for a position: `row.Index` is where the row is now, and -1 once it was removed. `form.MoveRow(invoice.Lines, 1, 0)` moves a row, with its errors. Each cell is validated with the rules of its column (`Required`, `Range`, `MaxLength` and the others) when you validate or submit, and a cell the user edited is checked as it changes, following the column's `Trigger`. The error shows under the cell, and `row.GetError(column)` reads it. A row remembers the item it was loaded from, so `ApplyTo(model)` and a submit write the edited columns into that same item and keep the members that are not columns (the `Id` above). The [things to know](#things-to-know-when-binding-a-model) describe the supported collection shapes.
+
+### Make a cell depend on its row
+
+Goal: ask for a size only on the lines that sell clothes, offer the sizes of the product of the line, and check each product against the stock.
+
+```csharp
+public sealed class Cart
+{
+    public string Country { get; set; } = "FR";
+    public List<CartLine> Lines { get; set; } = [];
+}
+
+public sealed class CartLine
+{
+    public string Product { get; set; } = "";
+    public string? Size { get; set; }
+    public int Quantity { get; set; } = 1;
+    public int Available { get; set; } = 10;
+}
+
+public interface IStock
+{
+    Task<bool> HasAsync(string product, string country, CancellationToken cancellationToken);
+}
+
+public static class CartForm
+{
+    public static FormSchema<Cart> Create(IStock stock) => FormSchema.For<Cart>(s =>
+    {
+        var country = s.Field(b => b.Country);
+        s.List(b => b.Lines, row =>
+        {
+            var product = row.Field(l => l.Product, f => f
+                .Required()
+                .RuleAsync(async (value, line, form, ct) =>
+                    await stock.HasAsync(value, form.Get(country) ?? "", ct) ? null : "Out of stock"));
+            row.Field(l => l.Size, f => f
+                .VisibleWhen((line, form) => line.Get(product) is "shirt" or "shoes")
+                .Required((line, form) => line.Get(product) == "shirt")
+                .Options((line, form) => line.Get(product) == "shirt"
+                    ? [new("S", "Small"), new("M", "Medium"), new("L", "Large")]
+                    : [new("40", "40"), new("41", "41"), new("42", "42")]));
+            var available = row.Field(l => l.Available, f => f.Disabled());
+            row.Field(l => l.Quantity, f => f
+                .DependsOnColumns(available)
+                .DisabledWhen((line, form) => line.Get(available) == 0, "Out of stock")
+                .Rule((value, line, form) => value <= line.Get(available), "More than we have"));
+        });
+    });
+}
+```
+
+`row.Field(...)` gives a `FormCellBuilder<TModel, TItem, TValue>`. Its `VisibleWhen`, `DisabledWhen`, `Required`, `Options`, `Rule`, `RuleAsync` and `OnChange` receive the row, a `FormRow<TItem>`, and then the controller, and they are asked for each row:
+
+- A cell hidden in one row is skipped by validation and left out of the write of that item, which keeps the value it had. The same column stays in the other rows.
+- `DependsOnColumns` names the columns a rule reads, so changing one of them checks the cell of that row again. `DependsOn` names fields outside the list.
+- Each row runs its own asynchronous rules. The answer belongs to the row, wherever the row is when the answer comes, and removing the row cancels them. A submit waits for all of them, and starts those of the different rows at the same time.
 
 ## Prefill and reset a form
 
@@ -1035,21 +1145,21 @@ Which attribute becomes which rule:
 
 | Attribute | Becomes | Message |
 | --- | --- | --- |
-| `[Required]` on a string, a number, a date, an enum or a file | `Required` of the engine | Localized by the engine, or the `ErrorMessage` you set (fixed when the form is built) |
-| `[Required]` on a `bool?`, or with `AllowEmptyStrings = true` | A validator rule that refuses `null` only, as the attribute does (`false` and an empty or blank text are values) | Localized by the engine, or the `ErrorMessage` you set |
+| `[Required]` on a string, a number, a date, an enum or a file | `Required` of the engine | Localized, or the `ErrorMessage` you set (fixed when the form is built) |
+| `[Required]` on a `bool?`, or with `AllowEmptyStrings = true` | A validator rule that refuses `null` only, as the attribute does (`false` and an empty or blank text are values) | Localized, or the `ErrorMessage` you set |
 | `[Required]` on a `bool` or a list | Nothing: a `bool` is never `null` and the form writes an empty list, not `null`, so the attribute always passes. A box that must be checked is `[Range(typeof(bool), "true", "true")]`, a list that needs an item `[MinLength(1)]` | |
-| `[StringLength(max)]`, `[MaxLength]` on a string | `MaxLength` of the engine | Localized by the engine |
-| `[StringLength(max, MinimumLength = n)]`, `n > 0` | `MaxLength` of the engine, and a validator rule that checks both bounds | Too long: the engine one. Too short: the English message of the attribute |
+| `[StringLength(max)]`, `[MaxLength]` on a string | `MaxLength` of the engine | Localized |
+| `[StringLength(max, MinimumLength = n)]`, `n > 0` | `MaxLength` of the engine, and a validator rule that checks both bounds | Localized |
 | `[StringLength]` or `[MaxLength]` with an `ErrorMessage` | A validator rule only, with no `MaxLength` on the input | The message of the attribute |
-| `[Range(18, 65)]` or `[Range(0.5, 2.5)]` (int or double bounds, inclusive) on a `Number` field | `Min` and `Max` of the engine | Localized by the engine |
-| `[Range]` with `typeof(decimal)` or text bounds, an exclusive bound, an `ErrorMessage`, or on a field that is not a `Number` | A validator rule | The message of the attribute |
-| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule. An empty or blank text passes it (it is `[Required]`'s business), an empty list does not: `[MinLength]`, `[MaxLength]` and `[Length]` count the items of a list | The message of the attribute |
-| `[Compare]` | A validator rule, and the compared field in `DependsOn` | The message of the attribute, which names the other member by its `[Display]` name, as `Validator` does |
+| `[Range(18, 65)]` or `[Range(0.5, 2.5)]` (int or double bounds, inclusive) on a `Number` field | `Min` and `Max` of the engine | Localized |
+| `[Range]` with `typeof(decimal)` bounds, an exclusive bound, or on a field that is not a `Number` | A validator rule | Localized for a number; the message of the attribute for a date or another type |
+| `[Range]` with an `ErrorMessage` | A validator rule | The message of the attribute |
+| `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and the other built-in attributes | A validator rule. An empty or blank text passes it (it is `[Required]`'s business), an empty list does not: `[MinLength]`, `[MaxLength]` and `[Length]` count the items of a list | Localized |
+| `[Compare]` | A validator rule, and the compared field in `DependsOn` | Localized, with the label of the other field |
 
 Your own `ValidationAttribute`, attributes on the class and `IValidatableObject` run at submit on the model, after the field rules passed, in the order of `Validator.TryValidateObject`: the attributes of the members first, the attributes of the class only when those pass, and `IValidatableObject` only when the class attributes pass too. An attribute of a member gets a `ValidationContext` with the object that holds the member, its `[Display]` name as `DisplayName` and its name as `MemberName`; its error goes to the members its result names, or to its own field when the result names none (as in MVC). The errors of the class and of `IValidatableObject` go to the fields they name, or to the form-level error summary when they name none.
 
-The message of an attribute is English unless you give it an `ErrorMessage` or a resource (`ErrorMessageResourceType` and `ErrorMessageResourceName`). The messages of validator rules, and the `[Display]` name they put in them, are worked out when the rule fails, so a form built once and shared by several cultures shows the message of the culture of the validation (`CultureInfo.CurrentUICulture`). What is fixed when `FormSchema.For` runs is the label, description and placeholder from `[Display]` and the `[Required]` message: build the schema once per culture, or set them yourself, when those must change with the culture. The messages the engine produces follow the `Messages` of the controller, not the thread culture.
-
+"Localized" is a message of `FormMessages` in the language of the form, in the 12 built-in languages: `[EmailAddress]` says "Enter a valid email address", and `with { InvalidEmail = "..." }` changes it for every form. Give an attribute an `ErrorMessage` or a resource (`ErrorMessageResourceType` and `ErrorMessageResourceName`) and that text is shown instead, always. Do it for `[RegularExpression]`: the built-in message can only say that the value "does not have the expected format". A resource message, and the `[Display]` name in it, are worked out when the rule fails, so a form built once and shared by several cultures shows the message of the culture of the validation (`CultureInfo.CurrentUICulture`). What is fixed when `FormSchema.For` runs is the label, description and placeholder from `[Display]` and the `[Required]` message: build the schema once per culture, or set them yourself, when those must change with the culture. The messages of the form follow the `Messages` of the controller, not the thread culture.
 
 ### How the checks compare with Validator
 
@@ -1057,8 +1167,7 @@ A model validates in the form as it does with `Validator.TryValidateObject`, whi
 
 | Case | `Validator` | The form, by default | With `AttributeMessages` and `ValidateEmptyText` |
 | --- | --- | --- | --- |
-| Messages of `[Required]`, `[StringLength]`, `[MaxLength]` and an inclusive int or double `[Range]` | The English message of the attribute (`The Name field is required.`) | The localized message of the form (`FormMessages`), unless the attribute has an `ErrorMessage` or a resource | The message of the attribute |
-| The name in the message of the other attributes, with no `[Display]` | The member name (`WorkEmail`) | The label of the field (`Work email`) | The member name |
+| Messages | The English message of the attribute, which names the member (`The WorkEmail field is required.`) | The localized message of the form (`FormMessages`), unless the attribute has an `ErrorMessage` or a resource | The message of the attribute, which names the member |
 | An empty or blank text, for an attribute other than `[Required]` (`[EmailAddress]` on `""`) | Checked: `""` is not an e-mail address | Passes, as with model binding in ASP.NET Core, which turns it into `null` | Checked |
 | `[Range(1, 5)]` on a `double` or a `decimal` | The value is converted to an `int` first, so 5.3 passes | The number itself is compared, so 5.3 fails | As `Validator` |
 | `[Compare]` of an empty text with `null` | Different | Equal: both are no text | Different |
@@ -1079,7 +1188,28 @@ var schema = FormSchema.For<Signup>(s => s.FromDataAnnotations(o =>
 }));
 ```
 
-These are the `DataAnnotationsOptions`. `AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check. The options take a third setting, `Services`: the `IServiceProvider` that the `ValidationContext` of your own attributes and of `IValidatableObject` offers through `GetService`, as the request services do in MVC (`o.Services = app.Services`). The schema keeps it as long as it lives, so give the root provider, or build the schema where the scope lives.
+These are the `DataAnnotationsOptions`. `AttributeMessages` also takes the length limit and the bounds off the input (no `maxlength`, `min` or `max`), since the attribute does the check.
+
+### Use a service in an attribute or in IValidatableObject
+
+The `ValidationContext` of your own attributes and of `IValidatableObject` offers the services of the controller, as it offers those of the request in MVC:
+
+```csharp
+public sealed class Invitation : IValidatableObject
+{
+    [Required]
+    public string Team { get; set; } = "";
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        // Scoped: the teams of the user who fills in the form.
+        var teams = context.GetRequiredService<ICurrentUserTeams>();
+        if (!teams.Contains(Team)) yield return new ValidationResult("You are not in this team", [nameof(Team)]);
+    }
+}
+```
+
+There is nothing to set up. `KlyFormEngine`, `KlyFormPage` and `KlyFormFieldView` give the controller they show their own services, those of the circuit in Blazor Server and of the window in .NET MAUI, so one static schema serves every user and each gets their own scoped services. For a form without a component, such as a test or a console app, set them on the controller: `new FormController<Invitation>(schema, model) { Services = provider }`.
 
 ## Bind the form to an EditContext
 
@@ -1231,8 +1361,34 @@ if (!await form.SubmitAsync())
 
 - `TrySet` checks the value before it stores it. A choice is matched by its value or its label, a date is read as `yyyy-MM-dd`, and a refused value changes nothing. The `FormWriteResult` says why in `Error`.
 - `WriteValue(writer)` writes the current value as JSON. A password or a one-time code (`Sensitive`) writes `null`.
+- `Error` is the message to show for the field, `IsDirty` whether its value differs from the baseline, and `IsValidating` whether an asynchronous rule is checking it.
 - `Options` lists the choices of a field as text, `IsRequired` whether it must have a value now, and `IsOffPage` whether it belongs to another step of a wizard.
 - `form.SubmitAsync()`, `NextStepAsync()`, `PreviousStepAsync()` and `Reset()` act on the form. A submit runs the rules and the hooks, not the `OnSave` of the component that shows it.
+
+A repeatable list is an `IFormListFieldAccess`. It adds, removes and moves rows, and `GetCells(row)` returns the cells of a row as `IFormFieldAccess`, named by their column:
+
+```csharp
+/// <summary>Adds a row per element of a JSON array of objects, and returns why some cells were refused.</summary>
+public static IReadOnlyList<string> Import(IFormRuntime form, string listKey, JsonElement rows)
+{
+    var refused = new List<string>();
+    if (form.Fields.FirstOrDefault(f => f.Key == listKey) is not IFormListFieldAccess { IsHidden: false, IsDisabled: false } list) return refused;
+    foreach (var values in rows.EnumerateArray())
+    {
+        list.AddRow();
+        var row = list.RowCount - 1;
+        foreach (var cell in list.GetCells(row))
+        {
+            if (cell.IsDisabled || !values.TryGetProperty(cell.Key, out var value)) continue;
+            var result = cell.TrySet(value);
+            if (!result.Ok) refused.Add($"Row {row + 1}, {cell.Label}: {result.Error}");
+        }
+    }
+    return refused;
+}
+```
+
+A cell answers for its row: `IsHidden`, `IsRequired`, `IsDisabled` and `Options` follow the conditions of the column for that row, and the cell stays with the row when `MoveRow` or `RemoveRow` changes its position. The cells of a row added since the baseline are all dirty.
 
 [Klyroo.Agent](https://github.com/Klyroo/klyroo-agent) builds its form tools on this interface.
 

@@ -322,6 +322,62 @@ public class FormNodeTests
         Assert.Equal(["a"], list.Rows[0].Cells.Select(c => c.Node.Key).ToArray());
     }
 
+    private sealed class Order
+    {
+        public List<OrderLine> Lines { get; set; } = [];
+    }
+
+    private sealed class OrderLine
+    {
+        public string Product { get; set; } = "";
+        public string? Size { get; set; }
+        public int Quantity { get; set; }
+    }
+
+    [Fact]
+    public void The_cells_of_each_row_follow_the_conditions_of_that_row_and_the_other_rows_keep_their_views()
+    {
+        FormListField<Order, OrderLine> lines = null!;
+        FormField<OrderLine, string> product = null!;
+        var answer = new TaskCompletionSource<string?>();
+        var schema = FormSchema.For<Order>(s => lines = s.List(o => o.Lines, row =>
+        {
+            product = row.Field(l => l.Product, f => f.Help("As printed").RuleAsync(async (_, _, _, ct) => await answer.Task.WaitAsync(ct), TimeSpan.Zero));
+            row.Field(l => l.Size, f => f
+                .VisibleWhen((r, _) => r.Get(product) != "mug")
+                .Options((r, _) => r.Get(product) == "shirt" ? [new("M", "Medium"), new("L", "Large")] : [new("U", "One size")]));
+            row.Field(l => l.Quantity, f => f.DisabledWhen((r, _) => r.Get(product) == "mug", "One per order"));
+        }));
+        var engine = new KlyFormEngine<Order> { Schema = schema, Model = new Order { Lines = [new() { Product = "shirt" }, new() { Product = "mug" }, new() { Product = "hat" }] } };
+        var form = engine.EffectiveController!;
+        var list = engine.ShellView!.Views<FormArrayView>().Single();
+
+        Assert.Equal(["Product Size Quantity", "Product Quantity", "Product Size Quantity"], list.Rows.Select(r => string.Join(' ', r.Cells.Select(c => c.Node.Key))));
+        Assert.Equal(["Medium", "Large"], list.Rows[0].Cells[1].Slot.Options.Select(o => o.Label));
+        Assert.Equal(["One size"], list.Rows[2].Cells[1].Slot.Options.Select(o => o.Label));
+        Assert.True(list.Rows[1].Cells[1].DisabledReason.IsVisible);
+        Assert.False(list.Rows[0].Cells[2].DisabledReason.IsVisible);
+        Assert.Equal("As printed", list.Rows[0].Cells[0].Field.Help);
+
+        // A cell that appears leaves the controls of its row, and of the other rows, where they are.
+        var before = list.Rows.SelectMany(r => r.Cells).ToList();
+        form.Rows(lines)[1].Set(product, "cap", markTouched: true);
+        Assert.Equal("Product Size Quantity", string.Join(' ', list.Rows[1].Cells.Select(c => c.Node.Key)));
+        Assert.Subset(list.Rows.SelectMany(r => r.Cells).ToHashSet(), before.ToHashSet());
+        Assert.True(list.Rows[1].Cells[0].IsPending);
+        Assert.False(list.Rows[0].Cells[0].IsPending);
+
+        // The answer goes to the row it was asked for, which is the first one now.
+        list.Rows[0].Remove.SendClicked();
+        answer.SetResult("Unknown product");
+        Assert.Equal(["Unknown product", null], list.Rows.Select(r => r.Cells[0].Field.Error));
+        Assert.Equal(["cap", "hat"], list.Rows.Select(r => ((FormTextControl)r.Cells[0].Control).Input.Text));
+
+        form.MoveRow(lines, 0, 1);
+        Assert.Equal(["hat", "cap"], list.Rows.Select(r => ((FormTextControl)r.Cells[0].Control).Input.Text));
+        Assert.Equal([null, "Unknown product"], list.Rows.Select(r => r.Cells[0].Field.Error));
+    }
+
     // ---- per field extras
 
     [Fact]

@@ -92,7 +92,7 @@ public sealed class SubmitLifecycleTests : BunitContext
             calls++;
             return Task.FromResult(true);
         });
-        var plain = await form.SubmitAsync();
+        var plain = await form.SubmitAsync(TestContext.Current.CancellationToken);
         release.SetResult(true);
 
         Assert.False(second);
@@ -206,8 +206,8 @@ public sealed class SubmitLifecycleTests : BunitContext
         };
         var form = new DynamicFormController(schema);
 
-        var first = form.NextStepAsync();
-        var second = await form.NextStepAsync();
+        var first = form.NextStepAsync(TestContext.Current.CancellationToken);
+        var second = await form.NextStepAsync(TestContext.Current.CancellationToken);
         gate.SetResult(true);
 
         Assert.False(second);

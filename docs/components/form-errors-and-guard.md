@@ -113,7 +113,7 @@ ConfirmLeave receives the navigation: return true to let it go ahead and false t
 
 <KlyModal Open="_asking" OpenChanged="Answered" Title="Leave this page?" Description="You have unsaved changes." Close="false" Size="KlySize.Sm">
     <Footer>
-        <KlyButton Label="Stay" Color="KlyColor.Neutral" Variant="ButtonVariant.Outline" OnClick="@(() => Answer(false))" />
+        <KlyButton Label="Stay" Color="KlyColor.Neutral" Variant="KlyButtonVariant.Outline" OnClick="@(() => Answer(false))" />
         <KlyButton Label="Leave" Color="KlyColor.Error" OnClick="@(() => Answer(true))" />
     </Footer>
 </KlyModal>

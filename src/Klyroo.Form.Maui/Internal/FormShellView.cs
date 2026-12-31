@@ -5,17 +5,17 @@ namespace Klyroo.Form.Maui;
 /// </summary>
 internal sealed class FormShellView : FormShellBase
 {
-    private readonly Label _eyebrow = FormUi.NewLabel(11, KlyTheme.Resolve(KlyColor.Primary).Text, FontAttributes.Bold);
-    private readonly Label _title = FormUi.NewLabel(16, KlyTheme.TextHighlighted, FontAttributes.Bold);
-    private readonly Label _description = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _eyebrow = FormUi.NewLabel(11, KlyMauiTheme.Resolve(KlyColor.Primary).Text, FontAttributes.Bold);
+    private readonly Label _title = FormUi.NewLabel(16, KlyMauiTheme.TextHighlighted, FontAttributes.Bold);
+    private readonly Label _description = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly FormIconButton _close = new(KlyIconNames.Close, "Close form") { IsVisible = false, VerticalOptions = LayoutOptions.Start };
     private readonly VerticalStackLayout _header = new() { Spacing = 12 };
     private readonly KlyStepper _stepper = new() { Size = KlySize.Sm };
-    private readonly Label _stepDescription = FormUi.NewLabel(12, KlyTheme.TextMuted);
+    private readonly Label _stepDescription = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly FormNodeGrid _fields;
-    private readonly KlyButton _back = new() { Variant = ButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
-    private readonly KlyButton _reset = new() { Variant = ButtonVariant.Ghost, Color = KlyColor.Neutral, IsVisible = false };
-    private readonly KlyButton _cancel = new() { Variant = ButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
+    private readonly KlyButton _back = new() { Variant = KlyButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
+    private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Ghost, Color = KlyColor.Neutral, IsVisible = false };
+    private readonly KlyButton _cancel = new() { Variant = KlyButtonVariant.Outline, Color = KlyColor.Neutral, IsVisible = false };
     private readonly KlyButton _next = new() { IsVisible = false };
     private readonly KlyButton _submit = new();
     private readonly Border _headerLine = new() { HeightRequest = 1, StrokeThickness = 0 };
@@ -47,12 +47,13 @@ internal sealed class FormShellView : FormShellBase
         top.Add(_close, 1);
         _header.Add(top);
         _header.Add(_stepper);
-        _headerLine.SetThemeColor(BackgroundColorProperty, KlyTheme.Border);
-        _footerLine.SetThemeColor(BackgroundColorProperty, KlyTheme.Border);
+        _headerLine.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Border);
+        _footerLine.SetThemeColor(BackgroundColorProperty, KlyMauiTheme.Border);
 
         _close.Clicked += async (_, _) => await CancelAsync();
         _back.Clicked += async (_, _) => await PreviousAsync();
-        _reset.Clicked += (_, _) => Engine.ResetToSnapshot();
+        // The Reset() of the controller, as in the Blazor shell: the baseline for a typed form, the defaults of the schema for a dynamic one.
+        _reset.Clicked += (_, _) => ((IFormRuntime)Engine.Owner!).Reset();
         _cancel.Clicked += async (_, _) => await CancelAsync();
         _next.Clicked += async (_, _) => await NextAsync();
         _submit.Clicked += async (_, _) => await SubmitAsync();
@@ -168,7 +169,7 @@ internal sealed class FormShellView : FormShellBase
     {
         var form = Engine;
         var moved = false;
-        var ok = await FormRun.RunAsync(async () => moved = await form.NextStepAsync(), form, FormTexts.Current, Token);
+        var ok = await FormRun.RunAsync(async () => moved = await form.NextStepAsync(Token), form, FormTexts.Current, Token);
         if (!ok || !moved) RequestFocus();
         return moved;
     }
@@ -178,7 +179,7 @@ internal sealed class FormShellView : FormShellBase
     {
         var form = Engine;
         var moved = false;
-        await FormRun.RunAsync(async () => moved = await form.PreviousStepAsync(), form, FormTexts.Current, Token);
+        await FormRun.RunAsync(async () => moved = await form.PreviousStepAsync(Token), form, FormTexts.Current, Token);
         return moved;
     }
 

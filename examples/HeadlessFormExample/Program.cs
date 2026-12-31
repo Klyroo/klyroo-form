@@ -18,7 +18,10 @@ var schema = FormSchema.For<Signup>(s =>
 
     // Shown and required for a team only: a field that is not shown is neither checked nor written.
     company = s.Field(m => m.Company, f => f.Required(c => c.Get(plan) == Plan.Team).VisibleWhen(c => c.Get(plan) == Plan.Team));
-    team = s.List(m => m.Team, row => row.Field(t => t.Name, f => f.Required()), addLabel: "Add a teammate");
+    // The rules and conditions of a column receive the row they run on, then the form.
+    team = s.List(m => m.Team, row => row.Field(t => t.Name, f => f
+        .Required((teammate, form) => form.Get(plan) == Plan.Team)
+        .Rule((name, teammate, form) => teammate.Index == 0 || form.Get(plan) == Plan.Team, "The free plan has one teammate")), addLabel: "Add a teammate");
 
     // The check of your server, on submit. The error lands on the field.
     s.OnBeforeSubmit(async (signup, form) =>

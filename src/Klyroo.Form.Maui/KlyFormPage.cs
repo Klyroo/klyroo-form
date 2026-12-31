@@ -79,12 +79,20 @@ public sealed class KlyFormPage<[DynamicallyAccessedMembers(FormModelTrim.Member
     private Func<CancellationToken, Task<bool>> SubmitAction => cancellationToken =>
         _models.SubmitAsync(OnSave, model => Submitted?.Invoke(this, new FormSubmittedEventArgs<TModel>(model)), Model, cancellationToken);
 
+    /// <inheritdoc />
+    protected override void OnHandlerChanged()
+    {
+        base.OnHandlerChanged();
+        _models?.Controller?.UseHostServices(Handler?.MauiContext?.Services);
+    }
+
     private void Reconfigure()
     {
         if (_host is null) return;
         _models.Update(Form, Schema, Model);
         var controller = _models.Controller;
         controller?.UseLocaleMessages(FormTexts.Current.Messages);
+        controller?.UseHostServices(Handler?.MauiContext?.Services);
         _host.Bind(controller?.Engine, CompactWidth, null);
         AttachTemplates();
         if (_host.Shell is not null) _host.Refresh();

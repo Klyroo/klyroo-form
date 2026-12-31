@@ -8,7 +8,14 @@ public sealed class FormModelErrors<TModel>
 {
     private readonly HashSet<string> _active;
 
-    internal FormModelErrors(IEnumerable<string> activeKeys) => _active = new HashSet<string>(activeKeys, StringComparer.Ordinal);
+    internal FormModelErrors(IEnumerable<string> activeKeys, IServiceProvider? services)
+    {
+        _active = new HashSet<string>(activeKeys, StringComparer.Ordinal);
+        Services = services;
+    }
+
+    // The services of the controller, for the attributes of a model that ask for one.
+    internal IServiceProvider? Services { get; }
 
     internal List<(string? Member, string Message)> Items { get; } = [];
 

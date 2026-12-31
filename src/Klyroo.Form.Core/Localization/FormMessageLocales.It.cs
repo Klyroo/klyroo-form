@@ -22,6 +22,17 @@ public static partial class FormMessageLocales
         NumberOutOfRange = (min, max) => $"Inserisci un numero compreso tra {Digits(min, ",")} e {Digits(max, ",")}",
         InvalidIdentifier = "Inserisci un identificatore valido",
         InvalidValue = "Inserisci un valore valido",
+        MinLength = n => n == 1 ? "Almeno 1 carattere" : $"Almeno {n} caratteri",
+        MinItems = n => n == 1 ? "Serve almeno 1 elemento" : $"Servono almeno {n} elementi",
+        MaxItems = n => n == 1 ? "Al massimo 1 elemento" : $"Al massimo {n} elementi",
+        GreaterThan = n => $"Il valore deve essere maggiore di {Digits(n, ",")}",
+        LessThan = n => $"Il valore deve essere minore di {Digits(n, ",")}",
+        InvalidFormat = "Questo valore non ha il formato previsto",
+        InvalidEmail = "Inserisci un indirizzo e-mail valido",
+        InvalidPhone = "Inserisci un numero di telefono valido",
+        InvalidUrl = "Inserisci un indirizzo web completo, ad esempio https://example.com",
+        InvalidCreditCard = "Inserisci un numero di carta valido",
+        MustMatch = name => $"Deve coincidere con «{name}»",
         FileSize = bytes => FormFileValue.FormatSize(bytes, ",", ["B", "KB", "MB", "GB", "TB"]),
     };
 }

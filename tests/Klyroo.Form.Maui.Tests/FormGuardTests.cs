@@ -36,7 +36,7 @@ public class FormGuardTests
         form.SetValue("name", "x");
         Assert.True(guard.IsGuarding);
 
-        await form.SubmitAsync();
+        await form.SubmitAsync(TestContext.Current.CancellationToken);
 
         Assert.False(guard.IsGuarding);
     }

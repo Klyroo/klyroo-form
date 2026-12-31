@@ -7,8 +7,12 @@ namespace Klyroo.Form;
 // the model, so builders of any depth can hold them in one list.
 internal sealed class BuildScope(
     IReadOnlyList<Action<FormFieldConventionContext>> conventions,
-    IReadOnlyList<Func<FormMemberInfo, int?>> orders)
+    IReadOnlyList<Func<FormMemberInfo, int?>> orders,
+    bool isRow = false)
 {
+    // True for the columns of a repeatable list, whose rules run on a row.
+    public bool IsRow { get; } = isRow;
+
     public IReadOnlyList<Action<FormFieldConventionContext>> Conventions { get; } = conventions;
 
     public IReadOnlyList<Func<FormMemberInfo, int?>> Orders { get; } = orders;
@@ -36,12 +40,11 @@ internal abstract class PendingItem
     public virtual int? OrderOf(BuildScope scope) => null;
 }
 
-// A field bound to a member through typed accessors or through reflection. TOwner is the type the member belongs to (the model, or the item of a list), and
-// TRoot the model whose controller the conditions of the field receive.
-internal sealed class PendingField<TOwner, TRoot, TValue>(
+// A field bound to a member through typed accessors or through reflection. TOwner is the type the member belongs to: the model, or the item of a list.
+internal sealed class PendingField<TOwner, TValue>(
     FormField<TOwner, TValue> handle,
     FormMemberInfo member,
-    FormFieldBuilder<TRoot, TValue> builder,
+    IFieldSteps builder,
     Func<FormCodec<TValue>, IFieldBinding<TOwner>> bind,
     Func<FormFieldKind, FormCodec<TValue>>? codecFactory = null) : PendingItem
 {
@@ -53,7 +56,7 @@ internal sealed class PendingField<TOwner, TRoot, TValue>(
             ?? throw new ArgumentException($"The type {member.Type.Name} of '{member.Key}' has no default kind of field: choose one with Kind(...) or one of the As... methods.", nameof(member));
         var settings = new FieldSettings(member.Key);
         FormValueMap.ApplyDefaults(member, provisional, clearOptional: false, settings);
-        var context = new FormFieldConventionContext(member, settings);
+        var context = new FormFieldConventionContext(member, settings, scope.IsRow);
         foreach (var convention in scope.Conventions) convention(context);
         // The kind decides how the value is stored, so it is final once the conventions and the declaration have chosen.
         if (builder.ExplicitKind is { } explicitKind) settings.Kind = explicitKind;
@@ -85,7 +88,7 @@ internal sealed class PendingReflected<TModel>(FormMemberInfo member) : PendingI
         var kind = FormValueMap.DefaultKind(member.Type)!.Value;
         var settings = new FieldSettings(member.Key);
         FormValueMap.ApplyDefaults(member, kind, clearOptional: false, settings);
-        var context = new FormFieldConventionContext(member, settings);
+        var context = new FormFieldConventionContext(member, settings, scope.IsRow);
         foreach (var convention in scope.Conventions) convention(context);
         var nullableReference = member.Type == typeof(string) && FormNullability.IsNullableReference(member.Property, settings.NullWhenEmpty);
         var node = settings.ToNode();
@@ -147,7 +150,7 @@ internal sealed class PendingTab(string key, string label, List<PendingItem> ite
 internal sealed class PendingList<TModel, TItem>(
     FormListField<TModel, TItem> handle,
     FormMemberInfo member,
-    FormFieldBuilder<TModel, IReadOnlyList<TItem>> builder,
+    IFieldSteps builder,
     ListRows<TItem> rows,
     List<PendingItem> columns,
     ListCodec<TItem> codec,
@@ -159,12 +162,12 @@ internal sealed class PendingList<TModel, TItem>(
     {
         var settings = new FieldSettings(member.Key);
         FormValueMap.ApplyDefaults(member, FormFieldKind.ArrayList, clearOptional: false, settings);
-        var context = new FormFieldConventionContext(member, settings);
+        var context = new FormFieldConventionContext(member, settings, scope.IsRow);
         foreach (var convention in scope.Conventions) convention(context);
         settings.Kind = FormFieldKind.ArrayList;
         settings.Codec = codec;
         foreach (var step in builder.Steps) step(settings);
-        var rowScope = new BuildScope(scope.Conventions, scope.Orders);
+        var rowScope = new BuildScope(scope.Conventions, scope.Orders, isRow: true);
         settings.Fields = rowScope.BuildAll(columns);
         foreach (var column in rowScope.Bindings) rows.Columns.Add((IFieldBinding<TItem>)column);
         var node = settings.ToNode();
@@ -180,7 +183,7 @@ internal sealed class PendingList<TModel, TItem>(
 // A field the form has and the model does not: a confirmation, an acceptance of the terms. It is read and written through the controller only.
 internal sealed class PendingUnbound<TModel, TValue>(
     FormField<TModel, TValue> handle,
-    FormFieldBuilder<TModel, TValue> builder) : PendingItem
+    IFieldSteps builder) : PendingItem
 {
     public override FieldNode Build(BuildScope scope)
     {

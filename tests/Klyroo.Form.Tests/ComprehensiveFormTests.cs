@@ -52,9 +52,9 @@ public sealed class ComprehensiveFormTests : BunitContext
         // Server blocking error blocks submission until cleared
         ctrl.SetError("name", "Taken on server", blocking: true);
         Assert.True(ctrl.HasBlockingErrors);
-        Assert.False(await ctrl.SubmitAsync());
+        Assert.False(await ctrl.SubmitAsync(TestContext.Current.CancellationToken));
         ctrl.ClearError("name");
-        Assert.True(await ctrl.SubmitAsync());
+        Assert.True(await ctrl.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.False(ctrl.IsDirty);
     }
 
@@ -84,7 +84,7 @@ public sealed class ComprehensiveFormTests : BunitContext
         wizard.SetArrayItemValue("items", 0, "sku", "KLY-01");
         Assert.Single(wizard.GetArrayItems("items"));
 
-        Assert.True(await wizard.NextStepAsync());
+        Assert.True(await wizard.NextStepAsync(TestContext.Current.CancellationToken));
         Assert.Equal("s3", wizard.CurrentStep?.Key); // Skipped Billing automatically!
 
         var sectioned = new DynamicFormController(new DynamicFormSchema

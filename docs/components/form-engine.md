@@ -346,7 +346,7 @@ FormEditContext.Attach ties a controller to the EditContext of an EditForm aroun
                     <dd class="m-0 tabular-nums" data-testid="form-edit-form-async-calls">@_calls</dd>
                 </dl>
                 <div class="flex items-center gap-3">
-                    <KlyButton Type="ButtonType.Submit" Label="Create account" />
+                    <KlyButton Type="KlyButtonType.Submit" Label="Create account" />
                     <span class="text-sm" role="status" data-testid="form-edit-form-async-outcome">@_outcome</span>
                 </div>
             </div>

@@ -137,7 +137,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                             aria-describedby="@(string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help")"
                             data-slot="form-button"
                             @onclick="@(() => OnButtonClickAsync(form, field))"
-                            @attributes="@PostAction($"button|{field.Key}")">
+                            @attributes="@PostAction($"button|{Uri.EscapeDataString(field.Key)}")">
                         @(field.Label ?? field.Key)
                     </button>
                     @if (!string.IsNullOrEmpty(field.Help))
@@ -401,10 +401,11 @@ else if (Engine is not null && Node is { } hidden && Posts)
                     var tabKey = tab.Key;
                     <button type="button" role="tab" id="@(FormLayout.Id(form, $"{field.Key}-tab-{tab.Key}"))"
                             aria-selected="@(isSelected ? "true" : "false")" aria-controls="@panelId"
+                            tabindex="@(_tabKeys ? (isSelected ? "0" : "-1") : null)"
                             class="rounded-(--klyroo-radius) px-3 py-1 text-xs font-semibold @(isSelected ? "bg-(--klyroo-bg-muted) text-(--klyroo-text-highlighted)" : "text-(--klyroo-text-muted) hover:text-(--klyroo-text)")"
                             data-slot="form-tab-trigger" data-tab="@tab.Key"
                             @onclick="@(() => Ui.ActiveTabs[field.Key] = tabKey)"
-                            @attributes="@PostAction($"tab|{field.Key}|{tab.Key}")">
+                            @attributes="@PostAction($"tab|{Uri.EscapeDataString(field.Key)}|{Uri.EscapeDataString(tab.Key)}")">
                         @tab.Label
                     </button>
                 }
@@ -427,6 +428,10 @@ else if (Engine is not null && Node is { } hidden && Posts)
     private FormJs? _js;
     private string? _focusAfterRender;
 
+    // Only the open tab is in the Tab order once the script handles the arrows. Before that, and without the script, every tab is.
+    private bool _tabKeys;
+    private bool _tabKeysAsked;
+
     private static string RowId(FormEngine form, FieldNode field, int index) => FormLayout.Id(form, $"{field.Key}-item-{index}");
 
     private static string AddButtonId(FormEngine form, FieldNode field) => FormLayout.Id(form, $"{field.Key}-add");
@@ -445,6 +450,12 @@ else if (Engine is not null && Node is { } hidden && Posts)
         {
             _focusAfterRender = null;
             await (_js ??= new FormJs(Js)).FocusAsync(target);
+        }
+        if (!_tabKeysAsked && Node?.Kind == FormFieldKind.Tabs && !Posts)
+        {
+            _tabKeysAsked = true;
+            _tabKeys = await (_js ??= new FormJs(Js)).EnableTabKeysAsync();
+            if (_tabKeys) StateHasChanged();
         }
     }
 
@@ -466,7 +477,6 @@ else if (Engine is not null && Node is { } hidden && Posts)
         var helpId = string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help";
         var errorId = error is null ? null : $"{fieldId}-error";
         var describedBy = Join(descriptionId, helpId, errorId);
-        var cells = (field.Fields ?? []).Where(c => c.Kind != FormFieldKind.Hidden && form.ShouldRenderField(c) && !FormEngine.IsStateless(c.Kind) && !FormEngine.IsContainer(c.Kind)).ToList();
         var gridStyle = FormLayout.GridStyle(cols);
 
         return @<div style="@spanStyle"
@@ -499,7 +509,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                             aria-describedby="@describedBy"
                             data-slot="form-array-add"
                             @onclick="@(() => form.AddArrayItem(field))"
-                            @attributes="@PostAction($"add|{field.Key}")">
+                            @attributes="@PostAction($"add|{Uri.EscapeDataString(field.Key)}")">
                         + @(field.AddItemLabel ?? Texts.AddItem)
                     </button>
                 </div>
@@ -528,6 +538,9 @@ else if (Engine is not null && Node is { } hidden && Posts)
                     {
                         var idx = i;
                         var item = items[i];
+                        // The conditions of the columns are asked for each row.
+                        var scope = new FormScope(form, field.Key, item);
+                        var cells = FormEngine.Columns(field).Where(c => c.Kind != FormFieldKind.Hidden && form.ShouldRenderField(c, scope)).ToList();
                         @* Keyed by the row object, so the rows below a removed one keep their elements (and the focus and text in them). A row object
                            listed twice falls back to its position. *@
                         <div @key="@(rowKeys.Add(item) ? (object)item : idx)" id="@RowId(form, field, idx)"
@@ -535,64 +548,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                             <div class="grid flex-1 gap-2" style="@gridStyle">
                                 @foreach (var child in cells)
                                 {
-                                    var childKey = child.Key;
-                                    var cellId = FormLayout.Id(form, $"{field.Key}-{idx}-{child.Key}");
-                                    var cellError = form.GetArrayItemError(field.Key, idx, child.Key);
-                                    var cellRequired = form.IsFieldRequired(child);
-                                    var cellGroup = IsGroupControl(child);
-                                    var cellShowLabel = !string.IsNullOrEmpty(child.Label) && !HasInlineLabel(child.Kind);
-                                    var cellBinding = new ControlBinding(
-                                        form,
-                                        child,
-                                        cellId,
-                                        item.GetValueOrDefault(child.Key),
-                                        () => CellValue(form, field.Key, idx, childKey),
-                                        v => form.SetArrayItemValue(field.Key, idx, childKey, v),
-                                        v => form.SetArrayItemValue(field.Key, idx, childKey, v, markTouched: true),
-                                        () => form.MarkArrayItemTouched(field.Key, idx, childKey),
-                                        cellError,
-                                        disabled || form.IsFieldDisabled(child),
-                                        cellRequired,
-                                        false,
-                                        cellGroup && cellShowLabel ? $"{cellId}-label" : null,
-                                        cellError is null ? null : $"{cellId}-error",
-                                        "form-array-input",
-                                        isCell: true)
-                                    {
-                                        Name = Posts ? FormPostNames.Cell(field.Key, idx, child.Key) : null,
-                                    };
-                                    <div style="@(FormLayout.SpanStyle(child.Span, cols))" class="flex flex-col gap-1" data-slot="form-array-cell"
-                                         data-child="@child.Key" data-invalid="@(cellError is not null ? "true" : null)">
-                                        @if (cellShowLabel)
-                                        {
-                                            @if (cellGroup)
-                                            {
-                                                <span id="@($"{cellId}-label")" class="text-[11px] font-medium text-(--klyroo-text-muted)">
-                                                    @child.Label
-                                                    @if (cellRequired)
-                                                    {
-                                                        <span class="ms-0.5 text-(--klyroo-error-text)" aria-hidden="true">*</span>
-                                                    }
-                                                </span>
-                                            }
-                                            else
-                                            {
-                                                <label for="@cellId" class="text-[11px] font-medium text-(--klyroo-text-muted)">
-                                                    @child.Label
-                                                    @if (cellRequired)
-                                                    {
-                                                        <span class="ms-0.5 text-(--klyroo-error-text)" aria-hidden="true">*</span>
-                                                    }
-                                                </label>
-                                            }
-                                        }
-                                        @RenderControl(form, child, cellBinding)
-                                        @CarryDisabled(cellBinding)
-                                        @if (cellError is not null)
-                                        {
-                                            <p id="@($"{cellId}-error")" class="m-0 text-[11px] font-medium text-(--klyroo-error-text)" data-slot="form-array-cell-error">@cellError</p>
-                                        }
-                                    </div>
+                                    @RenderCell(form, field, child, scope, idx, disabled, cols)
                                 }
                                 @if (Posts)
                                 {
@@ -606,7 +562,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                                     disabled="@disabled"
                                     data-slot="form-array-remove"
                                     @onclick="@(() => RemoveRow(form, field, idx))"
-                                    @attributes="@PostAction($"remove|{field.Key}|{idx}")">
+                                    @attributes="@PostAction($"remove|{Uri.EscapeDataString(field.Key)}|{idx}")">
                                 ✕
                             </button>
                         </div>
@@ -627,6 +583,112 @@ else if (Engine is not null && Node is { } hidden && Posts)
             @if (errorId is not null)
             {
                 <p id="@errorId" class="m-0 text-xs font-medium text-(--klyroo-error-text)" data-slot="form-field-error">@error</p>
+            }
+        </div>;
+    }
+
+    // One cell of a row: its label, texts, control and error, with the state of that row. The writes find the row by its object, so an event that arrives after
+    // the rows changed places reaches the right one, and one for a removed row does nothing.
+    private RenderFragment RenderCell(FormEngine form, FieldNode list, FieldNode child, FormScope scope, int index, bool listDisabled, int cols)
+    {
+        var row = scope.Cells!;
+        var key = child.Key;
+        var cellId = FormLayout.Id(form, $"{list.Key}-{index}-{key}");
+        var error = form.GetArrayItemError(list.Key, index, key);
+        var required = form.IsFieldRequired(child, scope);
+        var disabled = listDisabled || form.IsFieldDisabled(child, scope);
+        var validating = form.IsCellValidating(list.Key, row, key);
+        var checksAsync = child.AsyncValidators is { Count: > 0 } && !Posts;
+        var groupControl = IsGroupControl(child);
+        var showLabel = !string.IsNullOrEmpty(child.Label) && !HasInlineLabel(child.Kind);
+        var labelId = $"{cellId}-label";
+        var descriptionId = string.IsNullOrEmpty(child.Description) ? null : $"{cellId}-description";
+        var helpId = string.IsNullOrEmpty(child.Help) ? null : $"{cellId}-help";
+        var errorId = error is null ? null : $"{cellId}-error";
+        var binding = new ControlBinding(
+            form,
+            child,
+            cellId,
+            row.GetValueOrDefault(key),
+            () => row.GetValueOrDefault(key),
+            v => form.SetArrayItemValue(list.Key, form.IndexOfRow(list.Key, row), key, v),
+            v => form.SetArrayItemValue(list.Key, form.IndexOfRow(list.Key, row), key, v, markTouched: true),
+            () => form.MarkArrayItemTouched(list.Key, form.IndexOfRow(list.Key, row), key),
+            error,
+            disabled,
+            required,
+            validating,
+            groupControl && showLabel ? labelId : null,
+            Join(descriptionId, helpId, errorId),
+            "form-array-input",
+            isCell: true)
+        {
+            Name = Posts ? FormPostNames.Cell(list.Key, index, key) : null,
+            Scope = scope,
+        };
+        return @<div style="@(FormLayout.SpanStyle(child.Span, cols))" class="flex flex-col gap-1" data-slot="form-array-cell"
+                     data-child="@key" data-invalid="@(error is not null ? "true" : null)"
+                     aria-busy="@(validating ? "true" : null)" data-validating="@(validating ? "true" : null)">
+            @if (showLabel || checksAsync || !string.IsNullOrEmpty(child.Hint))
+            {
+                <div class="flex items-center justify-between gap-2 text-[11px] text-(--klyroo-text-muted)">
+                    @if (showLabel && groupControl)
+                    {
+                        <span id="@labelId" class="font-medium">
+                            @child.Label
+                            @if (required)
+                            {
+                                <span class="ms-0.5 text-(--klyroo-error-text)" aria-hidden="true">*</span>
+                            }
+                        </span>
+                    }
+                    else if (showLabel)
+                    {
+                        <label for="@cellId" class="font-medium">
+                            @child.Label
+                            @if (required)
+                            {
+                                <span class="ms-0.5 text-(--klyroo-error-text)" aria-hidden="true">*</span>
+                            }
+                        </label>
+                    }
+                    <div class="ms-auto flex items-center gap-2">
+                        @if (checksAsync)
+                        {
+                            <span class="inline-flex min-h-4 items-center" role="status" data-slot="form-array-cell-status">
+                                @if (validating)
+                                {
+                                    <span class="inline-flex items-center gap-1.5" data-slot="form-array-cell-pending">
+                                        <span class="size-3 animate-spin rounded-full border-2 border-(--klyroo-border) border-t-(--klyroo-primary)" aria-hidden="true"></span>
+                                        @Texts.Checking
+                                    </span>
+                                }
+                            </span>
+                        }
+                        @if (!string.IsNullOrEmpty(child.Hint))
+                        {
+                            <span data-slot="form-array-cell-hint">@child.Hint</span>
+                        }
+                    </div>
+                </div>
+            }
+            @if (descriptionId is not null)
+            {
+                <p id="@descriptionId" class="m-0 text-[11px] text-(--klyroo-text-muted)" data-slot="form-array-cell-description">@child.Description</p>
+            }
+            @RenderControl(form, child, binding)
+            @CarryDisabled(binding)
+            @if (disabled && !listDisabled && !string.IsNullOrEmpty(child.DisabledReason))
+            {
+                <span class="text-[11px] text-(--klyroo-text-muted)" data-slot="form-array-cell-disabled-reason">🔒 @child.DisabledReason</span>
+            }
+            @if (helpId is not null)
+            {
+                <span id="@helpId" class="text-[11px] text-(--klyroo-text-muted)" data-slot="form-array-cell-help">@child.Help</span>
+            }
+            @if (errorId is not null)
+            {
+                <p id="@errorId" class="m-0 text-[11px] font-medium text-(--klyroo-error-text)" data-slot="form-array-cell-error">@error</p>
             }
         </div>;
     }
@@ -797,7 +859,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                 return RenderChoiceList(form, field, b, multiple: true);
 
             case FormFieldKind.Select:
-                var options = form.GetFieldOptions(field);
+                var options = b.Options();
                 return @<div class="flex items-center gap-1.5">
                     <select id="@b.Id"
                             name="@b.Name"
@@ -835,7 +897,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                 </div>;
 
             case FormFieldKind.AutoComplete:
-                var acOptions = form.GetFieldOptions(field);
+                var acOptions = b.Options();
                 var display = Ui.Drafts.TryGetValue(b.Id, out var typed) ? typed : acOptions.FirstOrDefault(o => o.Value == strVal)?.Label ?? strVal;
                 var listId = $"{b.Id}-options";
                 return @<div class="flex items-center gap-1.5">
@@ -948,7 +1010,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                            disabled="@b.Disabled"
                            maxlength="@(hasLength ? field.MaxLength : null)"
                            placeholder="@(isColor ? null : field.Placeholder)"
-                           value="@strVal"
+                           value="@(field.Kind == FormFieldKind.OneTimeCode && b.Name is not null ? null : strVal)"
                            aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
                            class="@(isColor ? InputClass(b.Error, "w-16 cursor-pointer p-1") : InputClass(b.Error))"
                            data-slot="@b.Slot"
@@ -973,7 +1035,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
 
     private RenderFragment RenderChoiceList(FormEngine form, FieldNode field, ControlBinding b, bool multiple)
     {
-        var options = form.GetFieldOptions(field);
+        var options = b.Options();
         var selected = multiple ? AsStringList(b.Value) : [];
         var single = multiple ? null : b.Value?.ToString();
         var groups = GroupOptions(options);
@@ -1342,12 +1404,6 @@ else if (Engine is not null && Node is { } hidden && Posts)
     {
         var range = AsStringList(value);
         return range.Count > index ? range[index] : "";
-    }
-
-    private static object? CellValue(FormEngine form, string arrayKey, int index, string childKey)
-    {
-        var rows = form.GetArrayItems(arrayKey);
-        return index < rows.Count ? rows[index].GetValueOrDefault(childKey) : null;
     }
 
     // The text of the value of a number input, with every digit of a decimal, a long or a float (a conversion to a double would round it).

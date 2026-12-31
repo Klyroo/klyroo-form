@@ -29,7 +29,7 @@ Klyroo.Form.Core (no UI dependency)
     DynamicFormService          CreateFormAsync() -> Task<DynamicFormOutcome>
 
   Both modes compile to one internal FieldNode tree and run on one internal FormEngine.
-  IFormRuntime and IFormFieldAccess give a driver (an agent) a JSON view of either controller.
+  IFormRuntime, IFormFieldAccess and IFormListFieldAccess give a driver (an agent) a JSON view of either controller.
 
 Klyroo.Form (Blazor, builds on Klyroo.UI)
 
@@ -101,7 +101,7 @@ A date range also fails when its end is before its start, and a required one nee
 
 `s.ValidateMode` selects the checks: `All`, `RequiredOnly`, `ValidatorsOnly` or `None`. Only the fields in effect are checked (see the next section).
 
-Each cell of a repeatable list is validated with the rules of its column, row by row: `Validate()` checks every cell, and an edited cell follows the trigger of its column like a field does. Cell errors are keyed by a path such as `lines[0].sku`, read with `row.GetError(column)`, and count in `HasBlockingErrors`. Removing a row moves the errors of the following rows up.
+Each cell of a repeatable list is validated with the rules of its column, row by row: `Validate()` checks every cell, and an edited cell follows the trigger of its column like a field does. Cell errors are keyed by a path such as `lines[0].sku`, read with `row.GetError(column)`, and count in `HasBlockingErrors`. A row keeps its errors when others are added, removed or moved. The conditions and rules of a column receive the row, so a cell can be hidden, disabled or required in one row only.
 
 After `Set`, `ResetField` or a change of a repeatable list, the controller validates again the other touched fields that currently show an error, and the touched fields that list the changed field in `DependsOn`. That keeps cross-field rules (a confirmation, `Required(condition)`) from leaving stale errors or a wrong `HasBlockingErrors`. Untouched fields and fields with the `Submit` trigger are not validated this way.
 
@@ -109,7 +109,7 @@ After `Set`, `ResetField` or a change of a repeatable list, the controller valid
 
 Errors that your own code sets with `SetError`, such as a server response, are a separate set. They are always visible, they disappear on the next `Set` for that field, and when you mark one `blocking` it also makes `Validate()` and `SubmitAsync()` fail until it is cleared.
 
-`Validate()` and the rules in `Rule` are synchronous. A check that needs I/O, such as "is this username free", is a `RuleAsync` rule: it runs in the background once the field is touched and while it is edited (debounced, an older run cancelled by a newer one), `IsValidating(field)` reports it so the components can show a pending state, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. A rule does not run for an empty value or for one that already fails a synchronous rule, and it applies to fields, not to the cells of a repeatable list. `OnBeforeSubmit` and `OnBeforeNext` stay the place for checks that belong to the whole submission, combined with `SetError`, and `s.Validate((model, errors) => ...)` for checks on the whole model.
+`Validate()` and the rules in `Rule` are synchronous. A check that needs I/O, such as "is this username free", is a `RuleAsync` rule: it runs in the background once the field is touched and while it is edited (debounced, an older run cancelled by a newer one), `IsValidating(field)` reports it so the components can show a pending state, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. A rule does not run for an empty value or for one that already fails a synchronous rule, and on a column of a repeatable list it runs for each row, whose answer follows the row when it moves and is dropped when it is removed. `OnBeforeSubmit` and `OnBeforeNext` stay the place for checks that belong to the whole submission, combined with `SetError`, and `s.Validate((model, errors) => ...)` for checks on the whole model.
 
 ## Conditions and hidden fields
 
@@ -141,7 +141,7 @@ A page form has no navigation. `GetSectionStates` computes a status for each vis
 ## Submission
 
 ```text
-SubmitAsync() / SubmitAsync(save, target, ct)
+SubmitAsync(ct) / SubmitAsync(save, target, ct)
    already submitting or changing step? -> false
    Validate() on every field            -> false on any error, or on a blocking
                                            form-level error (SubmitFailed = true)
@@ -154,11 +154,11 @@ SubmitAsync() / SubmitAsync(save, target, ct)
    IsSubmitting = false                 (also when a hook or the save step throws)
 ```
 
-`SubmitAsync(save, target)` exists so that the save step runs inside the lifecycle: `IsSubmitting` stays `true` while it works, and the snapshot is retaken only when it returns `true`. A step that fails, or a `save` that returns `false` or throws, puts the target back as it was: only the members the write changed, and nothing your hooks or your save step did. The components expose the save step as `OnSave` (`Func<TModel, CancellationToken, Task<bool>>`). Their `OnSubmit` callback is raised afterwards, with the model, and only on success. If `OnBeforeSubmit` or the save step returns `false`, or a hook throws, the snapshot is not replaced and the form stays dirty.
+`SubmitAsync(save, target)` exists so that the save step runs inside the lifecycle: `IsSubmitting` stays `true` while it works, and the snapshot is retaken only when it returns `true`. A step that fails, or a `save` that returns `false` or throws, puts the target back as it was: only the members the write changed, and nothing your hooks or your save step did. The components expose the save step as `OnSave` (`Func<TModel, CancellationToken, Task<bool>>`). Their `OnSubmit` callback is raised afterwards, with the model, and only on success. If `OnBeforeSubmit` or the save step returns `false`, or a hook throws, the snapshot is not replaced and the form stays dirty. A cancelled token ends the call with an `OperationCanceledException` and is not a failed submission: `SubmitFailed` keeps its value.
 
 An error set with `SetFormError` is a form-level error. A blocking one makes `Validate()` fail whatever step is validated, and it is listed in the error summary after the field errors.
 
-`FormService` opens typed forms as overlays. `CreateFormAsync<TModel>(schema, model, mode)` creates a controller, shows it in the provider and returns a task of `FormSubmitOutcome<TModel>`, which carries the submitted model. Submitting completes the task with `IsCompleted = true`; closing completes it with `false`, and so does opening another form, which replaces the first.
+`FormService` opens typed forms as overlays. `CreateFormAsync<TModel>(schema, model, mode)` creates a controller, shows it in the provider and returns a task of `FormSubmitOutcome<TModel>`, which carries the submitted model. Submitting completes the task with `IsCompleted = true`; closing completes it with `false`, and so does opening another form, which replaces the first, and the end of the scope of the service. A save step given as `onSave` runs before the form closes: when it returns `false` the form stays open.
 
 ## Localization
 
@@ -183,7 +183,7 @@ The split exists so that the behavior of a form (what is required, what is hidde
 
 The controller raises `Changed` synchronously, on the thread that made the change. `KlyFormEngine<TModel>`, `KlyFormPage<TModel>` and `KlyFormProvider` subscribe to it and re-render through `InvokeAsync`, so a change from another thread does not touch the renderer from the wrong context. The controller itself is made of plain dictionaries and is not thread safe: serialize access if more than one thread uses it.
 
-The components use Blazor events for everything the form does. The only JavaScript interop is a best-effort call that moves focus (to the first invalid field after a failed submit or Next, or when an entry of the error summary is clicked), through the small `klyroo-form.js` module shipped with the package: when the call fails, as in prerendering or a test host without JavaScript, the form still works and focus just stays where it was. The overlay of `KlyFormProvider` is a Klyroo.UI modal, which brings its own script. In Static SSR the markup renders but there is nothing to run the event handlers, so the controls are not interactive, unless the component has a `FormName`: the form then posts to the server, which binds, validates and renders it again ([Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering)). [Platforms](platforms.md) covers render modes, .NET MAUI and NativeAOT.
+The components use Blazor events for everything the form does. The only JavaScript interop is best effort, through the small `klyroo-form.js` module shipped with the package: it moves focus (to the first invalid field after a failed submit or Next, or when an entry of the error summary is clicked) and gives the tabs their arrow keys. When a call fails, as in prerendering or a test host without JavaScript, the form still works: focus just stays where it was, and each tab is reached with the Tab key. The overlay of `KlyFormProvider` is a Klyroo.UI modal, which brings its own script. In Static SSR the markup renders but there is nothing to run the event handlers, so the controls are not interactive, unless the component has a `FormName`: the form then posts to the server, which binds, validates and renders it again ([Post a form from static server rendering](guides.md#post-a-form-from-static-server-rendering)). [Platforms](platforms.md) covers render modes, .NET MAUI and NativeAOT.
 
 ## Error handling
 

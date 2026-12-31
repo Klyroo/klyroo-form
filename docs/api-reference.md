@@ -4,7 +4,7 @@
 
 ## Klyroo.Form.Core
 
-Static classes and extensions (3) · Classes (27) · Records (9) · Structs (2) · Interfaces (2) · Enums (7) · Delegates (1)
+Static classes and extensions (3) · Classes (29) · Records (9) · Structs (2) · Interfaces (3) · Enums (7) · Delegates (1)
 
 ### Static classes and extensions
 
@@ -16,35 +16,37 @@ The settings of a typed field that only fit some kinds of value. Each method is 
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
-| `static Accept<TModel>(FormFieldBuilder<TModel, FormFileValue?> field, string accept)` | `FormFieldBuilder<TModel, FormFileValue?>` | Sets the accepted files of a file field, in the syntax of the HTML `accept` attribute: extensions (`.png`), content types (`image/png`) and wildcards (`image/*`). Validation checks it too. It is not a security check: the name and the content type come from the browser, so check the content on the server. |
-| `static Accept<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, string accept)` | `FormFieldBuilder<TModel, TValue>` | Sets the accepted files of a field that takes several files. See `FormFieldBuilderExtensions.Accept`. |
-| `static AsAutoComplete<TModel, TValue>(FormFieldBuilder<TModel, TValue> field)` | `FormFieldBuilder<TModel, TValue>` | Renders a choice field as a text input that suggests the option labels. |
-| `static AsColor<TModel, TString>(FormFieldBuilder<TModel, TString> field)` | `FormFieldBuilder<TModel, TString>` | Renders a text field as a color input. The value is `#rrggbb`. |
-| `static AsOneTimeCode<TModel, TString>(FormFieldBuilder<TModel, TString> field, int length = 6)` | `FormFieldBuilder<TModel, TString>` | Renders a text field as a one-time code input. |
-| `static AsPassword<TModel, TString>(FormFieldBuilder<TModel, TString> field, params FormPasswordRequirement[] requirements)` | `FormFieldBuilder<TModel, TString>` | Renders a text field as a masked password input with a show/hide toggle. |
-| `static AsPhone<TModel, TString>(FormFieldBuilder<TModel, TString> field)` | `FormFieldBuilder<TModel, TString>` | Renders a text field as a phone number input. The format is not validated. |
-| `static AsRadio<TModel, TValue>(FormFieldBuilder<TModel, TValue> field)` | `FormFieldBuilder<TModel, TValue>` | Renders a choice field as a radio group. |
-| `static AsRating<TModel>(FormFieldBuilder<TModel, int> field, int stars = 5)` | `FormFieldBuilder<TModel, int>` | Renders a whole number as a star rating from 1 to `stars`. |
-| `static AsRating<TModel>(FormFieldBuilder<TModel, int?> field, int stars = 5)` | `FormFieldBuilder<TModel, int?>` | Renders an optional whole number as a star rating from 1 to `stars`. |
-| `static AsSlider<TModel, TValue>(FormFieldBuilder<TModel, TValue> field)` | `FormFieldBuilder<TModel, TValue>` | Renders a number as a range slider, bounded by `FormFieldBuilderExtensions.Range`. |
-| `static AsSlider<TModel, TValue>(FormFieldBuilder<TModel, TValue?> field)` | `FormFieldBuilder<TModel, TValue?>` | Renders an optional number as a range slider. The slider shows its minimum while the value is empty. |
-| `static AsSwitch<TModel>(FormFieldBuilder<TModel, bool> field)` | `FormFieldBuilder<TModel, bool>` | Renders a boolean as a switch instead of a checkbox. |
-| `static AsSwitch<TModel>(FormFieldBuilder<TModel, bool?> field)` | `FormFieldBuilder<TModel, bool?>` | Renders an optional boolean as a switch instead of a checkbox. |
-| `static AsTextarea<TModel, TString>(FormFieldBuilder<TModel, TString> field)` | `FormFieldBuilder<TModel, TString>` | Renders a text field as a multi-line text area. |
-| `static MaxFiles<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, int count)` | `FormFieldBuilder<TModel, TValue>` | Sets the most files a field that takes several files accepts. Validation checks it, and when the user chooses more the components read none of them. |
-| `static MaxFileSize<TModel>(FormFieldBuilder<TModel, FormFileValue?> field, long bytes)` | `FormFieldBuilder<TModel, FormFileValue?>` | Sets the largest accepted size in bytes of each file of a file field. Files are read into memory when chosen, so this is also the most memory one file takes. |
-| `static MaxFileSize<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, long bytes)` | `FormFieldBuilder<TModel, TValue>` | Sets the largest accepted size in bytes of each file of a field that takes several files. |
-| `static MaxLength<TModel, TString>(FormFieldBuilder<TModel, TString> field, int maxLength)` | `FormFieldBuilder<TModel, TString>` | Limits the number of characters of a text value. It is checked on validation and is the `maxlength` of the input. |
-| `static MaxTotalBytes<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, long bytes)` | `FormFieldBuilder<TModel, TValue>` | Sets the largest total size in bytes of the files of a field that takes several files. Validation checks it, and the components stop reading the files of a choice once their sizes add up above it, so it bounds the memory the field takes. |
-| `static OnCreateOption<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, Func<string, FormOption<TValue>?> create)` | `FormFieldBuilder<TModel, TValue>` | Turns text typed by the user into a new option, which the components offer as a create button under the control. |
-| `static Options<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, IEnumerable<FormOption<TValue>> options)` | `FormFieldBuilder<TModel, TValue>` | Gives a field its options and renders it as a select list, unless `AsRadio` or `AsAutoComplete` chose another control. The values are stored in the model as `TValue`; the control only sees their invariant text. |
-| `static Options<TModel, TValue>(FormFieldBuilder<TModel, TValue?> field, IEnumerable<FormOption<TValue>> options)` | `FormFieldBuilder<TModel, TValue?>` | Gives an optional field its options. See `FormFieldBuilderExtensions.Options`. |
+| `static Accept<TModel, TBuilder>(FormFieldBuilderBase<TModel, FormFileValue?, TBuilder> field, string accept)` | `TBuilder` | Sets the accepted files of a file field, in the syntax of the HTML `accept` attribute: extensions (`.png`), content types (`image/png`) and wildcards (`image/*`). Validation checks it too. It is not a security check: the name and the content type come from the browser, so check the content on the server. |
+| `static Accept<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, string accept)` | `TBuilder` | Sets the accepted files of a field that takes several files. See `FormFieldBuilderExtensions.Accept`. |
+| `static AsAutoComplete<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field)` | `TBuilder` | Renders a choice field as a text input that suggests the option labels. |
+| `static AsColor<TModel, TString, TBuilder>(FormFieldBuilderBase<TModel, TString, TBuilder> field)` | `TBuilder` | Renders a text field as a color input. The value is `#rrggbb`. |
+| `static AsOneTimeCode<TModel, TString, TBuilder>(FormFieldBuilderBase<TModel, TString, TBuilder> field, int length = 6)` | `TBuilder` | Renders a text field as a one-time code input. |
+| `static AsPassword<TModel, TString, TBuilder>(FormFieldBuilderBase<TModel, TString, TBuilder> field, params FormPasswordRequirement[] requirements)` | `TBuilder` | Renders a text field as a masked password input with a show/hide toggle. |
+| `static AsPhone<TModel, TString, TBuilder>(FormFieldBuilderBase<TModel, TString, TBuilder> field)` | `TBuilder` | Renders a text field as a phone number input. The format is not validated. |
+| `static AsRadio<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field)` | `TBuilder` | Renders a choice field as a radio group. |
+| `static AsRating<TModel, TBuilder>(FormFieldBuilderBase<TModel, int, TBuilder> field, int stars = 5)` | `TBuilder` | Renders a whole number as a star rating from 1 to `stars`. |
+| `static AsRating<TModel, TBuilder>(FormFieldBuilderBase<TModel, int?, TBuilder> field, int stars = 5)` | `TBuilder` | Renders an optional whole number as a star rating from 1 to `stars`. |
+| `static AsSlider<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field)` | `TBuilder` | Renders a number as a range slider, bounded by `FormFieldBuilderExtensions.Range`. |
+| `static AsSlider<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue?, TBuilder> field)` | `TBuilder` | Renders an optional number as a range slider. The slider shows its minimum while the value is empty. |
+| `static AsSwitch<TModel, TBuilder>(FormFieldBuilderBase<TModel, bool, TBuilder> field)` | `TBuilder` | Renders a boolean as a switch instead of a checkbox. |
+| `static AsSwitch<TModel, TBuilder>(FormFieldBuilderBase<TModel, bool?, TBuilder> field)` | `TBuilder` | Renders an optional boolean as a switch instead of a checkbox. |
+| `static AsTextarea<TModel, TString, TBuilder>(FormFieldBuilderBase<TModel, TString, TBuilder> field)` | `TBuilder` | Renders a text field as a multi-line text area. |
+| `static MaxFiles<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, int count)` | `TBuilder` | Sets the most files a field that takes several files accepts. Validation checks it, and when the user chooses more the components read none of them. |
+| `static MaxFileSize<TModel, TBuilder>(FormFieldBuilderBase<TModel, FormFileValue?, TBuilder> field, long bytes)` | `TBuilder` | Sets the largest accepted size in bytes of each file of a file field. Files are read into memory when chosen, so this is also the most memory one file takes. |
+| `static MaxFileSize<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, long bytes)` | `TBuilder` | Sets the largest accepted size in bytes of each file of a field that takes several files. |
+| `static MaxLength<TModel, TString, TBuilder>(FormFieldBuilderBase<TModel, TString, TBuilder> field, int maxLength)` | `TBuilder` | Limits the number of characters of a text value. It is checked on validation and is the `maxlength` of the input. |
+| `static MaxTotalBytes<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, long bytes)` | `TBuilder` | Sets the largest total size in bytes of the files of a field that takes several files. Validation checks it, and the components stop reading the files of a choice once their sizes add up above it, so it bounds the memory the field takes. |
+| `static OnCreateOption<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, Func<string, FormOption<TValue>?> create)` | `TBuilder` | Turns text typed by the user into a new option, which the components offer as a create button under the control. |
+| `static Options<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, IEnumerable<FormOption<TValue>> options)` | `TBuilder` | Gives a field its options and renders it as a select list, unless `AsRadio` or `AsAutoComplete` chose another control. The values are stored in the model as `TValue`; the control only sees their invariant text. |
+| `static Options<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue?, TBuilder> field, IEnumerable<FormOption<TValue>> options)` | `TBuilder` | Gives an optional field its options. See `FormFieldBuilderExtensions.Options`. |
 | `static Options<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, Func<FormController<TModel>, IReadOnlyList<FormOption<TValue>>> options)` | `FormFieldBuilder<TModel, TValue>` | Computes the options from the controller, for example to depend on another field. The options are computed again on every render. |
 | `static Options<TModel, TValue>(FormFieldBuilder<TModel, TValue?> field, Func<FormController<TModel>, IReadOnlyList<FormOption<TValue>>> options)` | `FormFieldBuilder<TModel, TValue?>` | Computes the options of an optional field from the controller. See `FormFieldBuilderExtensions.Options`. |
-| `static Range<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, TValue min, TValue max)` | `FormFieldBuilder<TModel, TValue>` | Bounds a number. The bounds are checked on validation and when a value is written (an agent, `Set`), and are the `min` and `max` of the input. They are stored as `Double`, but a value is compared with them digit for digit (a `Decimal` of 100.0000000000000001 is above a maximum of 100, a `Int64` of 2^53 + 1 is above a maximum of 2^53), and the type of the member adds its own exact limits. |
-| `static Range<TModel, TValue>(FormFieldBuilder<TModel, TValue?> field, TValue min, TValue max)` | `FormFieldBuilder<TModel, TValue?>` | Bounds an optional number. See `FormFieldBuilderExtensions.Range`. |
-| `static StepBy<TModel, TValue>(FormFieldBuilder<TModel, TValue> field, TValue step)` | `FormFieldBuilder<TModel, TValue>` | Sets the `step` of a number input. |
-| `static StepBy<TModel, TValue>(FormFieldBuilder<TModel, TValue?> field, TValue step)` | `FormFieldBuilder<TModel, TValue?>` | Sets the `step` of an optional number input. |
+| `static Options<TModel, TItem, TValue>(FormCellBuilder<TModel, TItem, TValue> column, Func<FormRow<TItem>, FormController<TModel>, IReadOnlyList<FormOption<TValue>>> options)` | `FormCellBuilder<TModel, TItem, TValue>` | Computes the options of a column for each row, for example to offer the sizes of the product chosen in the same row. The options are computed again on every render. |
+| `static Options<TModel, TItem, TValue>(FormCellBuilder<TModel, TItem, TValue?> column, Func<FormRow<TItem>, FormController<TModel>, IReadOnlyList<FormOption<TValue>>> options)` | `FormCellBuilder<TModel, TItem, TValue?>` | Computes the options of an optional column for each row. See `FormFieldBuilderExtensions.Options`. |
+| `static Range<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, TValue min, TValue max)` | `TBuilder` | Bounds a number. The bounds are checked on validation and when a value is written (an agent, `Set`), and are the `min` and `max` of the input. They are stored as `Double`, but a value is compared with them digit for digit (a `Decimal` of 100.0000000000000001 is above a maximum of 100, a `Int64` of 2^53 + 1 is above a maximum of 2^53), and the type of the member adds its own exact limits. |
+| `static Range<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue?, TBuilder> field, TValue min, TValue max)` | `TBuilder` | Bounds an optional number. See `FormFieldBuilderExtensions.Range`. |
+| `static StepBy<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue, TBuilder> field, TValue step)` | `TBuilder` | Sets the `step` of a number input. |
+| `static StepBy<TModel, TValue, TBuilder>(FormFieldBuilderBase<TModel, TValue?, TBuilder> field, TValue step)` | `TBuilder` | Sets the `step` of an optional number input. |
 
 #### `FormMessageLocales`
 
@@ -84,6 +86,22 @@ Entry point of the typed forms: declares a `FormSchema` from a C# model type.
 | `static For<TModel>(Action<FormSchemaBuilder<TModel>> configure)` | `FormSchema<TModel>` | Declares a form from the members of `TModel`. |
 
 ### Classes
+
+#### `FormCellBuilder<TModel, TItem, TValue>`
+
+`Klyroo.Form` · class · inherits `FormFieldBuilderBase<TModel, TValue, FormCellBuilder<TModel, TItem, TValue>>`
+
+Configures one column of a repeatable list of a typed form. It has the settings of a field (`FormFieldBuilderBase`), and its conditions and rules receive the row they run on, a `FormRow`, and the controller of the form: they are evaluated for each row, so one cell can be hidden, disabled or required while the same column of the next row is not.
+
+| Method | Returns | Description |
+| :--- | :--- | :--- |
+| `DependsOnColumns(params FormItem<TItem>[] columns)` | `FormCellBuilder<TModel, TItem, TValue>` | Names the other columns the rules of this one read, so a change of one of them in a row validates this cell of the row again once it was touched. For the fields outside the list use `DependsOn`. |
+| `DisabledWhen(Func<FormRow<TItem>, FormController<TModel>, bool> when, string? reason = null)` | `FormCellBuilder<TModel, TItem, TValue>` | Disables the cell in the rows where `when` returns `true`. As for a field this only affects rendering: a disabled cell is still validated and written. |
+| `OnChange(Action<TValue, FormRow<TItem>, FormController<TModel>> onChange)` | `FormCellBuilder<TModel, TItem, TValue>` | Calls `onChange` with the new value and the row after the cell changes, for example to fill another cell of the row. |
+| `Required(Func<FormRow<TItem>, FormController<TModel>, bool> when, string? message = null)` | `FormCellBuilder<TModel, TItem, TValue>` | Makes the cell required in the rows where `when` returns `true`. It is evaluated on every validation. |
+| `Rule(Func<TValue, FormRow<TItem>, FormController<TModel>, bool> isValid, string message)` | `FormCellBuilder<TModel, TItem, TValue>` | Adds a rule that also reads the row and the controller, for example to compare the cell with another cell of its row. |
+| `RuleAsync(Func<TValue, FormRow<TItem>, FormController<TModel>, CancellationToken, ValueTask<string?>> validate, TimeSpan? debounce = null)` | `FormCellBuilder<TModel, TItem, TValue>` | Adds an asynchronous rule, for a check of a cell that needs I/O such as "does this product exist". Each row runs its own: it starts once the user left the cell, and again as they edit it after `debounce`; submission waits for it. Its answer belongs to the row, wherever the row is by then, and is dropped when the row is gone. It does not run for an empty value or for a value that already fails a synchronous rule. |
+| `VisibleWhen(Func<FormRow<TItem>, FormController<TModel>, bool> when)` | `FormCellBuilder<TModel, TItem, TValue>` | Shows the cell only in the rows where `when` returns `true`. A hidden cell is skipped by validation and left out of the write of its item, and its value stays in the controller. |
 
 #### `FormControlContext`
 
@@ -153,6 +171,7 @@ Runtime state of a `FormSchema`: the values of the fields, a baseline for dirty 
 | `IsSubmitting` | `bool` | `true` while a submission runs. |
 | `Messages` (get, set) | `FormMessages` | The built-in validation messages in use: the ones set here, else the ones of the schema, else the ones a Klyroo.Form component gave for its locale, else English. Setting it fixes the language of this controller. |
 | `Schema` | `FormSchema<TModel>` | The schema this controller runs. |
+| `Services` (get, set) | `IServiceProvider?` | The services the checks of the model can ask for: the `ValidationContext` of your own attributes and of `IValidatableObject` offers them (see `Klyroo.Form.DataAnnotations`). A Klyroo.Form component that shows the form gives its own, those of the user's circuit or window, so a scoped service is never shared between users. Set it for a form without a component, as in a test, or to give others. |
 | `SubmitFailed` | `bool` | `true` after a submission or a move to the next step failed, until a submission succeeds, the step changes or `FormController.Reset` runs. |
 | `SubmitFailureCount` | `int` | How many times a submission or a move to the next step failed since the controller was created or last reset. |
 | `Title` | `string?` | The title of the form, or `null`. |
@@ -180,9 +199,10 @@ Runtime state of a `FormSchema`: the values of the fields, a baseline for dirty 
 | `IsRequired(FormItem<TModel> item)` | `bool` | Tells whether a field is required now. |
 | `IsValidating(FormItem<TModel> item)` | `bool` | Tells whether an asynchronous rule of a field is waiting for its debounce or running. |
 | `IsVisible(FormItem<TModel> item)` | `bool` | Tells whether a field is shown now: its condition is absent or true. It does not look at the container, step or section that holds it. |
-| `NextStepAsync()` | `Task<bool>` | Moves to the next step that is not skipped, after validating the current one and running the `OnBeforeNext` hook. |
-| `PreviousStepAsync()` | `Task<bool>` | Moves to the previous step that is not skipped, after the `OnBeforePrevious` hook. |
-| `RemoveRow<TItem>(FormListField<TModel, TItem> list, int index)` | `void` | Removes a row from a repeatable list, moving the errors of the following rows up. |
+| `MoveRow<TItem>(FormListField<TModel, TItem> list, int from, int to)` | `void` | Moves a row of a repeatable list to another position. Its errors and the asynchronous rules that run on it go with it. It does nothing when an index is out of range. |
+| `NextStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the next step that is not skipped, after validating the current one and running the `OnBeforeNext` hook. |
+| `PreviousStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the previous step that is not skipped, after the `OnBeforePrevious` hook. |
+| `RemoveRow<TItem>(FormListField<TModel, TItem> list, int index)` | `void` | Removes a row from a repeatable list. The other rows keep their errors, and the asynchronous rules that run on the row are cancelled. |
 | `Reset()` | `void` | Puts every value back to the baseline, clears errors and touched state, and goes back to the first step. |
 | `Reset(TModel model)` | `void` | Loads a model: its values become the new baseline, errors and touched state are cleared and the form goes back to its first step. |
 | `ResetField(FormItem<TModel> item)` | `void` | Restores a field to its baseline value and clears its errors and touched state. |
@@ -192,7 +212,7 @@ Runtime state of a `FormSchema`: the values of the fields, a baseline for dirty 
 | `Set<TValue>(FormField<TModel, TValue> field, TValue value, bool markTouched = false)` | `void` | Sets the value of a field, validating it when it was touched and running its change hooks. |
 | `SetError(FormItem<TModel> item, string message, bool blocking = false)` | `void` | Sets an error on a field, for example after a server check. It stays until the field changes or `FormController.ClearErrors` runs. |
 | `SetFormError(string message, bool blocking = true)` | `void` | Sets an error on the form as a whole. |
-| `SubmitAsync()` | `Task<bool>` | Validates every field in effect, runs the model checks, `OnBeforeSubmit` and `OnSubmit`, and on success takes a new baseline so the form is no longer dirty. The model is created from the values for the checks and hooks and then dropped; use the overload with a save step to get it. |
+| `SubmitAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Validates every field in effect, runs the model checks, `OnBeforeSubmit` and `OnSubmit`, and on success takes a new baseline so the form is no longer dirty. The model is created from the values for the checks and hooks and then dropped; use the overload with a save step to get it. |
 | `SubmitAsync(Func<TModel, CancellationToken, Task<bool>> save, TModel target = default, CancellationToken cancellationToken = default)` | `Task<bool>` | Submits the form with your save step inside the same lifecycle. The steps are: validate (waiting for asynchronous rules); write the values into `target`, or create a new model when there is none; run the model checks and `OnBeforeSubmit` and `OnSubmit` on that model; call `save`. When a step fails, or `save` returns `false` or throws, the members the write changed get their previous values again (a list or a multiple choice holds its previous items, and a row gets its previous cells). Members the form did not write are not touched, and nothing that `OnBeforeSubmit`, `OnSubmit` or `save` did is undone, neither on the model nor outside it: `OnSubmit` runs before `save`, so its side effects stay when the save fails. When all succeed the baseline is retaken, so the form is no longer dirty. |
 | `Touch(FormItem<TModel> item)` | `void` | Marks a field touched, which makes its validation error visible, and validates it. |
 | `TryGet<TValue>(FormField<TModel, TValue> field, out TValue value)` | `bool` | Tries to get the current value of a field. |
@@ -222,41 +242,50 @@ A field of a typed form: a handle on one member of the model, with the type of i
 
 #### `FormFieldBuilder<TModel, TValue>`
 
-`Klyroo.Form` · class
+`Klyroo.Form` · class · inherits `FormFieldBuilderBase<TModel, TValue, FormFieldBuilder<TModel, TValue>>`
 
-Configures one field of a typed form: its label, rules, conditions and defaults. Methods return the builder, so a field reads as one chain: `f.Required().MaxLength(120)`. Settings that only make sense for some kinds of value (`AsTextarea`, `Range`, `Options`) are extension methods that only exist for the types they fit, so a wrong kind does not compile.
+Configures one field of a typed form: its label, rules, conditions and defaults. Methods return the builder, so a field reads as one chain: `f.Required().MaxLength(120)`. Settings that only make sense for some kinds of value (`AsTextarea`, `Range`, `Options`) are extension methods that only exist for the types they fit, so a wrong kind does not compile. A column of a repeatable list has its own builder, `FormCellBuilder`.
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
-| `AsCustom(string? key = null)` | `FormFieldBuilder<TModel, TValue>` | Makes the control one you provide, for any type of value: a `KlyFieldTemplate` of the field, or a renderer registered with `CustomField<TValue>` under `key`, draws it. The field is stateful like any input: it holds the value you store, is validated with its rules and is part of the model. |
-| `Autocomplete(string? autocomplete)` | `FormFieldBuilder<TModel, TValue>` | Sets the `autocomplete` attribute of a text-like control, which tells the browser and password managers what to fill in (`email`, `username`, `current-password`, `new-password`, `postal-code`...). Without it the control keeps the attribute of its kind. |
-| `Clearable(bool clearable = true)` | `FormFieldBuilder<TModel, TValue>` | Shows a clear button once the field has a value. |
-| `Default(TValue value)` | `FormFieldBuilder<TModel, TValue>` | Sets the value the field starts with when the model does not give one. |
-| `Default(Func<FormController<TModel>, TValue> factory)` | `FormFieldBuilder<TModel, TValue>` | Computes the value the field starts with from the controller. It also fills the cells of a new row of a repeatable list. |
-| `DependsOn(params FormItem<TModel>[] items)` | `FormFieldBuilder<TModel, TValue>` | Names the fields this field's rules read, so a change of one of them validates this field again once it was touched. A confirmation field depends on the password it repeats. |
-| `Description(string? description)` | `FormFieldBuilder<TModel, TValue>` | Sets the text shown under the label. |
-| `DirtyCheck(bool dirtyCheck = true)` | `FormFieldBuilder<TModel, TValue>` | Shows a per-field reset button once the value differs from its initial value. |
-| `Disabled(bool disabled = true, string? reason = null)` | `FormFieldBuilder<TModel, TValue>` | Renders the control disabled. This only affects rendering: a disabled field is still validated and written to the model. |
 | `DisabledWhen(Func<FormController<TModel>, bool> when, string? reason = null)` | `FormFieldBuilder<TModel, TValue>` | Disables the field while `when` returns `true`. |
-| `Help(string? help)` | `FormFieldBuilder<TModel, TValue>` | Sets the text shown under the control. |
-| `Hint(string? hint)` | `FormFieldBuilder<TModel, TValue>` | Sets the short text shown next to the label. |
-| `InputMode(string? inputMode)` | `FormFieldBuilder<TModel, TValue>` | Sets the `inputmode` attribute of a text-like control, which chooses the keyboard of a phone (`email`, `numeric`, `decimal`, `tel`, `url`...). Without it the control keeps the mode of its kind. |
-| `Kind(FormFieldKind kind)` | `FormFieldBuilder<TModel, TValue>` | Chooses the control by its kind, for a type that has no default one or to replace the default. Prefer the kind-specific methods (`AsTextarea`, `AsSwitch`), which exist only for the types they fit. |
-| `Label(string? label)` | `FormFieldBuilder<TModel, TValue>` | Sets the text of the label shown above the control. The default is the name of the member, split into words. |
-| `NullWhenEmpty(bool nullWhenEmpty = true)` | `FormFieldBuilder<TModel, TValue>` | Decides what an empty input becomes for a string member: `null` when `true`, an empty string when `false`. By default the nullable annotation of the member decides. |
-| `OmitFromOutput(bool omit = true)` | `FormFieldBuilder<TModel, TValue>` | Validates and stores the field but leaves it out of the model write, so the member keeps the value it has. |
-| `OnChange(Action<TValue, FormController<TModel>> onChange)` | `FormFieldBuilder<TModel, TValue>` | Calls `onChange` with the new value after the value of the field changes by `Set` or by the user, and after a reset of the field that changes it. It does not run when a whole new state is loaded. |
-| `Placeholder(string? placeholder)` | `FormFieldBuilder<TModel, TValue>` | Sets the placeholder of the control. For a choice field it is the text of the empty option. |
-| `Required(bool required = true, string? message = null)` | `FormFieldBuilder<TModel, TValue>` | Makes the field required, or not. |
 | `Required(Func<FormController<TModel>, bool> when, string? message = null)` | `FormFieldBuilder<TModel, TValue>` | Makes the field required while `when` returns `true`. It is evaluated on every validation. |
-| `Rule(Func<TValue, bool> isValid, string message)` | `FormFieldBuilder<TModel, TValue>` | Adds a rule: while `isValid` returns `false` the field shows `message`. Rules run in order after the built-in checks, also for an empty value of a field that is not required, and the first failing one sets the error. |
 | `Rule(Func<TValue, FormController<TModel>, bool> isValid, string message)` | `FormFieldBuilder<TModel, TValue>` | Adds a rule that also reads the controller, for example to compare the value with another field. |
 | `RuleAsync(Func<TValue, FormController<TModel>, CancellationToken, ValueTask<string?>> validate, TimeSpan? debounce = null)` | `FormFieldBuilder<TModel, TValue>` | Adds an asynchronous rule, for a check that needs I/O such as "is this username free". It runs in the background once the user left the field, and again as they edit it after `debounce`; submission waits for it. It does not run for an empty value or for a value that already fails a synchronous rule. |
-| `Span(int span)` | `FormFieldBuilder<TModel, TValue>` | Sets the number of columns the field occupies in the grid of the form. Values are clamped between 1 and the column count. |
-| `TransformInput(Func<TValue, TValue> transform)` | `FormFieldBuilder<TModel, TValue>` | Converts a value from the model into the value held by the form when the form is created or reset. It does not apply to default values or to values set later. |
-| `TransformOutput(Func<TValue, TValue> transform)` | `FormFieldBuilder<TModel, TValue>` | Converts the value when the model is written, for example to trim a string. The form keeps the untransformed value. |
-| `Trigger(FormValidationTrigger trigger)` | `FormFieldBuilder<TModel, TValue>` | Chooses when the field is validated while the user edits it. The default is `FormValidationTrigger.Blur`. |
 | `VisibleWhen(Func<FormController<TModel>, bool> when)` | `FormFieldBuilder<TModel, TValue>` | Shows the field only while `when` returns `true`. A hidden field is skipped by validation and left out of the model write, and its value stays in the controller. |
+
+#### `FormFieldBuilderBase<TModel, TValue, TBuilder>`
+
+`Klyroo.Form` · class
+
+The settings a field of the form (`FormFieldBuilder`) and a column of a repeatable list (`FormCellBuilder`) have in common: the label and the other texts, the kind of control, the default value, the plain rules and the transforms. Write your own setting as an extension method on this type to use it on both. The conditions, and the rules that read more than the value, are on the two builders.
+
+| Method | Returns | Description |
+| :--- | :--- | :--- |
+| `AsCustom(string? key = null)` | `TBuilder` | Makes the control one you provide, for any type of value: a `KlyFieldTemplate` of the field, or a renderer registered with `CustomField<TValue>` under `key`, draws it. The field is stateful like any input: it holds the value you store, is validated with its rules and is part of the model. |
+| `Autocomplete(string? autocomplete)` | `TBuilder` | Sets the `autocomplete` attribute of a text-like control, which tells the browser and password managers what to fill in (`email`, `username`, `current-password`, `new-password`, `postal-code`...). Without it the control keeps the attribute of its kind. |
+| `Clearable(bool clearable = true)` | `TBuilder` | Shows a clear button once the field has a value. |
+| `Default(TValue value)` | `TBuilder` | Sets the value the field starts with when the model does not give one. |
+| `Default(Func<FormController<TModel>, TValue> factory)` | `TBuilder` | Computes the value the field starts with from the controller. On a column it fills the cell of a new row. |
+| `DependsOn(params FormItem<TModel>[] items)` | `TBuilder` | Names the fields this field's rules read, so a change of one of them validates this field again once it was touched. A confirmation field depends on the password it repeats. |
+| `Description(string? description)` | `TBuilder` | Sets the text shown under the label. |
+| `DirtyCheck(bool dirtyCheck = true)` | `TBuilder` | Shows a per-field reset button once the value differs from its initial value. |
+| `Disabled(bool disabled = true, string? reason = null)` | `TBuilder` | Renders the control disabled. This only affects rendering: a disabled field is still validated and written to the model. |
+| `Help(string? help)` | `TBuilder` | Sets the text shown under the control. |
+| `Hint(string? hint)` | `TBuilder` | Sets the short text shown next to the label. |
+| `InputMode(string? inputMode)` | `TBuilder` | Sets the `inputmode` attribute of a text-like control, which chooses the keyboard of a phone (`email`, `numeric`, `decimal`, `tel`, `url`...). Without it the control keeps the mode of its kind. |
+| `Kind(FormFieldKind kind)` | `TBuilder` | Chooses the control by its kind, for a type that has no default one or to replace the default. Prefer the kind-specific methods (`AsTextarea`, `AsSwitch`), which exist only for the types they fit. |
+| `Label(string? label)` | `TBuilder` | Sets the text of the label shown above the control. The default is the name of the member, split into words. |
+| `NullWhenEmpty(bool nullWhenEmpty = true)` | `TBuilder` | Decides what an empty input becomes for a string member: `null` when `true`, an empty string when `false`. By default the nullable annotation of the member decides. |
+| `OmitFromOutput(bool omit = true)` | `TBuilder` | Validates and stores the field but leaves it out of the model write, so the member keeps the value it has. |
+| `OnChange(Action<TValue, FormController<TModel>> onChange)` | `TBuilder` | Calls `onChange` with the new value after the value of the field changes by `Set` or by the user, and after a reset of the field that changes it. It does not run when a whole new state is loaded. |
+| `Placeholder(string? placeholder)` | `TBuilder` | Sets the placeholder of the control. For a choice field it is the text of the empty option. |
+| `Required(bool required = true, string? message = null)` | `TBuilder` | Makes the field required, or not. |
+| `Rule(Func<TValue, bool> isValid, string message)` | `TBuilder` | Adds a rule: while `isValid` returns `false` the field shows `message`. Rules run in order after the built-in checks, also for an empty value of a field that is not required, and the first failing one sets the error. |
+| `Span(int span)` | `TBuilder` | Sets the number of columns the field occupies in the grid of the form. Values are clamped between 1 and the column count. |
+| `TransformInput(Func<TValue, TValue> transform)` | `TBuilder` | Converts a value from the model into the value held by the form when the form is created or reset. It does not apply to default values or to values set later. |
+| `TransformOutput(Func<TValue, TValue> transform)` | `TBuilder` | Converts the value when the model is written, for example to trim a string. The form keeps the untransformed value. |
+| `Trigger(FormValidationTrigger trigger)` | `TBuilder` | Chooses when the field is validated while the user edits it. The default is `FormValidationTrigger.Blur`. |
 
 #### `FormFieldConventionContext`
 
@@ -375,17 +404,17 @@ Collects the errors of a model check declared with `Validate`. An error names th
 
 `Klyroo.Form` · class
 
-A row of a repeatable list of a typed form, read and written through a `FormController`. Its columns are the fields of the item type declared in the `List` call.
+A row of a repeatable list of a typed form, from `FormController.Rows` or given to a condition or a rule of a column (`FormCellBuilder`). Its columns are the fields of the item type declared in the `List` call.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
-| `Index` | `int` | The zero-based position of the row in the list. |
+| `Index` | `int` | The zero-based position of the row in the list now, or -1 once it was removed. It changes when other rows are added, removed or moved, and the handle still stands for the same row. |
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
 | `Get<TValue>(FormField<TItem, TValue> column)` | `TValue` | Reads the value of a column of this row. |
 | `GetError<TValue>(FormField<TItem, TValue> column)` | `string?` | Gets the error to show for a column of this row. |
-| `Set<TValue>(FormField<TItem, TValue> column, TValue value, bool markTouched = false)` | `void` | Sets the value of a column of this row, revalidating the cell when it was touched. |
+| `Set<TValue>(FormField<TItem, TValue> column, TValue value, bool markTouched = false)` | `void` | Sets the value of a column of this row, revalidating the cell when it was touched. It does nothing once the row was removed. |
 | `TryGet<TValue>(FormField<TItem, TValue> column, out TValue value)` | `bool` | Tells whether a column of this row has a value that is a valid `TValue`. |
 
 #### `FormRowBuilder<TModel, TItem>`
@@ -396,7 +425,7 @@ Declares the columns of a row of a repeatable list of a typed form. A column is 
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
-| `Field<TValue>(Expression<Func<TItem, TValue>> member, Action<FormFieldBuilder<TModel, TValue>>? configure = null)` | `FormField<TItem, TValue>` | Declares a column bound to a member of the item type. The conditions of the column receive the controller of the whole form. |
+| `Field<TValue>(Expression<Func<TItem, TValue>> member, Action<FormCellBuilder<TModel, TItem, TValue>>? configure = null)` | `FormField<TItem, TValue>` | Declares a column bound to a member of the item type. Its conditions and rules receive the row and the controller of the form. |
 
 #### `FormSchema<TModel>`
 
@@ -440,9 +469,13 @@ Declares a typed form from the members of a model: the entry point of `FormSchem
 | `Factory(Func<TModel> factory)` | `FormSchemaBuilder<TModel>` | Says how a new model is created when the form needs one and the model type has no parameterless constructor. |
 | `IgnoreDirty(params FormItem<TModel>[] items)` | `FormSchemaBuilder<TModel>` | Excludes fields from dirty tracking, for example a search box that is not part of the data. |
 | `OnBeforeNext(Func<FormController<TModel>, int, Task<bool>> hook)` | `FormSchemaBuilder<TModel>` | Runs after the current step validates and before moving forward. Return `false` to stay on the step. |
+| `OnBeforeNext(Func<FormController<TModel>, int, CancellationToken, Task<bool>> hook)` | `FormSchemaBuilder<TModel>` | Runs a check that can be cancelled before moving forward. See `FormSchemaBuilder.OnBeforeNext`. |
 | `OnBeforePrevious(Func<FormController<TModel>, int, Task<bool>> hook)` | `FormSchemaBuilder<TModel>` | Runs before moving back. Return `false` to stay on the step. |
+| `OnBeforePrevious(Func<FormController<TModel>, int, CancellationToken, Task<bool>> hook)` | `FormSchemaBuilder<TModel>` | Runs a check that can be cancelled before moving back. See `FormSchemaBuilder.OnBeforePrevious`. |
 | `OnBeforeSubmit(Func<TModel, FormController<TModel>, Task<bool>> hook)` | `FormSchemaBuilder<TModel>` | Runs after validation and the model checks succeed, and before the save step. Return `false` to cancel the submission, for example after a failed server check. |
-| `OnSubmit(Func<TModel, FormController<TModel>, Task> hook)` | `FormSchemaBuilder<TModel>` | Runs when the form is submitted and validation and `FormSchemaBuilder.OnBeforeSubmit` succeeded, before the save step. An exception it throws propagates to the caller of `SubmitAsync`. |
+| `OnBeforeSubmit(Func<TModel, FormController<TModel>, CancellationToken, Task<bool>> hook)` | `FormSchemaBuilder<TModel>` | Runs a check that can be cancelled before the save step. See `FormSchemaBuilder.OnBeforeSubmit`. |
+| `OnSubmit(Func<TModel, FormController<TModel>, Task> hook)` | `FormSchemaBuilder<TModel>` | Runs when the form is submitted and validation and `OnBeforeSubmit` succeeded, before the save step. An exception it throws propagates to the caller of `SubmitAsync`. |
+| `OnSubmit(Func<TModel, FormController<TModel>, CancellationToken, Task> hook)` | `FormSchemaBuilder<TModel>` | Runs work that can be cancelled when the form is submitted. See `FormSchemaBuilder.OnSubmit`. |
 | `Order(Func<FormMemberInfo, int?> order)` | `FormSchemaBuilder<TModel>` | Orders the fields: a field the function gives a number to is placed by that number, the others keep their order of declaration after them. The first function that answers decides. |
 | `Section(string key, string label, Action<FormGroupBuilder<TModel, TModel>> configure, string? description = null, bool optional = false, int span = 12, Func<FormController<TModel>, bool>? visibleWhen = null)` | `FormSchemaBuilder<TModel>` | Declares a section of a page form. Sections replace the fields declared outside a section, and are reported by `FormController.GetSectionStates`. |
 | `Step(string key, string title, Action<FormGroupBuilder<TModel, TModel>> configure, string? description = null, Func<FormController<TModel>, bool>? skipWhen = null)` | `FormSchemaBuilder<TModel>` | Declares a step of a wizard. When the form has steps, the fields and sections declared outside a step are ignored. |
@@ -648,8 +681,9 @@ Runtime state of a `DynamicFormSchema`: field values, an initial snapshot for di
 | `IsValidating(string path)` | `bool` | Tells whether an asynchronous rule of a field is waiting for its debounce or running, which the components show as a pending state next to the field. |
 | `MarkArrayItemTouched(string arrayKey, int index, string childKey)` | `void` | Marks a cell of a repeatable list touched, which makes its validation error visible, and validates it unless the trigger of its child field is `FormValidationTrigger.Submit`. `KlyFormEngine` calls it when a cell loses focus. |
 | `MarkTouched(string path)` | `void` | Marks a field touched, which makes its validation error visible, and validates it unless its trigger is `FormValidationTrigger.Submit`. |
-| `NextStepAsync()` | `Task<bool>` | Moves to the next step that is not skipped. It validates the current step, then runs `DynamicFormSchema.OnBeforeNext`, and clears the touched state and validation errors of the new step. |
-| `PreviousStepAsync()` | `Task<bool>` | Moves to the previous step that is not skipped, after `DynamicFormSchema.OnBeforePrevious`. Values are kept and the touched state and validation errors are cleared. |
+| `MoveArrayItem(string arrayKey, int from, int to)` | `void` | Moves a row of a repeatable list to another position, with its errors, its touched state and its running asynchronous rules, then revalidates the list if it was touched and calls its `DynamicFieldSchema.Watch`. Does nothing when an index is out of range. |
+| `NextStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the next step that is not skipped. It validates the current step, then runs `DynamicFormSchema.OnBeforeNext`, and clears the touched state and validation errors of the new step. |
+| `PreviousStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the previous step that is not skipped, after `DynamicFormSchema.OnBeforePrevious`. Values are kept and the touched state and validation errors are cleared. |
 | `RemoveArrayItem(string arrayKey, int index)` | `void` | Removes a row from a repeatable list, moving the errors and touched state of the following rows up, then revalidates the list if it was touched and calls its `DynamicFieldSchema.Watch`. Does nothing when the index is out of range. |
 | `Reset(IReadOnlyDictionary<string, object?>? newInput = null)` | `void` | Clears errors and touched state, reloads the state from `newInput`, which also becomes the new dirty-tracking baseline, and returns to the first step that is not skipped. `DynamicFieldSchema.Watch` is not called. |
 | `ResetField(string path)` | `void` | Restores a field to its initial value, clears its errors and touched state (and those of its cells for a repeatable list), and calls `DynamicFieldSchema.Watch` when the value changed. |
@@ -660,7 +694,7 @@ Runtime state of a `DynamicFormSchema`: field values, an initial snapshot for di
 | `SetFormError(string message, bool blocking = true)` | `void` | Sets an error on the form as a whole, for a failure that belongs to no field (a server rejection, a conflict). It is a `DynamicFormController.SetError` on `DynamicFormController.FormErrorKey`, so it shows in the error summary, and it clears with `DynamicFormController.ClearError` or `DynamicFormController.Reset`. |
 | `SetValue(string path, object? value, bool markTouched = false)` | `void` | Sets a value, clears any error set with `DynamicFormController.SetError` on the key (and the errors and touched state of the cells when it replaces the rows of a repeatable list), validates the field if it has been touched and its trigger is not `FormValidationTrigger.Submit` (with that trigger, the validation error is cleared instead), calls `DynamicFieldSchema.Watch`, validates again the other touched fields that depend on this one (see `DynamicFieldSchema.DependsOn`) or show an error, and raises `Changed`. |
 | `ShouldRenderField(DynamicFieldSchema field)` | `bool` | Tells whether a field is shown: it is not ignored and its `DynamicFieldSchema.Condition` is absent or true. It does not look at the containers, tab, section or step that hold the field; `DynamicFormController.ActiveFields` does. |
-| `SubmitAsync()` | `Task<bool>` | Validates every field in effect, runs `DynamicFormSchema.OnBeforeSubmit` then `DynamicFormSchema.OnSubmit`, and on success takes a new initial snapshot so the form is no longer dirty. `DynamicFormController.IsSubmitting` is true meanwhile. Use `DynamicFormController.SubmitAsync` to run your own save step inside the same lifecycle. |
+| `SubmitAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Validates every field in effect, runs `DynamicFormSchema.OnBeforeSubmit` then `DynamicFormSchema.OnSubmit`, and on success takes a new initial snapshot so the form is no longer dirty. `DynamicFormController.IsSubmitting` is true meanwhile. Use `DynamicFormController.SubmitAsync` to run your own save step inside the same lifecycle. |
 | `SubmitAsync(Func<DynamicFormController, CancellationToken, Task<bool>> handler, CancellationToken cancellationToken = default)` | `Task<bool>` | Submits like `DynamicFormController.SubmitAsync` and runs `handler`, your save step, after `DynamicFormSchema.OnSubmit`, while `DynamicFormController.IsSubmitting` is still `true`. The dirty snapshot is retaken, and the form stops being dirty, only when every step succeeded, so a handler that returns `false` or throws leaves the user's edits dirty and the form editable again. `DynamicFormController.IsSubmitting` goes back to `false` in every case, and a second call while one runs returns `false` at once. |
 | `TryGetValue<T>(string path, out T value)` | `bool` | Tries to get the current value converted to `T`, with the conversions of `DynamicFormController.GetValue`. |
 | `Validate(bool currentStepOnly = false)` | `bool` | Validates the fields in effect (see `DynamicFormController.ActiveFields`) according to `DynamicFormSchema.ValidateMode`, including each cell of their repeatable lists, and marks them touched so their errors show. Validation errors of fields that are not in effect, such as hidden ones, are removed. |
@@ -710,8 +744,9 @@ Opens a form as an overlay and returns its result as a task. Register it with `A
 | Method | Returns | Description |
 | :--- | :--- | :--- |
 | `CloseForm()` | `void` | Closes the open form without submitting and completes the task of `DynamicFormService.CreateFormAsync` with `DynamicFormOutcome.IsCompleted` set to `false`. Does nothing when no form is open. |
-| `CreateFormAsync(DynamicFormSchema schema, IReadOnlyDictionary<string, object?>? input = null, FormShellMode mode = Modal)` | `Task<DynamicFormOutcome>` | Opens a form in the mounted `KlyFormProvider` and waits for its result. Opening a form while another is open replaces it, and the replaced form's task completes with `DynamicFormOutcome.IsCompleted` set to `false` and that form's output, as if it had been closed. |
-| `SubmitActiveFormAsync()` | `Task<bool>` | Submits the open form with `DynamicFormController.SubmitAsync`. On success it closes the form and completes the task of `DynamicFormService.CreateFormAsync`. |
+| `CreateFormAsync(DynamicFormSchema schema, IReadOnlyDictionary<string, object?>? input = null, FormShellMode mode = Modal, Func<DynamicFormController, CancellationToken, Task<bool>>? onSave = null)` | `Task<DynamicFormOutcome>` | Opens a form in the mounted `KlyFormProvider` and waits for its result. Opening a form while another is open replaces it, and the replaced form's task completes with `DynamicFormOutcome.IsCompleted` set to `false` and that form's output, as if it had been closed. |
+| `Dispose()` | `void` | Completes the task of the open form as if it had been closed, so that code awaiting it does not wait forever. The container calls it at the end of the scope (the end of the circuit in Blazor Server, of the app in .NET MAUI). No form can be opened after it. |
+| `SubmitActiveFormAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Submits the open form, with the save step given to `DynamicFormService.CreateFormAsync`. On success it closes the form and completes the task of `DynamicFormService.CreateFormAsync`. |
 
 #### `DynamicSectionSchema`
 
@@ -795,11 +830,22 @@ The built-in validation messages of `DynamicFormController`, which has no UI and
 | `FilesTooLarge` (init) | `Func<string, string>` | The error of a `FormFieldKind.File` field whose files add up above `DynamicFieldSchema.MaxTotalBytes`, given the limit as text (`"The files add up to more than 20 MB"`). |
 | `FileTooLarge` (init) | `Func<string, string, string>` | The error of a `FormFieldKind.File` file above `DynamicFieldSchema.MaxFileSize`, given the file name and the limit as text (`"report.pdf is larger than 5 MB"`). |
 | `FileTypeNotAllowed` (init) | `Func<string, string, string>` | The error of a `FormFieldKind.File` file that does not match `DynamicFieldSchema.Accept`, given the file name and the accepted list (`"photo.gif is not an accepted type (.png,.jpg)"`). |
+| `GreaterThan` (init) | `Func<string, string>` | The error of a number that must be above a bound and not equal to it, given the bound as exact invariant text (`"Value must be greater than 0"`). |
+| `InvalidCreditCard` (init) | `string` | The error of a text that is not the number of a payment card (`"Enter a valid card number"`). |
+| `InvalidEmail` (init) | `string` | The error of a text that is not an e-mail address (`"Enter a valid email address"`). |
+| `InvalidFormat` (init) | `string` | The error of a text that does not match a regular expression (`"This value does not have the expected format"`). Say what you expect with the `ErrorMessage` of the attribute when you can: this message cannot know it. |
 | `InvalidIdentifier` (init) | `string` | The error of a `Guid` member of a bound model whose text is not an identifier (`"Enter a valid identifier"`). Added by the typed schema, see `FormSchema.For`. |
+| `InvalidPhone` (init) | `string` | The error of a text that is not a phone number (`"Enter a valid phone number"`). |
+| `InvalidUrl` (init) | `string` | The error of a text that is not a full web address (`"Enter a full web address, such as https://example.com"`). |
 | `InvalidValue` (init) | `string` | The error of a field of a typed form whose control holds something that is not a value of the type of the member: text in a date field (from a draft, or a custom control that writes free text), two texts in a date range (`"Enter a valid value"`). The messages above keep their own wording for numbers and identifiers. |
+| `LessThan` (init) | `Func<string, string>` | The error of a number that must be below a bound and not equal to it, given the bound as exact invariant text (`"Value must be less than 100"`). |
+| `MaxItems` (init) | `Func<int, string>` | The error of a list or a multiple choice with more items than its maximum, given the maximum (`"At most 5 items are allowed"`). |
 | `MaxLength` (init) | `Func<int, string>` | The error of a text longer than `DynamicFieldSchema.MaxLength`, given the limit (`"Must be at most 20 characters"`). |
 | `MaxValue` (init) | `Func<double, string>` | The error of a `FormFieldKind.Number` above `DynamicFieldSchema.Max`, given the bound (`"Value must be at most 10"`). |
+| `MinItems` (init) | `Func<int, string>` | The error of a list or a multiple choice with fewer items than its minimum, given the minimum (`"At least 2 items are needed"`). |
+| `MinLength` (init) | `Func<int, string>` | The error of a text shorter than its minimum, given the minimum (`"Must be at least 8 characters"`). Used by the length attributes of `Klyroo.Form.DataAnnotations`, like the messages below. |
 | `MinValue` (init) | `Func<double, string>` | The error of a `FormFieldKind.Number` below `DynamicFieldSchema.Min`, given the bound (`"Value must be at least 3"`). |
+| `MustMatch` (init) | `Func<string, string>` | The error of a field that must repeat another one, given the label of the other (`"Must be the same as “Password”"`). |
 | `NumberOutOfRange` (init) | `Func<string, string, string>` | The error of a numeric member of a bound model whose value does not fit the type of the member, given the lowest and the highest value of the type as exact invariant text (`"Enter a number between -128 and 127"`). Added by the typed schema, see `FormSchema.For`. |
 | `Required` (init) | `string` | The error of a required field that has no value (`"This field is required"`). `DynamicFieldSchema.RequiredMessage` wins over it. |
 | `SingleFileOnly` (init) | `string` | The error of a `FormFieldKind.File` field without `DynamicFieldSchema.Multiple` that holds several files (`"Choose one file only"`). |
@@ -885,11 +931,11 @@ A rule a `FormFieldKind.Password` value must satisfy. The first failing rule bec
 
 `Klyroo.Form.Dynamic` · record
 
-An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field (and again, debounced, as they edit it), a newer run cancels an older one, and `DynamicFormController.SubmitAsync` and `DynamicFormController.NextStepAsync` wait for it. It does not run for an empty value or for a value that already fails a synchronous rule, and it applies to fields, not to the cells of a repeatable list.
+An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field (and again, debounced, as they edit it), a newer run cancels an older one, and `DynamicFormController.SubmitAsync` and `DynamicFormController.NextStepAsync` wait for it. It does not run for an empty value or for a value that already fails a synchronous rule. On a column of a repeatable list it runs for each row, with the value of the cell.
 
 | Constructor | Description |
 | :--- | :--- |
-| `DynamicAsyncValidatorRule(string Key, Func<object?, DynamicFormController, CancellationToken, ValueTask<string?>> Validate)` | An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field (and again, debounced, as they edit it), a newer run cancels an older one, and `DynamicFormController.SubmitAsync` and `DynamicFormController.NextStepAsync` wait for it. It does not run for an empty value or for a value that already fails a synchronous rule, and it applies to fields, not to the cells of a repeatable list. |
+| `DynamicAsyncValidatorRule(string Key, Func<object?, DynamicFormController, CancellationToken, ValueTask<string?>> Validate)` | An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field (and again, debounced, as they edit it), a newer run cancels an older one, and `DynamicFormController.SubmitAsync` and `DynamicFormController.NextStepAsync` wait for it. It does not run for an empty value or for a value that already fails a synchronous rule. On a column of a repeatable list it runs for each row, with the value of the cell. |
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
@@ -976,10 +1022,13 @@ One field of an `IFormRuntime`, seen as text and JSON so that code that does not
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
+| `Error` | `string?` | The error to show for the field, or `null`: one your code set, or one found by a validation of a field the user touched. A repeatable list has the error of the list as a whole here, and those of its cells on the cells. |
+| `IsDirty` | `bool` | `true` when the value differs from the baseline taken at creation, by a reset or after a successful submission. |
 | `IsDisabled` | `bool` | `true` when the field cannot be edited now. |
 | `IsHidden` | `bool` | `true` when the field is not in effect now (its condition is false, it is in a hidden container, tab or section, or in a skipped step), so validation and the output ignore it. |
 | `IsOffPage` | `bool` | `true` when the field is in effect but belongs to a step other than the current one. |
 | `IsRequired` | `bool` | `true` when the field must have a value now. |
+| `IsValidating` | `bool` | `true` while an asynchronous rule checks the value. |
 | `Key` | `string` | The key of the field. |
 | `Kind` | `FormFieldKind` | The kind of control the field uses. |
 | `Label` | `string` | The label of the field, or its key when it has none. |
@@ -992,7 +1041,24 @@ One field of an `IFormRuntime`, seen as text and JSON so that code that does not
 | `Reset()` | `void` | Puts the field back to its baseline value and clears its error. |
 | `Toggle()` | `FormWriteResult` | Flips a checkbox or a switch. |
 | `TrySet(JsonElement value)` | `FormWriteResult` | Sets the value from JSON, the way a person would type it: numbers keep their exact digits, a choice is matched by value or by label, a date is read as `yyyy-MM-dd`. The value is checked against the field before it is stored. |
-| `WriteValue(Utf8JsonWriter writer)` | `void` | Writes the current value as JSON: a string, a number, a boolean, a list of strings or `null`. A sensitive field writes `null`. |
+| `WriteValue(Utf8JsonWriter writer)` | `void` | Writes the current value as JSON: a string, a number, a boolean, a list of strings, `null`, or for a repeatable list an array with an object per row. A sensitive field, and a sensitive column of a list, writes `null`. |
+
+#### `IFormListFieldAccess`
+
+`Klyroo.Form` · interface
+
+A repeatable list of an `IFormRuntime`: its rows, and each cell as an `IFormFieldAccess`. The entries of `IFormRuntime.Fields` whose `IFormFieldAccess.Kind` is `ArrayList` or `ArrayTable` implement it.
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `RowCount` | `int` | The number of rows. |
+
+| Method | Returns | Description |
+| :--- | :--- | :--- |
+| `AddRow()` | `FormWriteResult` | Adds a row at the end, with every column at its default, like the add button does. |
+| `GetCells(int row)` | `IReadOnlyList<IFormFieldAccess>` | The cells of a row a person fills in, in the order of the columns, whether they are visible now or not. `IFormFieldAccess.Key` is the key of the column. A cell stays with its row when the rows move; after the row was removed it is hidden and refuses a write. In a row added since the baseline every cell is dirty, and `IFormFieldAccess.Reset` puts it back to the default of the column. |
+| `MoveRow(int from, int to)` | `FormWriteResult` | Moves a row to another position. Its errors and its running checks go with it. |
+| `RemoveRow(int row)` | `FormWriteResult` | Removes a row. The rows after it move up. |
 
 #### `IFormRuntime`
 
@@ -1003,7 +1069,7 @@ What a form exposes to code that drives it without knowing its model type, such 
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `CurrentStepKey` | `string?` | The key of the current step, or `null` for a form without steps. |
-| `Fields` | `IReadOnlyList<IFormFieldAccess>` | The fields a person fills in: every stateful leaf field of the form, whether it is visible now or not. Containers, stateless blocks and hidden inputs are not listed. |
+| `Fields` | `IReadOnlyList<IFormFieldAccess>` | The fields a person fills in: every stateful leaf field of the form, whether it is visible now or not. Containers, stateless blocks and hidden inputs are not listed. A repeatable list is an `IFormListFieldAccess`, which gives its rows. |
 | `FormKey` | `string` | The identifier of the form, as set on the schema. |
 | `IsDirty` | `bool` | `true` when a value differs from the baseline taken at creation, by a reset or after a successful submission. |
 | `IsFirstStep` | `bool` | `true` on the first step, and for a form without steps: there is no previous step to go to. |
@@ -1019,10 +1085,10 @@ What a form exposes to code that drives it without knowing its model type, such 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
 | `GetErrorEntries()` | `IReadOnlyList<FormErrorEntry>` | Lists the errors to show, in the order of the form, form-level ones last. After `IFormRuntime.SubmitAsync` or `IFormRuntime.NextStepAsync` returned `false`, it says what to correct. Empty when the refusal came from a hook of the application that set no error. |
-| `NextStepAsync()` | `Task<bool>` | Moves to the next step, after validating the current one. |
-| `PreviousStepAsync()` | `Task<bool>` | Moves to the previous step. |
-| `Reset()` | `void` | Puts every field back to the baseline value and clears errors. |
-| `SubmitAsync()` | `Task<bool>` | Validates the form and runs its submission hooks, like the submit button does. |
+| `NextStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the next step, after validating the current one. |
+| `PreviousStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the previous step. |
+| `Reset()` | `void` | Does what the Reset button does: clears errors and touched state, goes back to the first step, and puts every field back to its baseline value in a `FormController<TModel>`, or to the default of the schema in a `DynamicFormController`. |
+| `SubmitAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Validates the form and runs its submission hooks, like the submit button does. |
 
 ### Enums
 
@@ -1422,8 +1488,9 @@ Opens a typed form as an overlay and returns its result as a task. Register it w
 | Method | Returns | Description |
 | :--- | :--- | :--- |
 | `CloseForm()` | `void` | Closes the open form without submitting and completes the task of `FormService.CreateFormAsync` with `FormSubmitOutcome.IsCompleted` set to `false`. Does nothing when no form is open. |
-| `CreateFormAsync<TModel>(FormSchema<TModel> schema, TModel model = default, FormShellMode mode = Modal)` | `Task<FormSubmitOutcome<TModel>>` | Opens a form in the mounted `KlyFormProvider` and waits for its result. Opening a form while another is open replaces it, and the replaced form's task completes with `FormSubmitOutcome.IsCompleted` set to `false`, as if it had been closed. |
-| `SubmitActiveFormAsync()` | `Task<bool>` | Submits the open form with `FormController.SubmitAsync`. On success it closes the form and completes the task of `FormService.CreateFormAsync`. |
+| `CreateFormAsync<TModel>(FormSchema<TModel> schema, TModel model = default, FormShellMode mode = Modal, Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? onSave = null)` | `Task<FormSubmitOutcome<TModel>>` | Opens a form in the mounted `KlyFormProvider` and waits for its result. Opening a form while another is open replaces it, and the replaced form's task completes with `FormSubmitOutcome.IsCompleted` set to `false`, as if it had been closed. |
+| `Dispose()` | `void` | Completes the task of the open form as if it had been closed, so that code awaiting it does not wait forever. Dependency injection calls it at the end of the scope (the end of the circuit in Blazor Server, of the app in .NET MAUI). No form can be opened after it. |
+| `SubmitActiveFormAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Submits the open form, with the save step given to `FormService.CreateFormAsync`. On success it closes the form and completes the task of `FormService.CreateFormAsync`. |
 
 #### `KlyrooFormOptions`
 
@@ -1535,8 +1602,8 @@ Reads the `System.ComponentModel.DataAnnotations` attributes of a model into a f
 | :--- | :--- | :--- |
 | `static FromDataAnnotations<TModel>(FormSchemaBuilder<TModel> builder)` | `FormSchemaBuilder<TModel>` | Declares a field for every public readable and writable member of the model (`AllMembers()`) and reads their data annotations (see `FormModelDataAnnotationsExtensions.UseDataAnnotations`). It is the whole declaration of a form that is described by attributes: fields are sorted by `[Display(Order = ...)]` and then by declaration. |
 | `static FromDataAnnotations<TModel>(FormSchemaBuilder<TModel> builder, Action<DataAnnotationsOptions> configure)` | `FormSchemaBuilder<TModel>` | Declares a field for every public readable and writable member of the model and reads their data annotations with the choices of `configure` (see `DataAnnotationsOptions`). To get, field by field, the results of `Validator.TryValidateObject`: `s.FromDataAnnotations(o => { o.AttributeMessages = true; o.ValidateEmptyText = true; })`. |
-| `static UseDataAnnotations<TModel>(FormSchemaBuilder<TModel> builder)` | `FormSchemaBuilder<TModel>` | Applies the data annotations of the members that have a field, and checks the rest at submit. `[Display]`: `Name` is the label, `Description` the description, `Prompt` the placeholder and `Order` the position. `[Editable(false)]` and `[ReadOnly(true)]` disable the field. `[DataType]` picks the kind for `Password`, `MultilineText`, `PhoneNumber`, `Date` and `DateTime`. `[Required]` means what `RequiredAttribute` says of the value the member gets: on a string, a number, a date, an enum or a file it is the required check of the field; on a `Boolean`? or with `AllowEmptyStrings` a rule that refuses `null` only; on a `Boolean` or a list nothing, since the member is never `null` (use `[Range(typeof(bool), "true", "true")]` for a box that must be checked and `[MinLength(1)]` for a list that needs an item). `[StringLength]` and `[MaxLength]` on a string are the length limit of the field, and `[Range]` with `Int32` or `Double` inclusive bounds on a number is the bounds of the field, so the engine checks them with its own, localized messages. A `[StringLength]` with a `MinimumLength` also gets a validator rule for the minimum. A `[Range]` with `typeof(decimal)` or text bounds, an exclusive bound, or on a field that is not a number is a validator rule only. `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]`, `[Compare]` and the other built-in attributes the engine has no rule for become a validator rule that runs while the user edits, with the message of the attribute: English unless the attribute has an `ErrorMessage` or a resource. That message and the `[Display]` name in it are worked out when the rule fails, so they follow the UI culture of the validation. An `ErrorMessage` (or a resource message) that the developer set replaces the engine message on `[Required]` (fixed when the form is built, like the label, description and placeholder), and turns `[StringLength]`, `[MaxLength]` and `[Range]` into validator rules that use it. Any other `ValidationAttribute` (your own, or a subclass of a built-in one), attributes on the model class and `IValidatableObject` run at submit, on the model built from the values, after the field rules passed. Their errors go to the field of the member they name, or to the form. A model passes and fails as it does with `Validator.TryValidateObject` on the model the form writes. By default the engine checks show the localized messages of the form, the other messages name the field by its label, and an empty or blank text passes the attributes other than `[Required]`, as with ASP.NET Core model binding: the overload that takes `DataAnnotationsOptions` gives the messages and the empty-text checks of `Validator`, and the services of the submit checks. |
-| `static UseDataAnnotations<TModel>(FormSchemaBuilder<TModel> builder, Action<DataAnnotationsOptions> configure)` | `FormSchemaBuilder<TModel>` | Applies the data annotations of the members that have a field, and checks the rest at submit, with the choices of `configure`: the messages of the attributes, the check of empty texts and the services of the submit checks (see `DataAnnotationsOptions`, and `FormModelDataAnnotationsExtensions.UseDataAnnotations` for what each attribute becomes). |
+| `static UseDataAnnotations<TModel>(FormSchemaBuilder<TModel> builder)` | `FormSchemaBuilder<TModel>` | Applies the data annotations of the members that have a field, and checks the rest at submit. `[Display]`: `Name` is the label, `Description` the description, `Prompt` the placeholder and `Order` the position. `[Editable(false)]` and `[ReadOnly(true)]` disable the field. `[DataType]` picks the kind for `Password`, `MultilineText`, `PhoneNumber`, `Date` and `DateTime`. `[Required]` means what `RequiredAttribute` says of the value the member gets: on a string, a number, a date, an enum or a file it is the required check of the field; on a `Boolean`? or with `AllowEmptyStrings` a rule that refuses `null` only; on a `Boolean` or a list nothing, since the member is never `null` (use `[Range(typeof(bool), "true", "true")]` for a box that must be checked and `[MinLength(1)]` for a list that needs an item). `[StringLength]` and `[MaxLength]` on a string are the length limit of the field, and `[Range]` with `Int32` or `Double` inclusive bounds on a number is the bounds of the field, so the engine checks them with its own, localized messages. A `[StringLength]` with a `MinimumLength` also gets a validator rule for the minimum. A `[Range]` with `typeof(decimal)` or text bounds, an exclusive bound, or on a field that is not a number is a validator rule only. `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]`, `[Compare]` and the other built-in attributes the engine has no rule for become a validator rule that runs while the user edits, with a localized message of the form (`FormMessages`). A `[Range]` on a date or another type that is not a number has the message of the attribute. An `ErrorMessage` (or a resource message) that the developer set replaces the engine message on `[Required]` (fixed when the form is built, like the label, description and placeholder), turns `[StringLength]`, `[MaxLength]` and `[Range]` into validator rules that use it, and is the message of the other attributes. A resource message and the `[Display]` name in it are worked out when the rule fails, so they follow the UI culture of the validation. Any other `ValidationAttribute` (your own, or a subclass of a built-in one), attributes on the model class and `IValidatableObject` run at submit, on the model built from the values, after the field rules passed. Their `ValidationContext` offers the services of the controller (`FormController.Services`), which the components set to those of the user. Their errors go to the field of the member they name, or to the form. A model passes and fails as it does with `Validator.TryValidateObject` on the model the form writes. By default the checks show the localized messages of the form, and an empty or blank text passes the attributes other than `[Required]`, as with ASP.NET Core model binding: the overload that takes `DataAnnotationsOptions` gives the messages and the empty-text checks of `Validator`. |
+| `static UseDataAnnotations<TModel>(FormSchemaBuilder<TModel> builder, Action<DataAnnotationsOptions> configure)` | `FormSchemaBuilder<TModel>` | Applies the data annotations of the members that have a field, and checks the rest at submit, with the choices of `configure`: the messages of the attributes and the check of empty texts (see `DataAnnotationsOptions`, and `FormModelDataAnnotationsExtensions.UseDataAnnotations` for what each attribute becomes). |
 
 ### Classes
 
@@ -1548,6 +1615,5 @@ How `UseDataAnnotations` and `FromDataAnnotations` check the attributes. The def
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
-| `AttributeMessages` (get, set) | `bool` | `true` to check every attribute with the attribute itself and show its own message, naming the member as `Validator` does (its `[Display]` name, else its member name). `[Required]` then says `The Name field is required.`, and `[StringLength]`, `[MaxLength]` and `[Range]` are validator rules instead of the length limit and the bounds of the field: their messages are the ones of the attribute, the input gets no `maxlength`, `min` or `max`, and the value is compared the way the attribute compares it (`[Range(1, 5)]` on a `Double` converts the value to an `Int32` first, so 5.3 passes). `false`, the default: the engine checks `[Required]`, the length limit and the inclusive `Int32` or `Double` bounds with the localized messages of the form (`FormMessages`), compares numbers exactly, and the messages of the other attributes name the field by its label. |
-| `Services` (get, set) | `IServiceProvider?` | The services that the `ValidationContext` of the submit checks offers through `GetService`: your own attributes and `IValidatableObject` receive it, as they receive the services of the request in MVC. The schema keeps it for its lifetime, so give a provider that lives as long (the root provider of the app), not the scope of one request. `null`, the default, offers none. |
+| `AttributeMessages` (get, set) | `bool` | `true` to check every attribute with the attribute itself and show its own message, naming the member as `Validator` does (its `[Display]` name, else its member name). `[Required]` then says `The Name field is required.`, and `[StringLength]`, `[MaxLength]` and `[Range]` are validator rules instead of the length limit and the bounds of the field: their messages are the ones of the attribute, the input gets no `maxlength`, `min` or `max`, and the value is compared the way the attribute compares it (`[Range(1, 5)]` on a `Double` converts the value to an `Int32` first, so 5.3 passes). `false`, the default: every built-in attribute without an `ErrorMessage` shows a localized message of the form (`FormMessages`), and the engine checks `[Required]`, the length limit and the inclusive `Int32` or `Double` bounds, comparing numbers exactly. |
 | `ValidateEmptyText` (get, set) | `bool` | `true` to give an empty or blank text to the attributes as the member gets it (an empty text for a `String`, `null` for a `string?`), as `Validator` does on the model: `[EmailAddress]` and `[MinLength(3)]` then refuse an empty `String`, and `[Compare]` compares the values of the two members (an empty `String` differs from a `null` `string?`). `false`, the default: an empty or blank text passes every attribute but `[Required]`, as with ASP.NET Core model binding, which turns it into `null` (`ConvertEmptyStringToNull`), and `[Compare]` compares the texts of the two fields. |

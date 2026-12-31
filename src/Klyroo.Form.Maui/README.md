@@ -63,6 +63,8 @@ var outcome = await FormService.Default.CreateFormAsync(schema, model, FormShell
 if (outcome.IsCompleted) await SaveAsync(outcome.Model!);
 ```
 
+To keep the overlay open when the server refuses the data, save in `onSave: async (model, form, token) => ...` and return `false`.
+
 Guard a page:
 
 ```csharp
@@ -85,7 +87,7 @@ Keep one `KlyFormProvider` around the content of the page (or of the shell page)
 - **Live views.** A native view does not re-render from its parent, so `KlyFormFieldView`, `KlyDynamicFieldView` and the engines subscribe to the controller and listen while they are in a page. Call `Dispose` when the page goes away for good; it disposes the controller the view made from `Schema`.
 - **Events.** `OnSubmit` is the `Submitted` event and `OnCancel` the `Cancelled` event (the Cancel button shows while someone listens). `OnSave` keeps its name. A dynamic form passes its output in `DynamicFormOutputEventArgs`.
 - **Templates.** `KlyFormEngine.Templates` takes `KlyFieldTemplate`s instead of child content, and a template builds a `View`. The context is a snapshot: the view is built again when the form changes the field outside of it, or when the field becomes disabled, required or gets another error, but not for a change the control makes through its own context.
-- **Reset.** The Reset button puts the form back to its baseline (the values at creation or after the last successful submit). On the Blazor shell a dynamic form built with `Input` goes back to the schema defaults instead.
+- **Reset.** The Reset button calls `Reset()` of the controller, as on the Blazor shell: a typed form goes back to its baseline (the model it was loaded with, or the values of the last successful submit), and a dynamic form to the defaults of its schema, even when it was built with `Input`.
 - **Select.** The native picker has no groups and no disabled rows, so a select with either uses `KlySelectMenu`; the empty option of the web `<select>` is the first row of the picker. A radio or checkbox option has no icon (the Klyroo.UI.Maui items have none).
 - **Dates.** A date and a time are two native pickers; a DateTime is stored once both are chosen, and the half chosen first stays on screen meanwhile.
 - **Text input.** A field of the form is written on every keystroke, as on the web. An AutoComplete writes when the text is committed (return, or leaving the field), and ignores `MaxLength`.

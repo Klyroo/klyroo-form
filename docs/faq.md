@@ -55,11 +55,10 @@ Troubleshooting, known limitations and common questions. Each entry is something
 ## Known limitations
 
 - The controller is not thread safe.
-- A bound model only reaches fields that are in effect and have a public setter, and the messages of the attribute rules (`[MinLength]`, `[EmailAddress]`, `[RegularExpression]` and others) are not localized: see the questions below.
-- `Rule` is synchronous. Use `RuleAsync` for a per-field check that needs I/O (it does not apply to the cells of a repeatable list), and `OnBeforeSubmit` or `OnBeforeNext` with `SetError` for checks on the whole submission.
-- A `VisibleWhen` on a column of a repeatable list hides that column in every row, and the column is left out of the output rows: it receives the controller, not the row, so it cannot hide a single cell.
-- Tabs have no arrow-key navigation: each tab button is reached with Tab.
-- Async rules do not apply to the cells of a repeatable list, files are not part of drafts, and the file size and type shown by the browser come from the client, so check them again on the server.
+- A bound model only reaches fields that are in effect and have a public setter (see the questions below).
+- `Rule` is synchronous. Use `RuleAsync` for a per-field check that needs I/O, and `OnBeforeSubmit` or `OnBeforeNext` with `SetError` for checks on the whole submission.
+- The `Condition` of a column of a repeatable list in a runtime schema receives the controller, not the row: it hides the column in every row. In a typed form, the `VisibleWhen` of a column receives the row and can hide a single cell.
+- Files are not part of drafts, and the file size and type shown by the browser come from the client, so check them again on the server.
 
 ## Questions
 
@@ -85,9 +84,9 @@ Text you write yourself is never translated: `Label`, `Hint`, `Help`, `Placehold
 
 DataAnnotations, yes, through the `Klyroo.Form.DataAnnotations` package: `FormSchema.For<TModel>(s => s.FromDataAnnotations())` reads `[Required]`, `[StringLength]`, `[MaxLength]`, `[MinLength]`, `[Range]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[Compare]`, `[Display]`, `[Editable]`, `[ReadOnly]` and `[DataType]`, and runs your own attributes and `IValidatableObject` at submit. A model passes and fails as it does with `Validator` (MVC, the `DataAnnotationsValidator` of Blazor); [How the checks compare with Validator](guides.md#how-the-checks-compare-with-validator) lists what differs by default and the options that remove it. FluentValidation, no: a `Rule` or `OnBeforeSubmit` can call any validator you already have, and `SetError` puts its errors on the fields.
 
-### Why do some attribute messages look different from the other ones?
+### Why is the message of an attribute in English, or in another language than the form?
 
-`[Required]`, `[StringLength]`, `[MaxLength]` on a string and `[Range]` on a number are checked by the engine's own rules, so their messages follow the locale of the form. The engine has no built-in rule for a minimum length, a pattern, an email address, a phone number, a URL or a comparison, so `[MinLength]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]` and `[Compare]` run as validator rules with the message of the attribute, in English unless you set `ErrorMessage` or a resource message. The whole-integer and number-range messages that a typed form adds for integer members, and the valid-identifier message for `Guid` members, follow the `Messages` of the controller like the engine ones.
+Every built-in attribute without an `ErrorMessage` shows a localized message of the form (`FormMessages`), in the language of the form. Three texts are yours, and are shown as they are: an `ErrorMessage`, a resource message (in the UI culture of the thread, `CultureInfo.CurrentUICulture`, which can differ from the locale of the form), and the message of your own `ValidationAttribute`. A `[Range]` on a date keeps the English text of the attribute: give it an `ErrorMessage`. `AttributeMessages = true` shows the texts of all the attributes, in English.
 
 ### Which members can a model bind?
 
