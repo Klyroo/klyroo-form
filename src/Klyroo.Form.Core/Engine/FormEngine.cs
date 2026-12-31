@@ -10,18 +10,13 @@ internal sealed partial class FormEngine : IDisposable
     private readonly ConcurrentDictionary<string, string> _validationErrors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Message, bool Blocking)> _customErrors = new(StringComparer.Ordinal);
     private readonly HashSet<string> _touchedPaths = new(StringComparer.Ordinal);
-    private readonly Dictionary<CellKey, string> _cellErrors = [];
-    private readonly HashSet<CellKey> _touchedCells = [];
+    private readonly ConcurrentDictionary<NodeKey, string> _cellErrors = new();
+    private readonly HashSet<NodeKey> _touchedCells = [];
     private readonly Dictionary<string, List<FormOptionItem>> _createdOptions = new(StringComparer.Ordinal);
     private bool _navigating;
-    private readonly ConcurrentDictionary<string, AsyncResult> _asyncResults = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, CancellationTokenSource> _pendingValidations = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, BackgroundRun> _backgroundRuns = new(StringComparer.Ordinal);
-
-    private readonly record struct CellKey(string Array, int Row, string Child)
-    {
-        public override string ToString() => CellPath(Array, Row, Child);
-    }
+    private readonly ConcurrentDictionary<NodeKey, AsyncResult> _asyncResults = new();
+    private readonly ConcurrentDictionary<NodeKey, CancellationTokenSource> _pendingValidations = new();
+    private readonly ConcurrentDictionary<NodeKey, BackgroundRun> _backgroundRuns = new();
 
     // Owner is the public controller that wraps this engine: the delegates of a schema receive it, not the engine.
     // The owner holds the engine in a field before Start runs, because a default factory or a skip condition may call back into the owner.
@@ -95,9 +90,7 @@ internal sealed partial class FormEngine : IDisposable
         }
         foreach (var cell in _cellErrors.Keys.ToList())
         {
-            var arrayField = ActiveFields.FirstOrDefault(f => f.Key == cell.Array);
-            var child = arrayField?.Fields?.FirstOrDefault(c => c.Key == cell.Child);
-            if (arrayField is not null && child is not null) ValidateCell(arrayField, child, cell.Row);
+            if (FindCell(cell.Field, cell.Row!, cell.Column!) is { } target) ValidateTarget(target);
         }
         Changed?.Invoke();
     }
@@ -196,14 +189,14 @@ internal sealed partial class FormEngine : IDisposable
                     result[path] = msg;
                 }
             }
-            if (_cellErrors.Count > 0)
+            if (!_cellErrors.IsEmpty)
             {
-                var columns = ActiveCellColumns();
+                var active = new ActiveCells(this);
                 foreach (var (cell, msg) in _cellErrors)
                 {
-                    if (_touchedCells.Contains(cell) && IsCellInEffect(columns, cell))
+                    if (_touchedCells.Contains(cell) && active.TryGetPath(cell, out var path))
                     {
-                        result[cell.ToString()] = msg;
+                        result[path] = msg;
                     }
                 }
             }
@@ -220,11 +213,10 @@ internal sealed partial class FormEngine : IDisposable
         get
         {
             if (_customErrors.Values.Any(e => e.Blocking)) return true;
-            if (_validationErrors.Count == 0 && _cellErrors.Count == 0) return false;
+            if (_validationErrors.IsEmpty && _cellErrors.IsEmpty) return false;
             var activeKeys = ActiveFields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
             if (_validationErrors.Keys.Any(activeKeys.Contains)) return true;
-            var columns = ActiveCellColumns();
-            return _cellErrors.Keys.Any(c => IsCellInEffect(columns, c));
+            return !_cellErrors.IsEmpty && _cellErrors.Keys.Any(new ActiveCells(this).Contains);
         }
     }
 
@@ -271,7 +263,7 @@ internal sealed partial class FormEngine : IDisposable
             var source = IsStepped ? (CurrentStep?.Fields ?? [])
                 : Schema.Sections.Count > 0 ? Schema.Sections.Where(IsSectionVisible).SelectMany(s => s.Fields).ToList()
                 : Schema.Fields;
-            return source.Where(ShouldRenderField).ToList();
+            return source.Where(f => ShouldRenderField(f)).ToList();
         }
     }
 
@@ -293,6 +285,7 @@ internal sealed partial class FormEngine : IDisposable
         _state[path] = value;
         _customErrors.Remove(path);
         RemoveCellState(path);
+        PruneCellChecks(path);
 
         var field = FindField(path);
         if (markTouched || field?.Trigger == FormValidationTrigger.Input)
@@ -310,11 +303,11 @@ internal sealed partial class FormEngine : IDisposable
         }
 
         field?.Watch?.Invoke(value, this);
-        RevalidateDependents(path);
+        RevalidateDependents(new NodeKey(path));
         if (field is not null && field.AsyncValidators is { Count: > 0 })
         {
-            if (field.Trigger != FormValidationTrigger.Submit && _touchedPaths.Contains(path)) ScheduleAsyncValidation(field);
-            else CancelPendingValidation(path);
+            if (field.Trigger != FormValidationTrigger.Submit && _touchedPaths.Contains(path)) ScheduleAsyncValidation(new Target(field));
+            else CancelPendingValidation(new NodeKey(path));
         }
         if (changed) ValueChanged?.Invoke(path);
         Changed?.Invoke();
@@ -327,7 +320,7 @@ internal sealed partial class FormEngine : IDisposable
         if (field is not null && field.Trigger != FormValidationTrigger.Submit)
         {
             ValidateField(field);
-            if (field.AsyncValidators is { Count: > 0 }) ScheduleAsyncValidation(field);
+            if (field.AsyncValidators is { Count: > 0 }) ScheduleAsyncValidation(new Target(field));
         }
         Changed?.Invoke();
     }
@@ -342,12 +335,13 @@ internal sealed partial class FormEngine : IDisposable
         _customErrors.Remove(path);
         _touchedPaths.Remove(path);
         RemoveCellState(path);
-        CancelPendingValidation(path);
-        _asyncResults.TryRemove(path, out _);
+        PruneCellChecks(path);
+        CancelPendingValidation(new NodeKey(path));
+        _asyncResults.TryRemove(new NodeKey(path), out _);
         if (!ValuesEqual(before, restored))
         {
             FindField(path)?.Watch?.Invoke(restored, this);
-            RevalidateDependents(path);
+            RevalidateDependents(new NodeKey(path));
         }
         ValuesReset?.Invoke(path);
         Changed?.Invoke();
@@ -383,10 +377,7 @@ internal sealed partial class FormEngine : IDisposable
         {
             _customErrors.Remove(path);
             _validationErrors.TryRemove(path, out _);
-            foreach (var cell in _cellErrors.Keys.Where(c => c.Array == path).ToList())
-            {
-                _cellErrors.Remove(cell);
-            }
+            RemoveCellErrors(path);
         }
         Changed?.Invoke();
     }
@@ -396,37 +387,30 @@ internal sealed partial class FormEngine : IDisposable
     internal string? GetError(string path)
     {
         if (_customErrors.TryGetValue(path, out var custom)) return custom.Message;
-        if (_cellErrors.Count > 0 && path.Contains('[', StringComparison.Ordinal))
+        if (!_cellErrors.IsEmpty && TryParseCellPath(path, out var list, out var row, out var column) && GetArrayItemError(list, row, column) is { } cellError)
         {
-            string? cellError = null;
-            Dictionary<string, HashSet<string>>? columns = null;
-            foreach (var (cell, msg) in _cellErrors)
-            {
-                if (!path.StartsWith(cell.Array, StringComparison.Ordinal) || !_touchedCells.Contains(cell) || cell.ToString() != path) continue;
-                columns ??= ActiveCellColumns();
-                if (IsCellInEffect(columns, cell)) cellError = msg;
-            }
-            if (cellError is not null) return cellError;
+            return cellError;
         }
         return _validationErrors.TryGetValue(path, out var error) && _touchedPaths.Contains(path) ? error : null;
     }
 
-    internal bool ShouldRenderField(FieldNode field) =>
-        !field.Ignore && (field.Condition is null || field.Condition(this));
+    // The state of a field is asked in the scope of the form, the state of a cell in the scope of its row.
+    internal bool ShouldRenderField(FieldNode field, FormScope? scope = null) =>
+        !field.Ignore && (field.Condition is null || field.Condition(scope ?? this));
 
     internal bool IsSectionVisible(SectionNode section) =>
         section.Condition is null || section.Condition(this);
 
-    internal bool IsFieldRequired(FieldNode field) =>
-        field.Required || (field.RequiredWhen is not null && field.RequiredWhen(this));
+    internal bool IsFieldRequired(FieldNode field, FormScope? scope = null) =>
+        field.Required || (field.RequiredWhen is not null && field.RequiredWhen(scope ?? this));
 
-    internal bool IsFieldDisabled(FieldNode field) =>
-        IsSubmitting || field.Disabled || (field.DisabledWhen is not null && field.DisabledWhen(this));
+    internal bool IsFieldDisabled(FieldNode field, FormScope? scope = null) =>
+        IsSubmitting || field.Disabled || (field.DisabledWhen is not null && field.DisabledWhen(scope ?? this));
 
-    internal IReadOnlyList<FormOptionItem> GetFieldOptions(FieldNode field)
+    internal IReadOnlyList<FormOptionItem> GetFieldOptions(FieldNode field, FormScope? scope = null)
     {
         var baseOpts = field.OptionsFactory is not null
-            ? field.OptionsFactory(this)
+            ? field.OptionsFactory(scope ?? this)
             : (field.Options ?? []);
         if (_createdOptions.TryGetValue(field.Key, out var extra) && extra.Count > 0)
         {
@@ -465,118 +449,6 @@ internal sealed partial class FormEngine : IDisposable
         return created;
     }
 
-    // Array item management
-    internal IReadOnlyList<Dictionary<string, object?>> GetArrayItems(string arrayKey)
-    {
-        if (_state.TryGetValue(arrayKey, out var val) && val is List<Dictionary<string, object?>> list)
-        {
-            return list;
-        }
-        return [];
-    }
-
-    internal void AddArrayItem(FieldNode arrayField)
-    {
-        ArgumentNullException.ThrowIfNull(arrayField);
-        if (!_state.TryGetValue(arrayField.Key, out var val) || val is not List<Dictionary<string, object?>> list)
-        {
-            list = [];
-            _state[arrayField.Key] = list;
-        }
-        list.Add(NewArrayRow(arrayField));
-        AfterListChanged(arrayField, list);
-        ValueChanged?.Invoke(arrayField.Key);
-        Changed?.Invoke();
-    }
-
-    // A row as Add makes it: every column at its default.
-    internal Dictionary<string, object?> NewArrayRow(FieldNode arrayField)
-    {
-        var item = new Dictionary<string, object?>(StringComparer.Ordinal);
-        if (arrayField.Fields is not null)
-        {
-            foreach (var child in arrayField.Fields)
-            {
-                item[child.Key] = child.DefaultFactory is not null ? child.DefaultFactory(this) : child.DefaultValue;
-            }
-        }
-        return item;
-    }
-
-    internal void RemoveArrayItem(string arrayKey, int index)
-    {
-        if (_state.TryGetValue(arrayKey, out var val) && val is List<Dictionary<string, object?>> list
-            && index >= 0 && index < list.Count)
-        {
-            list.RemoveAt(index);
-            ShiftCellState(arrayKey, index);
-            if (FindField(arrayKey) is { } arrayField)
-            {
-                AfterListChanged(arrayField, list);
-            }
-            ValueChanged?.Invoke(arrayKey);
-            Changed?.Invoke();
-        }
-    }
-
-    internal void SetArrayItemValue(string arrayKey, int index, string childKey, object? value, bool markTouched = false)
-    {
-        if (_state.TryGetValue(arrayKey, out var val) && val is List<Dictionary<string, object?>> list
-            && index >= 0 && index < list.Count)
-        {
-            var changed = ValueChanged is not null && (!list[index].TryGetValue(childKey, out var before) || ValueDiffers(before, value));
-            list[index][childKey] = value;
-            // An error your code set on the cell goes with the value it was about, like the error of a field on Set.
-            _customErrors.Remove(CellPath(arrayKey, index, childKey));
-            var arrayField = FindField(arrayKey);
-            var child = arrayField?.Fields?.FirstOrDefault(f => f.Key == childKey);
-            if (arrayField is not null && child is not null)
-            {
-                var cell = new CellKey(arrayKey, index, childKey);
-                if (markTouched || child.Trigger == FormValidationTrigger.Input)
-                {
-                    _touchedCells.Add(cell);
-                }
-                if (child.Trigger == FormValidationTrigger.Submit)
-                {
-                    _cellErrors.Remove(cell);
-                }
-                else if (_touchedCells.Contains(cell))
-                {
-                    ValidateCell(arrayField, child, index);
-                }
-                child.Watch?.Invoke(value, this);
-                AfterListChanged(arrayField, list);
-            }
-            if (changed) ValueChanged?.Invoke(CellPath(arrayKey, index, childKey));
-            Changed?.Invoke();
-        }
-    }
-
-    internal void MarkArrayItemTouched(string arrayKey, int index, string childKey)
-    {
-        var arrayField = FindField(arrayKey);
-        var child = arrayField?.Fields?.FirstOrDefault(f => f.Key == childKey);
-        if (arrayField is null || child is null || index < 0 || index >= GetArrayItems(arrayKey).Count) return;
-        _touchedCells.Add(new CellKey(arrayKey, index, childKey));
-        if (child.Trigger != FormValidationTrigger.Submit)
-        {
-            ValidateCell(arrayField, child, index);
-        }
-        Changed?.Invoke();
-    }
-
-    internal string? GetArrayItemError(string arrayKey, int index, string childKey)
-    {
-        // An error set on the cell path wins, as it does for a field.
-        if (_customErrors.Count > 0 && _customErrors.TryGetValue(CellPath(arrayKey, index, childKey), out var custom)) return custom.Message;
-        var cell = new CellKey(arrayKey, index, childKey);
-        return _touchedCells.Contains(cell) && _cellErrors.TryGetValue(cell, out var err) && IsCellInEffect(ActiveCellColumns(), cell) ? err : null;
-    }
-
-    internal static string CellPath(string arrayKey, int index, string childKey) =>
-        string.Create(CultureInfo.InvariantCulture, $"{arrayKey}[{index}].{childKey}");
-
     internal bool Validate(bool currentStepOnly = false)
     {
         var active = ActiveFields;
@@ -585,9 +457,9 @@ internal sealed partial class FormEngine : IDisposable
         {
             _validationErrors.TryRemove(key, out _);
         }
-        foreach (var cell in _cellErrors.Keys.Where(c => !activeKeys.Contains(c.Array)).ToList())
+        foreach (var cell in _cellErrors.Keys.Where(c => !activeKeys.Contains(c.Field)).ToList())
         {
-            _cellErrors.Remove(cell);
+            _cellErrors.TryRemove(cell, out _);
         }
 
         IReadOnlyList<FieldNode> fieldsToValidate = active;
@@ -602,197 +474,98 @@ internal sealed partial class FormEngine : IDisposable
         {
             _touchedPaths.Add(field.Key);
             ValidateFieldCore(field);
-            if (field.Kind is FormFieldKind.ArrayList or FormFieldKind.ArrayTable)
-            {
-                ValidateArrayCells(field);
-            }
+            if (IsList(field)) ValidateArrayCells(field);
         }
 
         Changed?.Invoke();
         var scopeKeys = fieldsToValidate.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
         var hasErrors = fieldsToValidate.Any(f =>
             _validationErrors.ContainsKey(f.Key)
-            || _cellErrors.Keys.Any(c => c.Array == f.Key))
+            || _cellErrors.Keys.Any(c => c.Field == f.Key))
             || _customErrors.Any(e => e.Value.Blocking && (IsFormLevelKey(e.Key) || scopeKeys.Contains(BaseKey(e.Key))));
         return !hasErrors;
     }
 
-    private void ValidateField(FieldNode field)
+    private void ValidateField(FieldNode field) => ValidateTarget(new Target(field));
+
+    private void ValidateFieldCore(FieldNode field) => ValidateTargetCore(new Target(field));
+
+    // Validates a field or a cell that may be out of effect: it then has no error.
+    private void ValidateTarget(Target target)
     {
-        _validationErrors.TryRemove(field.Key, out _);
-        if (!ActiveFields.Contains(field)) return;
-        ValidateFieldCore(field);
+        if (IsInEffect(target)) ValidateTargetCore(target);
+        else SetValidationError(target, null);
     }
 
-    private void ValidateFieldCore(FieldNode field)
+    private void ValidateTargetCore(Target target) => SetValidationError(target, CheckValue(target, ValueOf(target)));
+
+    private void SetValidationError(Target target, string? error)
     {
-        _validationErrors.TryRemove(field.Key, out _);
-        if (CheckValue(field, GetValue(field.Key)) is { } error)
+        if (target.List is null)
         {
-            _validationErrors[field.Key] = error;
+            if (error is null) _validationErrors.TryRemove(target.Node.Key, out _);
+            else _validationErrors[target.Node.Key] = error;
         }
+        else if (error is null) _cellErrors.TryRemove(target.Key, out _);
+        else _cellErrors[target.Key] = error;
     }
 
-    private void ValidateArrayCells(FieldNode arrayField)
-    {
-        foreach (var cell in _cellErrors.Keys.Where(c => c.Array == arrayField.Key).ToList())
-        {
-            _cellErrors.Remove(cell);
-        }
-        var rows = GetArrayItems(arrayField.Key);
-        var children = CellFields(arrayField);
-        for (var i = 0; i < rows.Count; i++)
-        {
-            foreach (var child in children)
-            {
-                var cell = new CellKey(arrayField.Key, i, child.Key);
-                _touchedCells.Add(cell);
-                if (CheckValue(child, rows[i].GetValueOrDefault(child.Key), withAsync: false) is { } error)
-                {
-                    _cellErrors[cell] = error;
-                }
-            }
-        }
-    }
-
-    private void ValidateCell(FieldNode arrayField, FieldNode child, int index)
-    {
-        var cell = new CellKey(arrayField.Key, index, child.Key);
-        _cellErrors.Remove(cell);
-        if (!ActiveFields.Contains(arrayField) || !CellFields(arrayField).Contains(child)) return;
-        var rows = GetArrayItems(arrayField.Key);
-        if (index < 0 || index >= rows.Count) return;
-        if (CheckValue(child, rows[index].GetValueOrDefault(child.Key), withAsync: false) is { } error)
-        {
-            _cellErrors[cell] = error;
-        }
-    }
-
-    // After a value changes, validate again the touched fields that show an error (so stale errors clear and HasBlockingErrors is right)
-    // and the touched fields that declare the changed key in DependsOn (so a new mismatch shows). The changed field itself is left alone.
-    private void RevalidateDependents(string changedKey)
+    // After a value changes, validate again the touched fields and cells that show an error (so stale errors clear and HasBlockingErrors is right) and the
+    // touched ones that declare the changed key in DependsOn, or the changed column of their row in DependsOnColumns (so a new mismatch shows). The changed
+    // field itself is left alone. For a cell, changed names the list, the row and the column.
+    private void RevalidateDependents(NodeKey changed)
     {
         if (Schema.ValidateMode == FormValidationMode.None) return;
-        var hasCellErrors = _cellErrors.Count > 0;
         foreach (var field in ActiveFields)
         {
-            var isList = field.Kind is FormFieldKind.ArrayList or FormFieldKind.ArrayTable;
-            if (field.Key != changedKey && field.Trigger != FormValidationTrigger.Submit && _touchedPaths.Contains(field.Key)
-                && (_validationErrors.ContainsKey(field.Key) || DependsOnKey(field, changedKey)))
+            if (field.Key != changed.Field && field.Trigger != FormValidationTrigger.Submit && _touchedPaths.Contains(field.Key))
             {
-                ValidateFieldCore(field);
-                // The result of its asynchronous rules was for the old value of the field it reads: check again.
-                if (field.AsyncValidators is { Count: > 0 } && DependsOnKey(field, changedKey)) ScheduleAsyncValidation(field);
+                Revalidate(new Target(field), DependsOnKey(field, changed.Field));
             }
-            if (!isList) continue;
-            var rows = GetArrayItems(field.Key);
-            foreach (var child in CellFields(field))
+            if (!IsList(field)) continue;
+            foreach (var child in Columns(field))
             {
                 if (child.Trigger == FormValidationTrigger.Submit) continue;
-                var dependent = DependsOnKey(child, changedKey);
-                if (!dependent && !hasCellErrors) continue;
-                for (var row = 0; row < rows.Count; row++)
+                var dependent = DependsOnKey(child, changed.Field);
+                var readsColumn = changed.Column is { } column && field.Key == changed.Field && child.DependsOnColumns is { } columns && columns.Contains(column, StringComparer.Ordinal);
+                if (!dependent && !readsColumn && _cellErrors.IsEmpty) continue;
+                foreach (var row in GetArrayItems(field.Key))
                 {
-                    var cell = new CellKey(field.Key, row, child.Key);
-                    if (_touchedCells.Contains(cell) && (dependent || _cellErrors.ContainsKey(cell)))
-                    {
-                        ValidateCell(field, child, row);
-                    }
+                    var cell = new Target(child, field, row);
+                    if (_touchedCells.Contains(cell.Key)) Revalidate(cell, dependent || (readsColumn && ReferenceEquals(row, changed.Row)));
                 }
             }
         }
+    }
+
+    private void Revalidate(Target target, bool dependent)
+    {
+        var hasError = target.List is null ? _validationErrors.ContainsKey(target.Node.Key) : _cellErrors.ContainsKey(target.Key);
+        if (!dependent && !hasError) return;
+        ValidateTarget(target);
+        // The result of its asynchronous rules was for the old value of the field or column it reads: check again.
+        if (dependent && target.Node.AsyncValidators is { Count: > 0 }) ScheduleAsyncValidation(target);
     }
 
     private static bool DependsOnKey(FieldNode field, string key) =>
         field.DependsOn is { Count: > 0 } deps && deps.Contains(key, StringComparer.Ordinal);
 
-    // The visible columns of every repeatable list in effect, by list key.
-    private Dictionary<string, HashSet<string>> ActiveCellColumns() =>
-        ActiveFields.Where(f => f.Kind is FormFieldKind.ArrayList or FormFieldKind.ArrayTable)
-            .GroupBy(f => f.Key, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.SelectMany(CellFields).Select(c => c.Key).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
-
-    private bool IsCellInEffect(Dictionary<string, HashSet<string>> columns, CellKey cell) =>
-        columns.TryGetValue(cell.Array, out var children) && children.Contains(cell.Child)
-        && cell.Row >= 0 && cell.Row < GetArrayItems(cell.Array).Count;
-
-    // The children of a repeatable list that are columns now: visible, stateful leaves.
-    private List<FieldNode> CellFields(FieldNode arrayField) =>
-        (arrayField.Fields ?? []).Where(c => ShouldRenderField(c) && !IsStateless(c.Kind) && !IsContainer(c.Kind)).ToList();
-
-    private void AfterListChanged(FieldNode arrayField, List<Dictionary<string, object?>> list)
-    {
-        if (arrayField.Trigger == FormValidationTrigger.Submit)
-        {
-            _validationErrors.TryRemove(arrayField.Key, out _);
-        }
-        else if (_touchedPaths.Contains(arrayField.Key))
-        {
-            ValidateField(arrayField);
-        }
-        arrayField.Watch?.Invoke(list, this);
-        RevalidateDependents(arrayField.Key);
-    }
-
-    private void RemoveCellState(string arrayKey)
-    {
-        _cellErrors.Keys.Where(c => c.Array == arrayKey).ToList().ForEach(c => _cellErrors.Remove(c));
-        _touchedCells.RemoveWhere(c => c.Array == arrayKey);
-        if (_customErrors.Count > 0)
-        {
-            foreach (var path in CustomCellErrors(arrayKey).Select(e => e.Path).ToList()) _customErrors.Remove(path);
-        }
-    }
-
-    // The errors your code set on the cells of a list, with the row and column their path names.
-    private IEnumerable<(string Path, int Row, string Column)> CustomCellErrors(string arrayKey)
-    {
-        foreach (var path in _customErrors.Keys)
-        {
-            if (path.Length > arrayKey.Length && path.StartsWith(arrayKey, StringComparison.Ordinal) && path[arrayKey.Length] == '['
-                && TryParseCellPath(path, out var list, out var row, out var column) && list == arrayKey)
-            {
-                yield return (path, row, column);
-            }
-        }
-    }
-
-    private void ShiftCellState(string arrayKey, int removedRow)
-    {
-        var errors = _cellErrors.Where(e => e.Key.Array == arrayKey).ToList();
-        var touched = _touchedCells.Where(c => c.Array == arrayKey).ToList();
-        var custom = CustomCellErrors(arrayKey).Select(e => (e.Row, e.Column, Error: _customErrors[e.Path])).ToList();
-        RemoveCellState(arrayKey);
-        foreach (var (row, column, error) in custom)
-        {
-            if (row != removedRow) _customErrors[CellPath(arrayKey, row > removedRow ? row - 1 : row, column)] = error;
-        }
-        foreach (var (cell, msg) in errors)
-        {
-            if (cell.Row != removedRow) _cellErrors[cell.Row > removedRow ? cell with { Row = cell.Row - 1 } : cell] = msg;
-        }
-        foreach (var cell in touched)
-        {
-            if (cell.Row != removedRow) _touchedCells.Add(cell.Row > removedRow ? cell with { Row = cell.Row - 1 } : cell);
-        }
-    }
-
     // The first failing check of a value against the rules of a field, or null. The result of an asynchronous rule counts once it is known for this value.
-    private string? CheckValue(FieldNode field, object? val, bool withAsync = true) =>
-        CheckValueSync(field, val) ?? (withAsync ? CachedAsyncError(field, val) : null);
+    private string? CheckValue(Target target, object? val) =>
+        CheckValueSync(target, val) ?? CachedAsyncError(target, val);
 
     // The rules of the field first, so their own messages win, then whether the control holds a value of the type of the member at all. The second check is not a
     // rule and does not depend on the validation mode: a form that is written to a model cannot write text that is not a value.
-    private string? CheckValueSync(FieldNode field, object? val) =>
-        CheckRules(field, val) ?? (field.ControlCheck is { } check && !IsEmptyValue(val) && check(val) is not null ? Messages.InvalidValue : null);
+    private string? CheckValueSync(Target target, object? val) =>
+        CheckRules(target.Node, val, ScopeOf(target)) ?? (target.Node.ControlCheck is { } check && !IsEmptyValue(val) && check(val) is not null ? Messages.InvalidValue : null);
 
-    private string? CheckRules(FieldNode field, object? val)
+    private string? CheckRules(FieldNode field, object? val, FormScope scope)
     {
         if (Schema.ValidateMode == FormValidationMode.None) return null;
         var isEmpty = IsEmptyValue(val);
 
         if (Schema.ValidateMode is FormValidationMode.All or FormValidationMode.RequiredOnly
-            && IsFieldRequired(field) && IsMissingValue(field, val))
+            && IsFieldRequired(field, scope) && IsMissingValue(field, val))
         {
             return field.RequiredMessage ?? Messages.Required;
         }
@@ -852,7 +625,7 @@ internal sealed partial class FormEngine : IDisposable
         {
             foreach (var rule in field.Validators)
             {
-                if (!rule.Validate(val, this))
+                if (!rule.Validate(val, scope))
                 {
                     return rule.LocalizedMessage?.Invoke(Messages) ?? rule.Message;
                 }
@@ -895,16 +668,14 @@ internal sealed partial class FormEngine : IDisposable
                 && field.Fields is { Count: > 0 } columns
                 && val is List<Dictionary<string, object?>> rows)
             {
-                // Hidden and omitted columns leave the rows, like hidden and omitted fields leave the output.
-                var dropped = columns
-                    .Where(c => c.OmitFromOutput || c.Condition?.Invoke(this) == false)
-                    .Select(c => c.Key)
-                    .ToHashSet(StringComparer.Ordinal);
-                if (dropped.Count > 0)
+                // Hidden and omitted cells leave the rows, like hidden and omitted fields leave the output. The conditions read the row of the form, not its copy.
+                var live = GetArrayItems(field.Key);
+                for (var i = 0; i < rows.Count; i++)
                 {
-                    foreach (var row in rows)
+                    var scope = new FormScope(this, field.Key, live[i]);
+                    foreach (var column in columns)
                     {
-                        foreach (var key in dropped) row.Remove(key);
+                        if (column.OmitFromOutput || column.Condition?.Invoke(scope) == false) rows[i].Remove(column.Key);
                     }
                 }
             }
@@ -1089,7 +860,7 @@ internal sealed partial class FormEngine : IDisposable
     {
         var result = new List<FormPageSectionState>();
         var dirtySet = DirtyPaths.ToHashSet(StringComparer.Ordinal);
-        var columns = ActiveCellColumns();
+        var cells = _cellErrors.IsEmpty ? null : new ActiveCells(this);
         foreach (var section in Schema.Sections.Where(IsSectionVisible))
         {
             var leaves = new List<FieldNode>();
@@ -1111,7 +882,7 @@ internal sealed partial class FormEngine : IDisposable
                     if (IsMissingValue(leaf, val)) missingCount++;
                 }
                 if (_validationErrors.ContainsKey(leaf.Key) || _customErrors.ContainsKey(leaf.Key)
-                    || _cellErrors.Keys.Any(c => c.Array == leaf.Key && IsCellInEffect(columns, c)))
+                    || (cells is not null && _cellErrors.Keys.Any(c => c.Field == leaf.Key && cells.Contains(c))))
                 {
                     hasError = true;
                 }

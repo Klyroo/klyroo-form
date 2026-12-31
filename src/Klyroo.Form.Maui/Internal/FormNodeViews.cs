@@ -63,7 +63,7 @@ internal sealed class FormNodeGrid
     }
 
     /// <summary>The nodes of a list that the form renders now.</summary>
-    public IEnumerable<FieldNode> InEffect(IEnumerable<FieldNode> nodes) => nodes.Where(_context.Engine.ShouldRenderField);
+    public IEnumerable<FieldNode> InEffect(IEnumerable<FieldNode> nodes) => nodes.Where(n => _context.Engine.ShouldRenderField(n));
 }
 
 /// <summary>A horizontal rule.</summary>

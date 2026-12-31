@@ -101,7 +101,7 @@ A date range also fails when its end is before its start, and a required one nee
 
 `s.ValidateMode` selects the checks: `All`, `RequiredOnly`, `ValidatorsOnly` or `None`. Only the fields in effect are checked (see the next section).
 
-Each cell of a repeatable list is validated with the rules of its column, row by row: `Validate()` checks every cell, and an edited cell follows the trigger of its column like a field does. Cell errors are keyed by a path such as `lines[0].sku`, read with `row.GetError(column)`, and count in `HasBlockingErrors`. Removing a row moves the errors of the following rows up.
+Each cell of a repeatable list is validated with the rules of its column, row by row: `Validate()` checks every cell, and an edited cell follows the trigger of its column like a field does. Cell errors are keyed by a path such as `lines[0].sku`, read with `row.GetError(column)`, and count in `HasBlockingErrors`. A row keeps its errors when others are added, removed or moved. The conditions and rules of a column receive the row, so a cell can be hidden, disabled or required in one row only.
 
 After `Set`, `ResetField` or a change of a repeatable list, the controller validates again the other touched fields that currently show an error, and the touched fields that list the changed field in `DependsOn`. That keeps cross-field rules (a confirmation, `Required(condition)`) from leaving stale errors or a wrong `HasBlockingErrors`. Untouched fields and fields with the `Submit` trigger are not validated this way.
 
@@ -109,7 +109,7 @@ After `Set`, `ResetField` or a change of a repeatable list, the controller valid
 
 Errors that your own code sets with `SetError`, such as a server response, are a separate set. They are always visible, they disappear on the next `Set` for that field, and when you mark one `blocking` it also makes `Validate()` and `SubmitAsync()` fail until it is cleared.
 
-`Validate()` and the rules in `Rule` are synchronous. A check that needs I/O, such as "is this username free", is a `RuleAsync` rule: it runs in the background once the field is touched and while it is edited (debounced, an older run cancelled by a newer one), `IsValidating(field)` reports it so the components can show a pending state, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. A rule does not run for an empty value or for one that already fails a synchronous rule, and it applies to fields, not to the cells of a repeatable list. `OnBeforeSubmit` and `OnBeforeNext` stay the place for checks that belong to the whole submission, combined with `SetError`, and `s.Validate((model, errors) => ...)` for checks on the whole model.
+`Validate()` and the rules in `Rule` are synchronous. A check that needs I/O, such as "is this username free", is a `RuleAsync` rule: it runs in the background once the field is touched and while it is edited (debounced, an older run cancelled by a newer one), `IsValidating(field)` reports it so the components can show a pending state, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. A rule does not run for an empty value or for one that already fails a synchronous rule, and on a column of a repeatable list it runs for each row, whose answer follows the row when it moves and is dropped when it is removed. `OnBeforeSubmit` and `OnBeforeNext` stay the place for checks that belong to the whole submission, combined with `SetError`, and `s.Validate((model, errors) => ...)` for checks on the whole model.
 
 ## Conditions and hidden fields
 

@@ -37,6 +37,12 @@ internal sealed class ControlBinding(
     // The name of the input when the form posts from static server rendering (kf[key], or kf-rows[list][row][column] in a cell), else null.
     public string? Name { get; init; }
 
+    // The row the control is in, for a cell.
+    public FormScope? Scope { get; init; }
+
+    // The options of a choice control, for its row when it is a cell.
+    public IReadOnlyList<FormOptionItem> Options() => Engine.GetFieldOptions(Field, Scope);
+
     public object? Current() => current();
 
     public void Set(object? value) => set(value);

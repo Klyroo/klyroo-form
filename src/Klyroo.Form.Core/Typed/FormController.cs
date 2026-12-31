@@ -259,7 +259,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     public IReadOnlyList<FormRow<TItem>> Rows<TItem>(FormListField<TModel, TItem> list)
     {
         ArgumentNullException.ThrowIfNull(list);
-        return Enumerable.Range(0, _engine.GetArrayItems(list.Key).Count).Select(i => new FormRow<TItem>(_engine, list.Key, i)).ToList();
+        return _engine.GetArrayItems(list.Key).Select(row => new FormRow<TItem>(_engine, list.Key, row)).ToList();
     }
 
     /// <summary>Appends a row to a repeatable list. Each cell starts from the default of its column, or from <paramref name="seed"/> when one is given.</summary>
@@ -276,7 +276,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         foreach (var column in list.Rows.Columns) _engine.SetArrayItemValue(list.Key, index, column.Key, column.ReadControl(seed));
     }
 
-    /// <summary>Removes a row from a repeatable list, moving the errors of the following rows up.</summary>
+    /// <summary>Removes a row from a repeatable list. The other rows keep their errors, and the asynchronous rules that run on the row are cancelled.</summary>
     /// <typeparam name="TItem">The type of a row.</typeparam>
     /// <param name="list">The list.</param>
     /// <param name="index">The zero-based index of the row.</param>
@@ -284,6 +284,17 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     {
         ArgumentNullException.ThrowIfNull(list);
         _engine.RemoveArrayItem(list.Key, index);
+    }
+
+    /// <summary>Moves a row of a repeatable list to another position. Its errors and the asynchronous rules that run on it go with it. It does nothing when an index is out of range.</summary>
+    /// <typeparam name="TItem">The type of a row.</typeparam>
+    /// <param name="list">The list.</param>
+    /// <param name="from">The zero-based index of the row.</param>
+    /// <param name="to">The zero-based index it takes.</param>
+    public void MoveRow<TItem>(FormListField<TModel, TItem> list, int from, int to)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        _engine.MoveArrayItem(list.Key, from, to);
     }
 
     /// <summary>Builds a new model from the values of the fields in effect. Fields that are hidden, or in a skipped step, keep the default of their member. The items of a repeatable list are new items: they are never the items of a model the form was loaded from, which this method does not change. Use <see cref="ApplyTo"/> to keep them.</summary>
@@ -352,6 +363,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         var state = Schema.State;
         var needsModel = save is not null || state.Validators.Count > 0 || state.BeforeSubmit is not null || state.OnSubmit is not null;
         FormWritePlan? plan = null;
+        IReadOnlyList<IReadOnlyList<Dictionary<string, object?>>> written = [];
         TModel? model = default;
         if (needsModel)
         {
@@ -359,6 +371,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
             if (target is not null)
             {
                 plan = Schema.PlanWrite(values, target).Apply();
+                written = plan.Lists.Select(l => (IReadOnlyList<Dictionary<string, object?>>)_engine.GetArrayItems(l.Key).ToList()).ToList();
                 model = target;
             }
             else
@@ -377,7 +390,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
                 if (state.OnSubmit is { } submit) await submit(model, this);
             }
             if (save is not null && !await save(model!, cancellationToken)) return Rollback(plan);
-            AdoptRows(plan);
+            AdoptRows(plan, written);
             return true;
         }
         catch
@@ -387,16 +400,14 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         }
     }
 
-    // After a write into a target, each row of a list stands for the item the target now holds at its position, so the next write goes into the same items (and
-    // keeps what a save step set on them, such as an identifier).
-    private void AdoptRows(FormWritePlan? plan)
+    // After a write into a target, each row that was written stands for the item the target now holds for it, so the next write goes into the same items (and
+    // keeps what a save step set on them, such as an identifier). The rows are the ones of the write: they may have been moved or removed since.
+    private static void AdoptRows(FormWritePlan? plan, IReadOnlyList<IReadOnlyList<Dictionary<string, object?>>> written)
     {
         if (plan is null) return;
-        foreach (var (key, items) in plan.Lists)
+        foreach (var ((_, items), rows) in plan.Lists.Zip(written))
         {
-            var rows = _engine.GetArrayItems(key);
-            if (rows.Count != items.Count) continue;
-            for (var i = 0; i < rows.Count; i++) RowOrigin.Set(rows[i], items[i]);
+            foreach (var (row, item) in rows.Zip(items)) RowOrigin.Set(row, item);
         }
     }
 

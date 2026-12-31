@@ -170,8 +170,8 @@ public sealed class BindingNumericExactnessTests
     {
         var schema = FormSchema.For<Numbers>(s =>
         {
-            s.Field(n => n.Short, f => f.Range<Numbers, short>(-5, 5));
-            s.Field(n => n.MaybeLong, f => f.Range<Numbers, long>(1, 9));
+            s.Field(n => n.Short, f => f.Range((short)-5, (short)5));
+            s.Field(n => n.MaybeLong, f => f.Range(1, 9));
         });
         var node = schema.Node("Short");
         Assert.Equal((-5d, 5d), (node.Min, node.Max));

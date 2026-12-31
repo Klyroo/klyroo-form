@@ -2,13 +2,24 @@ namespace Klyroo.Form;
 
 internal sealed partial class FormEngine
 {
-    internal bool HasPendingValidation => _pendingValidations.Count > 0;
+    internal bool HasPendingValidation => !_pendingValidations.IsEmpty;
 
-    internal bool IsValidating(string path) => _pendingValidations.ContainsKey(path);
+    // For the key of a field, or the path of a cell (lines[0].sku).
+    internal bool IsValidating(string path)
+    {
+        if (_pendingValidations.IsEmpty) return false;
+        if (_pendingValidations.ContainsKey(new NodeKey(path))) return true;
+        return TryParseCellPath(path, out var list, out var index, out var column) && TryGetRow(list, index, out var row)
+            && _pendingValidations.ContainsKey(new NodeKey(list, row, column));
+    }
 
-    // Raised when the asynchronous rules of a field start on a value, with a task that ends when they do: with the exception a rule threw, or null when they
+    internal bool IsCellValidating(string arrayKey, Dictionary<string, object?> row, string childKey) =>
+        !_pendingValidations.IsEmpty && _pendingValidations.ContainsKey(new NodeKey(arrayKey, row, childKey));
+
+    // Raised with the key of a field or the path of a cell when its asynchronous rules start on a value, with a task that ends when they do: with the exception a rule threw, or null when they
     // answered or were cancelled. Raised with no task when the field is left with no check of its value running (an edit to an empty value, a reset), so a
-    // listener can drop what it showed for the last one. Raised on the thread of the change.
+    // listener can drop what it showed for the last one. When the rows of a list change places, the checks of the cells that moved are raised again under
+    // their new path. Raised on the thread of the change.
     internal event Action<string, Task<Exception?>?>? AsyncCheckChanged;
 
     internal async Task<bool> ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default)
@@ -21,7 +32,7 @@ internal sealed partial class FormEngine
             // A value that changes while its rule runs leaves a result for the old value, which is not "no error". Check again, and if the
             // results keep going stale report failure rather than success for a value no rule has seen.
             if (attempt == 3) return false;
-            await Task.WhenAll(work.Select(item => CheckNowAsync(item.Field, item.Value, cancellationToken)));
+            await Task.WhenAll(work.Select(item => CheckNowAsync(item.Target, item.Value, cancellationToken)));
             valid = Validate(currentStepOnly);
         }
     }
@@ -31,10 +42,10 @@ internal sealed partial class FormEngine
     internal void StartAsyncChecks()
     {
         var started = false;
-        foreach (var (field, _) in FieldsNeedingAsyncValidation(currentStepOnly: false))
+        foreach (var (target, _) in FieldsNeedingAsyncValidation(currentStepOnly: false))
         {
-            ScheduleAsyncValidation(field);
-            if (_backgroundRuns.TryGetValue(field.Key, out var run))
+            ScheduleAsyncValidation(target);
+            if (_backgroundRuns.TryGetValue(target.Key, out var run))
             {
                 run.SkipDebounce.TrySetResult();
                 started = true;
@@ -45,9 +56,9 @@ internal sealed partial class FormEngine
 
     private bool HasAsyncWork(bool currentStepOnly) => FieldsNeedingAsyncValidation(currentStepOnly).Count > 0;
 
-    private List<(FieldNode Field, object? Value)> FieldsNeedingAsyncValidation(bool currentStepOnly)
+    private List<(Target Target, object? Value)> FieldsNeedingAsyncValidation(bool currentStepOnly)
     {
-        var result = new List<(FieldNode, object?)>();
+        var result = new List<(Target, object?)>();
         if (Schema.ValidateMode is not (FormValidationMode.All or FormValidationMode.ValidatorsOnly)) return result;
         IReadOnlyList<FieldNode> scope = ActiveFields;
         if (currentStepOnly && CurrentStep is not null)
@@ -58,43 +69,59 @@ internal sealed partial class FormEngine
         }
         foreach (var field in scope)
         {
-            if (field.AsyncValidators is not { Count: > 0 }) continue;
-            var value = GetValue(field.Key);
-            if (IsAsyncEligible(field, value) && CachedAsyncResult(field, value) is null)
+            AddIfNeeded(new Target(field));
+            if (!IsList(field) || !Columns(field).Any(c => c.AsyncValidators is { Count: > 0 })) continue;
+            foreach (var row in GetArrayItems(field.Key))
             {
-                result.Add((field, CloneValue(value)));
+                foreach (var cell in CellsOf(field, row)) AddIfNeeded(cell);
             }
         }
         return result;
+
+        void AddIfNeeded(Target target)
+        {
+            if (target.Node.AsyncValidators is not { Count: > 0 }) return;
+            var value = ValueOf(target);
+            if (IsAsyncEligible(target, value) && CachedAsyncResult(target, value) is null) result.Add((target, CloneValue(value)));
+        }
     }
 
     // An asynchronous rule runs for a value that is not empty and that passes the synchronous checks.
-    private bool IsAsyncEligible(FieldNode field, object? value) =>
-        field.AsyncValidators is { Count: > 0 }
+    private bool IsAsyncEligible(Target target, object? value) =>
+        target.Node.AsyncValidators is { Count: > 0 }
         && Schema.ValidateMode is FormValidationMode.All or FormValidationMode.ValidatorsOnly
         && !IsEmptyValue(value)
-        && CheckValueSync(field, value) is null;
+        && CheckValueSync(target, value) is null;
 
-    // A result holds for the value it was computed for and for the values the rules read through DependsOn at that time: a username free in one domain
+    // A result holds for the value it was computed for and for the values the rules read through DependsOn and DependsOnColumns at that time: a username free in one domain
     // may be taken in another.
-    private AsyncResult? CachedAsyncResult(FieldNode field, object? value) =>
-        _asyncResults.TryGetValue(field.Key, out var result) && ValuesEqual(result.Value, value) && DependenciesEqual(result.Dependencies, field)
+    private AsyncResult? CachedAsyncResult(Target target, object? value) =>
+        _asyncResults.TryGetValue(target.Key, out var result) && ValuesEqual(result.Value, value) && DependenciesEqual(result.Dependencies, target)
             ? result : null;
 
-    private string? CachedAsyncError(FieldNode field, object? value) =>
-        field.AsyncValidators is { Count: > 0 } ? CachedAsyncResult(field, value)?.Message : null;
+    private string? CachedAsyncError(Target target, object? value) =>
+        target.Node.AsyncValidators is { Count: > 0 } ? CachedAsyncResult(target, value)?.Message : null;
 
-    // The values of the fields the field depends on, in the order of DependsOn, or null when it depends on none.
-    private object?[]? DependencyValues(FieldNode field) =>
-        field.DependsOn is { Count: > 0 } keys ? keys.Select(k => CloneValue(GetValue(k))).ToArray() : null;
-
-    private bool DependenciesEqual(object?[]? seen, FieldNode field)
+    // The values the rules read beside their own: the fields of DependsOn, then the cells of the row of DependsOnColumns. Null when there is none.
+    private object?[]? DependencyValues(Target target)
     {
-        if (field.DependsOn is not { Count: > 0 } keys) return true;
-        if (seen is null || seen.Length != keys.Count) return false;
-        for (var i = 0; i < keys.Count; i++)
+        var values = Dependencies(target).Select(CloneValue).ToArray();
+        return values.Length == 0 ? null : values;
+    }
+
+    private IEnumerable<object?> Dependencies(Target target)
+    {
+        foreach (var key in target.Node.DependsOn ?? []) yield return GetValue(key);
+        if (target.Row is null) yield break;
+        foreach (var column in target.Node.DependsOnColumns ?? []) yield return target.Row.GetValueOrDefault(column);
+    }
+
+    private bool DependenciesEqual(object?[]? seen, Target target)
+    {
+        var index = 0;
+        foreach (var value in Dependencies(target))
         {
-            if (!ValuesEqual(seen[i], GetValue(keys[i]))) return false;
+            if (seen is null || index >= seen.Length || !ValuesEqual(seen[index++], value)) return false;
         }
         return true;
     }
@@ -106,34 +133,36 @@ internal sealed partial class FormEngine
         public string? Message { get; } = message;
     }
 
-    private static async ValueTask<string?> RunRulesAsync(FieldNode field, FormEngine form, object? value, CancellationToken cancellationToken)
+    private async ValueTask<string?> RunRulesAsync(Target target, object? value, CancellationToken cancellationToken)
     {
-        foreach (var rule in field.AsyncValidators ?? [])
+        foreach (var rule in target.Node.AsyncValidators ?? [])
         {
-            var message = await rule.Validate(value, form, cancellationToken);
+            var message = await rule.Validate(value, ScopeOf(target), cancellationToken);
             if (!string.IsNullOrEmpty(message)) return message;
         }
         return null;
     }
 
-    private void StoreAsyncResult(FieldNode field, object? value, object?[]? dependencies, string? message)
+    private void StoreAsyncResult(Target target, object? value, object?[]? dependencies, string? message)
     {
-        _asyncResults[field.Key] = new AsyncResult(value, dependencies, message);
-        if (ActiveFields.Contains(field)) ValidateFieldCore(field);
+        // The row left the list while the rule ran: nobody asks for its answer any more.
+        if (target.Row is not null && IndexOfRow(target.List!.Key, target.Row) < 0) return;
+        _asyncResults[target.Key] = new AsyncResult(value, dependencies, message);
+        if (IsInEffect(target)) ValidateTargetCore(target);
     }
 
     // Submission needs the result for this value: take it from the background run that has it (cutting its debounce short, so the service is not called
     // twice for one value and submission does not wait for the debounce), otherwise run the rules now.
-    private async Task CheckNowAsync(FieldNode field, object? value, CancellationToken cancellationToken)
+    private async Task CheckNowAsync(Target target, object? value, CancellationToken cancellationToken)
     {
-        if (_backgroundRuns.TryGetValue(field.Key, out var background) && ValuesEqual(background.Value, value)
-            && DependenciesEqual(background.Dependencies, field))
+        if (_backgroundRuns.TryGetValue(target.Key, out var background) && ValuesEqual(background.Value, value)
+            && DependenciesEqual(background.Dependencies, target))
         {
             background.SkipDebounce.TrySetResult();
             await background.Done.WaitAsync(cancellationToken);
-            if (CachedAsyncResult(field, value) is not null) return;
+            if (CachedAsyncResult(target, value) is not null) return;
         }
-        await RunNowAsync(field, value, cancellationToken);
+        await RunNowAsync(target, value, cancellationToken);
     }
 
     private sealed class BackgroundRun(object? value, object?[]? dependencies, CancellationTokenSource cts)
@@ -149,24 +178,24 @@ internal sealed partial class FormEngine
     }
 
     // Runs the rules of a field now, for submission, and records the result for the value they saw.
-    private async Task RunNowAsync(FieldNode field, object? value, CancellationToken cancellationToken)
+    private async Task RunNowAsync(Target target, object? value, CancellationToken cancellationToken)
     {
-        CancelPendingValidation(field.Key);
+        CancelPendingValidation(target.Key);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _pendingValidations[field.Key] = cts;
+        _pendingValidations[target.Key] = cts;
         TaskCompletionSource<Exception?>? outcome = null;
-        if (AsyncCheckChanged is { } listener)
+        if (AsyncCheckChanged is not null)
         {
             outcome = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            listener(field.Key, outcome.Task);
+            AnnounceCheck(target.Key, outcome.Task);
         }
         Changed?.Invoke();
-        var dependencies = DependencyValues(field);
+        var dependencies = DependencyValues(target);
         try
         {
-            var message = await RunRulesAsync(field, this, value, cts.Token);
+            var message = await RunRulesAsync(target, value, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            StoreAsyncResult(field, value, dependencies, message);
+            StoreAsyncResult(target, value, dependencies, message);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -183,7 +212,7 @@ internal sealed partial class FormEngine
         {
             outcome?.TrySetResult(null);
             // A replacement may already be validating the same field.
-            _pendingValidations.TryRemove(new KeyValuePair<string, CancellationTokenSource>(field.Key, cts));
+            _pendingValidations.TryRemove(new KeyValuePair<NodeKey, CancellationTokenSource>(target.Key, cts));
             Changed?.Invoke();
         }
     }
@@ -192,47 +221,47 @@ internal sealed partial class FormEngine
     // progress already checks this value (leaving a field after typing in it must not call the service a second time for the same text).
     // The new run is registered before the old one is cancelled: cancelling runs the continuations of whoever awaited the old run, inline, and one of
     // them (ValidateAsync) must find the new run and wait for it instead of starting a second run for the same value.
-    private void ScheduleAsyncValidation(FieldNode field)
+    private void ScheduleAsyncValidation(Target target)
     {
-        if (!_disposed && _backgroundRuns.TryGetValue(field.Key, out var running)
-            && _pendingValidations.TryGetValue(field.Key, out var pending) && ReferenceEquals(pending, running.Cts)
-            && ValuesEqual(running.Value, GetValue(field.Key)) && DependenciesEqual(running.Dependencies, field))
+        if (!_disposed && _backgroundRuns.TryGetValue(target.Key, out var running)
+            && _pendingValidations.TryGetValue(target.Key, out var pending) && ReferenceEquals(pending, running.Cts)
+            && ValuesEqual(running.Value, ValueOf(target)) && DependenciesEqual(running.Dependencies, target))
         {
             return;
         }
-        _pendingValidations.TryRemove(field.Key, out var previous);
+        _pendingValidations.TryRemove(target.Key, out var previous);
         CancellationTokenSource? cts = null;
         BackgroundRun? run = null;
         object? value = null;
         if (!_disposed)
         {
-            value = CloneValue(GetValue(field.Key));
-            if (ActiveFields.Contains(field) && IsAsyncEligible(field, value) && CachedAsyncResult(field, value) is null)
+            value = CloneValue(ValueOf(target));
+            if (IsInEffect(target) && IsAsyncEligible(target, value) && CachedAsyncResult(target, value) is null)
             {
                 cts = new CancellationTokenSource();
-                run = new BackgroundRun(value, DependencyValues(field), cts);
-                _pendingValidations[field.Key] = cts;
-                _backgroundRuns[field.Key] = run;
+                run = new BackgroundRun(value, DependencyValues(target), cts);
+                _pendingValidations[target.Key] = cts;
+                _backgroundRuns[target.Key] = run;
             }
         }
         CancelRun(previous);
         if (cts is not null && run is not null)
         {
-            _ = RunInBackgroundAsync(field, value, cts, run);
-            AsyncCheckChanged?.Invoke(field.Key, run.Outcome.Task);
+            _ = RunInBackgroundAsync(target, value, cts, run);
+            AnnounceCheck(target.Key, run.Outcome.Task);
         }
         else
         {
-            AsyncCheckChanged?.Invoke(field.Key, null);
+            AnnounceCheck(target.Key, null);
         }
     }
 
-    private async Task RunInBackgroundAsync(FieldNode field, object? value, CancellationTokenSource cts, BackgroundRun run)
+    private async Task RunInBackgroundAsync(Target target, object? value, CancellationTokenSource cts, BackgroundRun run)
     {
         var finished = false;
         try
         {
-            var debounce = field.AsyncValidators!.Max(r => r.Debounce);
+            var debounce = target.Node.AsyncValidators!.Max(r => r.Debounce);
             if (debounce > TimeSpan.Zero)
             {
                 using var delay = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
@@ -240,9 +269,9 @@ internal sealed partial class FormEngine
                 await delay.CancelAsync();
                 cts.Token.ThrowIfCancellationRequested();
             }
-            var message = await RunRulesAsync(field, this, value, cts.Token);
+            var message = await RunRulesAsync(target, value, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            StoreAsyncResult(field, value, run.Dependencies, message);
+            StoreAsyncResult(target, value, run.Dependencies, message);
             finished = true;
         }
         catch (OperationCanceledException)
@@ -257,8 +286,8 @@ internal sealed partial class FormEngine
         finally
         {
             run.Outcome.TrySetResult(null);
-            var current = _pendingValidations.TryRemove(new KeyValuePair<string, CancellationTokenSource>(field.Key, cts));
-            _backgroundRuns.TryRemove(new KeyValuePair<string, BackgroundRun>(field.Key, run));
+            var current = _pendingValidations.TryRemove(new KeyValuePair<NodeKey, CancellationTokenSource>(target.Key, cts));
+            _backgroundRuns.TryRemove(new KeyValuePair<NodeKey, BackgroundRun>(target.Key, run));
             cts.Dispose();
             run.DoneSource.TrySetResult();
             if (current || finished) Changed?.Invoke();
@@ -272,13 +301,81 @@ internal sealed partial class FormEngine
         catch (ObjectDisposedException) when (source is not null) { }
     }
 
-    private void CancelPendingValidation(string key)
+    private void CancelPendingValidation(NodeKey key)
     {
         if (_pendingValidations.TryRemove(key, out var cts))
         {
             CancelRun(cts);
         }
-        AsyncCheckChanged?.Invoke(key, null);
+        AnnounceCheck(key, null);
+    }
+
+    // Drops the checks and the results of the rows a list no longer has: a run in progress is cancelled, and its answer goes nowhere. The rows must have
+    // left the list before, because cancelling runs the continuations of whoever awaits the run, inline.
+    private void PruneCellChecks(string arrayKey)
+    {
+        if (_pendingValidations.IsEmpty && _asyncResults.IsEmpty) return;
+        foreach (var key in _asyncResults.Keys.Where(IsGone).ToList()) _asyncResults.TryRemove(key, out _);
+        foreach (var key in _pendingValidations.Keys.Where(IsGone).ToList()) CancelPendingValidation(key);
+
+        bool IsGone(NodeKey key) => key.Field == arrayKey && key.Row is not null && IndexOfRow(arrayKey, key.Row) < 0;
+    }
+
+    // The last check of each cell a listener was told of, and the path it was told under: a path names a position, which changes under a running check.
+    private readonly Dictionary<NodeKey, (string Path, Task<Exception?> Outcome)> _announcedChecks = [];
+
+    private void AnnounceCheck(NodeKey key, Task<Exception?>? outcome)
+    {
+        if (AsyncCheckChanged is not { } listener) return;
+        if (key.Row is null)
+        {
+            listener(key.Field, outcome);
+            return;
+        }
+        if (IndexOfRow(key.Field, key.Row) is not (>= 0 and var index)) return;
+        var path = CellPath(key.Field, index, key.Column!);
+        lock (_announcedChecks)
+        {
+            if (outcome is null) _announcedChecks.Remove(key);
+            else _announcedChecks[key] = (path, outcome);
+        }
+        listener(path, outcome);
+    }
+
+    // Before a row leaves its list: its path still names it.
+    private void ForgetAnnouncedChecks(Dictionary<string, object?> row)
+    {
+        foreach (var key in AnnouncedChecks(k => ReferenceEquals(k.Row, row))) AnnounceCheck(key, null);
+    }
+
+    private List<NodeKey> AnnouncedChecks(Func<NodeKey, bool> which)
+    {
+        lock (_announcedChecks) return _announcedChecks.Keys.Where(which).ToList();
+    }
+
+    // After the rows of a list changed places: a listener is told that the old path of a moved cell has no check running, then of the check under the new one.
+    private void ReannounceCellChecks(string arrayKey)
+    {
+        if (AsyncCheckChanged is not { } listener) return;
+        var moved = new List<(string From, string To, Task<Exception?> Outcome)>();
+        lock (_announcedChecks)
+        {
+            foreach (var (key, (path, outcome)) in _announcedChecks.Where(c => c.Key.Field == arrayKey).ToList())
+            {
+                var index = IndexOfRow(arrayKey, key.Row!);
+                var current = index < 0 ? null : CellPath(arrayKey, index, key.Column!);
+                if (current == path) continue;
+                if (current is null)
+                {
+                    _announcedChecks.Remove(key);
+                    continue;
+                }
+                _announcedChecks[key] = (current, outcome);
+                moved.Add((path, current, outcome));
+            }
+        }
+        foreach (var (from, _, _) in moved) listener(from, Task.FromResult<Exception?>(null));
+        foreach (var (_, to, outcome) in moved) listener(to, outcome);
     }
 
     private bool _disposed;
@@ -300,5 +397,6 @@ internal sealed partial class FormEngine
         {
             if (field.AsyncValidators is { Count: > 0 }) AsyncCheckChanged.Invoke(field.Key, null);
         }
+        foreach (var cell in AnnouncedChecks(_ => true)) AnnounceCheck(cell, null);
     }
 }

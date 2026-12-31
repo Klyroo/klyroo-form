@@ -2,7 +2,7 @@ namespace Klyroo.Form.Maui;
 
 /// <summary>
 /// A field with the control of its kind: the label with its required mark, the hint, the description, the control, the pending check, the way to create an option, why the field is disabled, the
-/// help and the error. A cell of a repeatable list is a smaller field with a label and an error only.
+/// help and the error. A cell of a repeatable list is a smaller field, without the way to create an option and the reset button.
 /// </summary>
 internal sealed class FormFieldView : FormNodeView
 {
@@ -32,36 +32,36 @@ internal sealed class FormFieldView : FormNodeView
 
         _field = new KlyFormField { Content = _control.Root };
         if (IsCell) _field.Size = KlySize.Sm;
-        else
-        {
-            _field.Hint = node.Hint;
-            _field.Description = node.Description;
-            _field.Help = node.Help;
-        }
+        _field.Hint = node.Hint;
+        _field.Description = node.Description;
+        _field.Help = node.Help;
         _field.AutomationId = _slot.Id + "-field";
         _root.Add(_field);
 
-        if (!IsCell)
+        if (!IsCell || node.AsyncValidators is { Count: > 0 })
         {
             _pending.IsVisible = node.AsyncValidators is { Count: > 0 };
             _pending.Add(_spinner);
             _pending.Add(_pendingText);
             _root.Add(_pending);
+        }
 
-            if (node.OnCreateOption is not null && node.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete)
-            {
-                _createInput = new KlyInput { ReturnType = ReturnType.Done };
-                _createButton = new KlyButton { Variant = KlyButtonVariant.Soft, Color = KlyColor.Neutral, VerticalOptions = LayoutOptions.Center };
-                _create = new Grid { ColumnSpacing = 6, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
-                _create.Add(_createInput, 0);
-                _create.Add(_createButton, 1);
-                _createInput.TextChanged += (_, _) => UpdateCreate();
-                _createInput.Completed += (_, _) => CreateOption();
-                _createButton.Clicked += (_, _) => CreateOption();
-                _root.Add(_create);
-            }
+        if (!IsCell && node.OnCreateOption is not null && node.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete)
+        {
+            _createInput = new KlyInput { ReturnType = ReturnType.Done };
+            _createButton = new KlyButton { Variant = KlyButtonVariant.Soft, Color = KlyColor.Neutral, VerticalOptions = LayoutOptions.Center };
+            _create = new Grid { ColumnSpacing = 6, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+            _create.Add(_createInput, 0);
+            _create.Add(_createButton, 1);
+            _createInput.TextChanged += (_, _) => UpdateCreate();
+            _createInput.Completed += (_, _) => CreateOption();
+            _createButton.Clicked += (_, _) => CreateOption();
+            _root.Add(_create);
+        }
 
-            _root.Add(_disabledReason);
+        if (!IsCell || !string.IsNullOrEmpty(node.DisabledReason)) _root.Add(_disabledReason);
+        if (!IsCell)
+        {
             _reset.Clicked += (_, _) => Context.Engine.ResetField(Node.Key);
             _root.Add(_reset);
         }
@@ -105,7 +105,6 @@ internal sealed class FormFieldView : FormNodeView
         _field.Label = showLabel ? Node.Label : null;
         _field.Required = showLabel && required;
         _field.Error = error;
-        if (IsCell) return;
 
         var validating = _slot.Validating;
         _pending.Opacity = validating ? 1 : 0;
@@ -116,8 +115,10 @@ internal sealed class FormFieldView : FormNodeView
         SemanticProperties.SetDescription(_pending, validating ? texts.Checking : null);
 
         var disabled = _slot.Disabled;
-        _disabledReason.IsVisible = disabled && !string.IsNullOrEmpty(Node.DisabledReason);
+        // The list says why it is disabled itself: its cells only say why they are.
+        _disabledReason.IsVisible = disabled && !string.IsNullOrEmpty(Node.DisabledReason) && !_slot.DisabledByList;
         _disabledReason.Text = _disabledReason.IsVisible ? "🔒 " + Node.DisabledReason : null;
+        if (IsCell) return;
 
         _reset.Text = texts.Reset;
         _reset.IsVisible = Node.DirtyCheck && Context.Engine.IsFieldDirty(Node.Key);
@@ -174,8 +175,6 @@ internal sealed class FormArrayView : FormNodeView
     private readonly Label _help = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly Label _error = FormUi.NewLabel(12, KlyMauiTheme.Resolve(KlyColor.Error).Text, FontAttributes.Bold);
     private readonly List<RowView> _items = [];
-    private IReadOnlyList<FieldNode> _cells = [];
-    private int _count = -1;
 
     public FormArrayView(FormContext context, FieldNode node)
         : base(context, node)
@@ -211,7 +210,7 @@ internal sealed class FormArrayView : FormNodeView
     public Label ErrorLabel => _error;
 
     /// <summary>The row views, for the tests.</summary>
-    public IReadOnlyList<(Grid Row, IReadOnlyList<FormFieldView> Cells, FormIconButton Remove)> Rows => ((Grid, IReadOnlyList<FormFieldView>, FormIconButton)[])[.. _items.Select(i => ((Grid)i.Layout, (IReadOnlyList<FormFieldView>)i.Cells, i.Remove))];
+    public IReadOnlyList<(Grid Row, IReadOnlyList<FormFieldView> Cells, FormIconButton Remove)> Rows => ((Grid, IReadOnlyList<FormFieldView>, FormIconButton)[])[.. _items.Select(i => (i.Layout, i.Shown, i.Remove))];
 
     public override void Refresh()
     {
@@ -237,70 +236,95 @@ internal sealed class FormArrayView : FormNodeView
         _disabledReason.Text = _disabledReason.IsVisible ? "🔒 " + field.DisabledReason : null;
         FormUi.Show(_error, error);
 
-        var cells = (field.Fields ?? []).Where(c => c.Kind != FormFieldKind.Hidden && engine.ShouldRenderField(c) && !FormEngine.IsStateless(c.Kind) && !FormEngine.IsContainer(c.Kind)).ToList();
-        if (items.Count != _count || !cells.SequenceEqual(_cells)) Rebuild(items.Count, cells, disabled);
+        PlaceRows(items);
         foreach (var row in _items)
         {
+            // The conditions of the columns are asked for each row.
+            var scope = new FormScope(engine, field.Key, row.Cells);
+            var visible = FormEngine.Columns(field).Where(c => c.Kind != FormFieldKind.Hidden && engine.ShouldRenderField(c, scope)).ToList();
+            row.Show(visible.Select(c => row.Views.TryGetValue(c, out var view) ? view : row.Views[c] = NewCell(c, scope, row.Index)).ToList());
             row.Remove.SetDescription(texts.RemoveItem(row.Index + 1));
             row.Remove.IsEnabled = !disabled;
-            foreach (var cell in row.Cells) cell.Refresh();
+            foreach (var cell in row.Shown) cell.Refresh();
         }
     }
 
-    private void Rebuild(int count, IReadOnlyList<FieldNode> cells, bool disabled)
+    // Makes the row views follow the rows. A row that keeps its position keeps its view, with the focus and the text in it; the ids of the controls name
+    // the position, so a row that moved gets a new one.
+    private void PlaceRows(IReadOnlyList<Dictionary<string, object?>> items)
     {
-        _count = count;
-        _cells = cells;
-        _items.Clear();
-        _rows.Children.Clear();
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (i < _items.Count && ReferenceEquals(_items[i].Cells, items[i])) continue;
+            var view = NewRow(items[i], i);
+            if (i < _items.Count)
+            {
+                _items[i] = view;
+                _rows.Children[i] = view.Frame;
+            }
+            else
+            {
+                _items.Add(view);
+                _rows.Add(view.Frame);
+            }
+        }
+        while (_items.Count > items.Count)
+        {
+            _items.RemoveAt(_items.Count - 1);
+            _rows.Children.RemoveAt(_rows.Children.Count - 1);
+        }
+    }
+
+    private RowView NewRow(Dictionary<string, object?> cells, int index)
+    {
+        var grid = new FormGrid(Context.Columns, Context.CompactWidth, spacing: 8);
+        var remove = new FormIconButton(KlyIconNames.Close, FormTexts.Current.RemoveItem(index + 1), KlyMauiTheme.Resolve(KlyColor.Error).Text) { VerticalOptions = LayoutOptions.Start };
+        remove.Clicked += (_, _) => Context.Engine.RemoveArrayItem(Node.Key, Context.Engine.IndexOfRow(Node.Key, cells));
+        var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(8), ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        row.Add(grid, 0);
+        row.Add(remove, 1);
+        var frame = new Border { StrokeThickness = 1, Content = row };
+        frame.SetRadius(KlyMauiTheme.RadiusOf(1));
+        frame.SetStroke(KlyMauiTheme.Border);
+        return new RowView(cells, index, frame, row, grid, remove);
+    }
+
+    // The writes find the row by its object, so an event that arrives after the rows changed places reaches the right one.
+    private FormFieldView NewCell(FieldNode child, FormScope scope, int index)
+    {
         var engine = Context.Engine;
         var field = Node;
-        for (var i = 0; i < count; i++)
+        var cells = scope.Cells!;
+        return new FormFieldView(Context, child, new FormSlot(
+            engine,
+            child,
+            FormUi.Id(engine, $"{field.Key}-{index}-{child.Key}"),
+            isCell: true,
+            value: () => cells.GetValueOrDefault(child.Key),
+            set: v => engine.SetArrayItemValue(field.Key, engine.IndexOfRow(field.Key, cells), child.Key, v),
+            commit: v => engine.SetArrayItemValue(field.Key, engine.IndexOfRow(field.Key, cells), child.Key, v, markTouched: true),
+            blur: () => engine.MarkArrayItemTouched(field.Key, engine.IndexOfRow(field.Key, cells), child.Key),
+            error: () => engine.GetArrayItemError(field.Key, engine.IndexOfRow(field.Key, cells), child.Key),
+            disabled: () => engine.IsFieldDisabled(field) || engine.IsFieldDisabled(child, scope),
+            required: () => engine.IsFieldRequired(child, scope),
+            validating: () => engine.IsCellValidating(field.Key, cells, child.Key))
         {
-            var index = i;
-            var grid = new FormGrid(Context.Columns, Context.CompactWidth, spacing: 8);
-            var views = new List<FormFieldView>();
-            var placed = new List<(View, int)>();
-            foreach (var child in cells)
-            {
-                var cellId = FormUi.Id(engine, $"{field.Key}-{index}-{child.Key}");
-                var slot = new FormSlot(
-                    engine,
-                    child,
-                    cellId,
-                    isCell: true,
-                    value: () => CellValue(engine, field.Key, index, child.Key),
-                    set: v => engine.SetArrayItemValue(field.Key, index, child.Key, v),
-                    commit: v => engine.SetArrayItemValue(field.Key, index, child.Key, v, markTouched: true),
-                    blur: () => engine.MarkArrayItemTouched(field.Key, index, child.Key),
-                    error: () => engine.GetArrayItemError(field.Key, index, child.Key),
-                    disabled: () => engine.IsFieldDisabled(field) || engine.IsFieldDisabled(child),
-                    required: () => engine.IsFieldRequired(child),
-                    validating: () => false);
-                var cell = new FormFieldView(Context, child, slot);
-                views.Add(cell);
-                placed.Add((cell, child.Span));
-            }
-            grid.SetItems(placed);
+            Scope = scope,
+            List = field,
+        });
+    }
 
-            var remove = new FormIconButton(KlyIconNames.Close, FormTexts.Current.RemoveItem(index + 1), KlyMauiTheme.Resolve(KlyColor.Error).Text) { VerticalOptions = LayoutOptions.Start };
-            remove.Clicked += (_, _) => engine.RemoveArrayItem(field.Key, index);
-            var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(8), ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
-            row.Add(grid, 0);
-            row.Add(remove, 1);
-            var frame = new Border { StrokeThickness = 1, Content = row };
-            frame.SetRadius(KlyMauiTheme.RadiusOf(1));
-            frame.SetStroke(KlyMauiTheme.Border);
-            _rows.Add(frame);
-            _items.Add(new RowView(index, row, views, remove));
+    private sealed record RowView(Dictionary<string, object?> Cells, int Index, Border Frame, Grid Layout, FormGrid Grid, FormIconButton Remove)
+    {
+        // The view of every column shown so far: a cell that is hidden and comes back finds its control again.
+        public Dictionary<FieldNode, FormFieldView> Views { get; } = [];
+
+        public IReadOnlyList<FormFieldView> Shown { get; private set; } = [];
+
+        public void Show(IReadOnlyList<FormFieldView> views)
+        {
+            Shown = views;
+            Grid.SetItems([.. views.Select(v => ((View)v, v.Node.Span))]);
         }
     }
-
-    private static object? CellValue(FormEngine engine, string arrayKey, int index, string childKey)
-    {
-        var rows = engine.GetArrayItems(arrayKey);
-        return index < rows.Count ? rows[index].GetValueOrDefault(childKey) : null;
-    }
-
-    private sealed record RowView(int Index, Layout Layout, List<FormFieldView> Cells, FormIconButton Remove);
 }

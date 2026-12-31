@@ -6,26 +6,32 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-### Fixed
-
-- A static post no longer writes a one-time code back into its input. List, tab and button actions round-trip keys containing pipes and literal percent escapes.
-- Parallel validation completions use concurrent result storage. Finishing an older check cannot unregister its replacement.
-
 ### Added
 
 - A versioning policy, [Versioning and migration](https://github.com/Klyroo/klyroo-stack/blob/main/docs/versioning.md): what the version number promises from `1.0.0`, how an API is removed, and what to change when you upgrade.
 - Guides for cards, tabs, notes and buttons, parts of a form shared between schemas, a check on the model as a whole, common settings for fields, and a form whose type you do not know.
 - Packing compares the public API with the last release on NuGet and fails when a member is gone or changed.
 - `FormController<TModel>.GetErrorEntries()`, like the one of `DynamicFormController`, and `GetErrorEntries`, `IsSubmitting`, `IsFirstStep` and `IsLastStep` on `IFormRuntime`: code that drives a form without knowing its model can say why it was not submitted. The new members of the interface have a default, so an implementation of yours still compiles.
+- Conditions and rules per row in a repeatable list. `row.Field(...)` gives a `FormCellBuilder<TModel, TItem, TValue>`, whose `VisibleWhen`, `DisabledWhen`, `Required`, `Options`, `Rule`, `RuleAsync` and `OnChange` receive the row (`FormRow<TItem>`) and the controller, and `DependsOnColumns` names the columns a rule reads. A cell hidden in one row is skipped by validation and left out of the write of that item only. The asynchronous rules of a column run for each row, in a runtime form too, and their answer follows the row object: removing or moving rows never gives it to another row. See [Make a cell depend on its row](docs/guides.md#make-a-cell-depend-on-its-row).
+- `FormFieldBuilderBase<TModel, TValue, TBuilder>`, the settings a field and a column have in common: an extension method written on it works on both.
+- `FormController<TModel>.MoveRow` and `DynamicFormController.MoveArrayItem` move a row with its errors and its running checks.
+- The cells of a repeatable list show the hint, the description, the help, the reason why they are disabled and the check in progress, in Blazor and in MAUI.
 - `examples/HeadlessFormExample` is a complete scenario: conditional fields, a repeatable list, an error from the server and a submit, without a page. CI publishes it with NativeAOT, with the whole library, and runs it, and the getting started guide points to it.
 
 ### Changed
 
+- **Breaking:** the conditions and rules of a column receive the row before the controller: `VisibleWhen(form => ...)` becomes `VisibleWhen((row, form) => ...)`, `Rule((value, form) => ..., message)` becomes `Rule((value, row, form) => ..., message)`, and `RuleAsync((value, form, ct) => ...)` becomes `RuleAsync((value, row, form, ct) => ...)`. A method that takes the builder of a column takes a `FormCellBuilder` instead of a `FormFieldBuilder`.
+- **Breaking:** the settings written as extension methods (`Range`, `Options`, `MaxLength`, `AsTextarea` and the others) have a type parameter for the builder. A call that lets the compiler infer them does not change; `f.Range<Numbers, short>(-5, 5)` becomes `f.Range((short)-5, (short)5)`.
+- **Breaking:** a `FormRow<TItem>` stands for its row and not for a position. `Index` follows the row and is -1 once it was removed; a handle kept after a removal no longer reads the row that took its place.
 - `Klyroo.Form.Maui` declares Mac Catalyst 17 as its minimum instead of 15: the current .NET tools refuse to build an app for an older one. iOS stays at 15.
 
 ### Fixed
 
 - A form that uses `Rule` publishes with NativeAOT without a trim warning (`IL2091`), and so does every other setting that receives the controller. `FormController<TModel>` and `FormSchema<TModel>` no longer carry a trimming annotation on `TModel`: a generic method of yours that names them needs none.
+- A static post no longer writes a one-time code back into its input. List, tab and button actions round-trip keys containing pipes and literal percent escapes.
+- Parallel validation completions use concurrent result storage. Finishing an older check cannot unregister its replacement.
+- `[Compare]` on a column of a repeatable list compares the two cells of the row. It read a field of the form with the name of the other member.
+- A post from static server rendering checks a choice in a row against the options of that row, whatever the order of the inputs.
 
 ## [0.1.0-preview.4]
 

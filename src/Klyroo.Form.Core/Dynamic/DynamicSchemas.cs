@@ -16,7 +16,7 @@ public sealed record DynamicValidatorRule(
 /// <summary>
 /// An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field
 /// (and again, debounced, as they edit it), a newer run cancels an older one, and <see cref="DynamicFormController.SubmitAsync()"/> and <see cref="DynamicFormController.NextStepAsync"/>
-/// wait for it. It does not run for an empty value or for a value that already fails a synchronous rule, and it applies to fields, not to the cells of a repeatable list.
+/// wait for it. It does not run for an empty value or for a value that already fails a synchronous rule. On a column of a repeatable list it runs for each row, with the value of the cell.
 /// </summary>
 /// <param name="Key">Identifier of the rule.</param>
 /// <param name="Validate">Receives the current field value, the controller and a token that is cancelled when the value changes or a newer run starts. Returns the error message, or <c>null</c> when the value is valid. An exception it throws in a background run is swallowed and the value stays unchecked until submission, where the exception propagates to the caller.</param>

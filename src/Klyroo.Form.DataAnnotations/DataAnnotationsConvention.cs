@@ -43,7 +43,7 @@ internal static class DataAnnotationsConvention
         if (attributes.OfType<DataTypeAttribute>().FirstOrDefault() is { } dataType) ApplyDataType(member, dataType.DataType, settings);
 
         var rules = new List<ValidatorRule>();
-        var target = new Target(member, settings, name, rules, members, options);
+        var target = new Target(member, settings, name, rules, members, options, context.IsColumn);
         foreach (var attribute in attributes.OfType<ValidationAttribute>())
         {
             Map(target, attribute);
@@ -77,8 +77,10 @@ internal static class DataAnnotationsConvention
 
     // What a mapping needs to know about the field it adds to.
     private sealed class Target(FormMemberInfo member, FieldSettings settings, string name, List<ValidatorRule> rules, Func<string, FormMemberInfo?> members,
-        DataAnnotationsOptions options)
+        DataAnnotationsOptions options, bool isColumn)
     {
+        public bool IsColumn { get; } = isColumn;
+
         public FormMemberInfo Member { get; } = member;
 
         public FieldSettings Settings { get; } = settings;
@@ -132,10 +134,12 @@ internal static class DataAnnotationsConvention
         else if (attribute is CompareAttribute compare && type == typeof(CompareAttribute))
         {
             var other = member.SiblingKey(compare.OtherProperty);
-            settings.DependsOn = [.. settings.DependsOn ?? [], other];
-            rules.Add(new ValidatorRule("compare", attribute.FormatErrorMessage(display), (raw, form) => options.ValidateEmptyText
-                ? Equals(FormModelRaw.ToMember(raw, member, target.NullableReference()), OtherValue(form.GetValue(other), members(other)))
-                : SameText(raw, form.GetValue(other)))
+            // The other member of a column is the cell beside it.
+            if (target.IsColumn) settings.DependsOnColumns = [.. settings.DependsOnColumns ?? [], other];
+            else settings.DependsOn = [.. settings.DependsOn ?? [], other];
+            rules.Add(new ValidatorRule("compare", attribute.FormatErrorMessage(display), (raw, scope) => options.ValidateEmptyText
+                ? Equals(FormModelRaw.ToMember(raw, member, target.NullableReference()), OtherValue(scope.Sibling(other), members(other)))
+                : SameText(raw, scope.Sibling(other)))
             {
                 LocalizedMessage = _ => CompareMessage(compare, DisplayName(member, display), members(other)),
             });

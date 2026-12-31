@@ -270,7 +270,7 @@ public static readonly DynamicFieldSchema Username = new()
 };
 ```
 
-The rule returns the error message, or `null` when the value is valid. It is debounced, a newer value cancels an older run, `form.IsValidating("username")` reports it, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. It does not apply to the cells of a repeatable list. The [guide on asynchronous rules](guides.md#check-a-value-against-a-service-while-the-user-types) describes the behavior in detail; it is the same for both modes.
+The rule returns the error message, or `null` when the value is valid. It is debounced, a newer value cancels an older run, `form.IsValidating("username")` reports it, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. On a column of a repeatable list it runs for each row, and receives the value of the cell. The [guide on asynchronous rules](guides.md#check-a-value-against-a-service-while-the-user-types) describes the behavior in detail; it is the same for both modes.
 
 ## Save from the component
 
@@ -492,7 +492,7 @@ public static readonly DynamicFieldSchema Lines = new()
 public static readonly DynamicFormSchema Schema = new() { FormKey = "invoice", Fields = [Lines] };
 ```
 
-`ArrayList` and `ArrayTable` hold a `List<Dictionary<string, object?>>`, one dictionary per row, keyed by the child field keys, and are rendered identically. In code, use `AddArrayItem`, `SetArrayItemValue`, `RemoveArrayItem` and `GetArrayItems`. Each cell is validated with the rules of its child field, and `GetArrayItemError("lines", 0, "sku")` or `GetError("lines[0].sku")` reads an error. A rule that spans rows, like `unique` above, goes on the list field, which receives the whole list. A `Number` cell holds a `double`, like a `Number` field. `Required` on the list requires at least one row, and a child's `Condition` hides its column.
+`ArrayList` and `ArrayTable` hold a `List<Dictionary<string, object?>>`, one dictionary per row, keyed by the child field keys, and are rendered identically. In code, use `AddArrayItem`, `SetArrayItemValue`, `RemoveArrayItem` and `GetArrayItems`. Each cell is validated with the rules of its child field, and `GetArrayItemError("lines", 0, "sku")` or `GetError("lines[0].sku")` reads an error. A rule that spans rows, like `unique` above, goes on the list field, which receives the whole list. A `Number` cell holds a `double`, like a `Number` field. `Required` on the list requires at least one row, and a child's `Condition` hides its column in every row: it receives the controller, not the row. `MoveArrayItem` moves a row, with its errors.
 
 ## Add your own control
 

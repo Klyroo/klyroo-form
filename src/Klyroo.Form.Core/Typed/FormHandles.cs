@@ -91,24 +91,23 @@ public sealed record FormOption<TValue>(
     string? Icon = null,
     bool Disabled = false);
 
-/// <summary>A row of a repeatable list of a typed form, read and written through a <see cref="FormController{TModel}"/>. Its columns are the fields of the item type declared in the <c>List</c> call.</summary>
+/// <summary>A row of a repeatable list of a typed form, from <see cref="FormController{TModel}.Rows{TItem}"/> or given to a condition or a rule of a column (<see cref="FormCellBuilder{TModel, TItem, TValue}"/>). Its columns are the fields of the item type declared in the <c>List</c> call.</summary>
 /// <typeparam name="TItem">The type of a row.</typeparam>
 public sealed class FormRow<TItem>
 {
     private readonly FormEngine _engine;
     private readonly string _listKey;
+    private readonly Dictionary<string, object?> _cells;
 
-    internal FormRow(FormEngine engine, string listKey, int index)
+    internal FormRow(FormEngine engine, string listKey, Dictionary<string, object?> cells)
     {
         _engine = engine;
         _listKey = listKey;
-        Index = index;
+        _cells = cells;
     }
 
-    /// <summary>The zero-based position of the row in the list.</summary>
-    public int Index { get; }
-
-    private IDictionary<string, object?>? Cells => Index >= 0 && Index < _engine.GetArrayItems(_listKey).Count ? _engine.GetArrayItems(_listKey)[Index] : null;
+    /// <summary>The zero-based position of the row in the list now, or -1 once it was removed. It changes when other rows are added, removed or moved, and the handle still stands for the same row.</summary>
+    public int Index => _engine.IndexOfRow(_listKey, _cells);
 
     /// <summary>Reads the value of a column of this row.</summary>
     /// <typeparam name="TValue">The type of the value of the column.</typeparam>
@@ -117,7 +116,7 @@ public sealed class FormRow<TItem>
     public TValue? Get<TValue>(FormField<TItem, TValue> column)
     {
         ArgumentNullException.ThrowIfNull(column);
-        return Cells is { } cells && cells.TryGetValue(column.Key, out var raw) ? column.Codec.FromControlOrDefault(raw) : default;
+        return _cells.TryGetValue(column.Key, out var raw) ? column.Codec.FromControlOrDefault(raw) : default;
     }
 
     /// <summary>Tells whether a column of this row has a value that is a valid <typeparamref name="TValue"/>.</summary>
@@ -128,11 +127,11 @@ public sealed class FormRow<TItem>
     public bool TryGet<TValue>(FormField<TItem, TValue> column, out TValue? value)
     {
         ArgumentNullException.ThrowIfNull(column);
-        var raw = Cells is { } cells && cells.TryGetValue(column.Key, out var found) ? found : null;
+        _cells.TryGetValue(column.Key, out var raw);
         return column.Codec.TryFromControl(raw, out value) == ControlValue.Value;
     }
 
-    /// <summary>Sets the value of a column of this row, revalidating the cell when it was touched.</summary>
+    /// <summary>Sets the value of a column of this row, revalidating the cell when it was touched. It does nothing once the row was removed.</summary>
     /// <typeparam name="TValue">The type of the value of the column.</typeparam>
     /// <param name="column">The column.</param>
     /// <param name="value">The new value.</param>

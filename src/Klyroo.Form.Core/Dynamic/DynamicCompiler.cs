@@ -51,7 +51,7 @@ internal static class DynamicCompiler
         return Cache.GetValue(schema, Build);
     }
 
-    private static DynamicFormController Owner(FormEngine engine) => (DynamicFormController)engine.Owner!;
+    private static DynamicFormController Owner(FormScope scope) => (DynamicFormController)scope.Owner!;
 
     private static CompiledDynamic Build(DynamicFormSchema schema)
     {
@@ -113,6 +113,9 @@ internal static class DynamicCompiler
     }
 
     private static Func<FormEngine, T>? Adapt<T>(Func<DynamicFormController, T>? f) => f is null ? null : e => f(Owner(e));
+
+    // The same for a delegate of a field, which may run on a row: a dynamic schema only sees the controller.
+    private static Func<FormScope, T>? AdaptField<T>(Func<DynamicFormController, T>? f) => f is null ? null : e => f(Owner(e));
 
     private static List<FieldNode> Fields(IReadOnlyList<DynamicFieldSchema>? fields, Walk walk) =>
         (fields ?? []).Select(f => Field(f, walk)).ToList();
@@ -177,14 +180,14 @@ internal static class DynamicCompiler
             DefaultValue = f.DefaultValue,
             DefaultFactory = Adapt(f.DefaultFactory),
             Required = f.Required,
-            RequiredWhen = Adapt(f.RequiredWhen),
+            RequiredWhen = AdaptField(f.RequiredWhen),
             RequiredMessage = f.RequiredMessage,
             Trigger = f.Trigger,
             DependsOn = f.DependsOn,
             Disabled = f.Disabled,
-            DisabledWhen = Adapt(f.DisabledWhen),
+            DisabledWhen = AdaptField(f.DisabledWhen),
             DisabledReason = f.DisabledReason,
-            Condition = Adapt(f.Condition),
+            Condition = AdaptField(f.Condition),
             Ignore = f.Ignore,
             OmitFromOutput = f.OmitFromOutput,
             DirtyCheck = f.DirtyCheck,
@@ -203,7 +206,7 @@ internal static class DynamicCompiler
             Multiple = f.Multiple,
             Clearable = f.Clearable,
             Options = f.Options,
-            OptionsFactory = Adapt(f.OptionsFactory),
+            OptionsFactory = AdaptField(f.OptionsFactory),
             OnCreateOption = f.OnCreateOption,
             PasswordRequirements = f.PasswordRequirements,
             Validators = f.Validators?.Select(Rule).ToList(),

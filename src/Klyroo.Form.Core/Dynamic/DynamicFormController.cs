@@ -215,6 +215,12 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <param name="index">Zero-based index of the row.</param>
     public void RemoveArrayItem(string arrayKey, int index) => _engine.RemoveArrayItem(arrayKey, index);
 
+    /// <summary>Moves a row of a repeatable list to another position, with its errors, its touched state and its running asynchronous rules, then revalidates the list if it was touched and calls its <see cref="DynamicFieldSchema.Watch"/>. Does nothing when an index is out of range.</summary>
+    /// <param name="arrayKey">Key of the list field.</param>
+    /// <param name="from">Zero-based index of the row.</param>
+    /// <param name="to">Zero-based index it takes.</param>
+    public void MoveArrayItem(string arrayKey, int from, int to) => _engine.MoveArrayItem(arrayKey, from, to);
+
     /// <summary>Sets one cell of a repeatable list. Does nothing when the index is out of range. The cell follows the <see cref="DynamicFieldSchema.Trigger"/> of its child field, like <see cref="SetValue"/> does for a field: it is validated with the child's rules once touched, unless the trigger is <see cref="FormValidationTrigger.Submit"/>, which clears its error instead. Then the child's <see cref="DynamicFieldSchema.Watch"/> is called with the cell value and the list's with the rows.</summary>
     /// <param name="arrayKey">Key of the list field.</param>
     /// <param name="index">Zero-based index of the row.</param>

@@ -218,13 +218,25 @@ public static class ShipmentForm
 }
 ```
 
-`FormFieldBuilder<TModel, TValue>` is the builder of one field, so `ShortCode` above is a setting of your own. The other builders are:
+`FormFieldBuilder<TModel, TValue>` is the builder of one field, so `ShortCode` above is a setting of your own. A column of a repeatable list has its own builder, `FormCellBuilder<TModel, TItem, TValue>`, whose conditions and rules receive the row. What the two have in common is in their base, `FormFieldBuilderBase<TModel, TValue, TBuilder>`: write a setting on it to use it on both.
+
+```csharp
+public static class SharedSettings
+{
+    public static TBuilder Reference<TModel, TBuilder>(this FormFieldBuilderBase<TModel, string, TBuilder> field)
+        where TBuilder : FormFieldBuilderBase<TModel, string, TBuilder> =>
+        field.MaxLength(12).Placeholder("REF-0000").Rule(value => value.Length == 0 || value.StartsWith("REF-", StringComparison.Ordinal), "Start with REF-");
+}
+```
+
+`f.Reference()` then works in `s.Field(...)` and in `row.Field(...)`. The other builders are:
 
 | Builder | Where you get it |
 | :--- | :--- |
 | `FormSchemaBuilder<TModel>` | `FormSchema.For`: a scope, plus the steps, the sections, the hooks and the settings of the form |
 | `FormGroupBuilder<TModel, THolder>` | `Group`, `Card`, `Tab`, `Step` and `Section`: a scope |
 | `FormRowBuilder<TModel, TItem>` | `List`: the columns of a row |
+| `FormCellBuilder<TModel, TItem, TValue>` | `row.Field(...)` in a `List`: one column |
 
 ### Render the model in Blazor
 
@@ -409,7 +421,7 @@ The rule returns the error message, or `null` when the value is valid. It runs a
 
 `SubmitAsync()` and `NextStepAsync()` wait for the rules of the fields they validate, keep `IsSubmitting` set meanwhile, and fail if a rule returns a message. A run that already called the service with the current value is joined, not repeated, and an answer that is already known is reused. `await form.ValidateAsync()` does the same without submitting; the synchronous `Validate()` only uses the answers that are already known.
 
-If the service is unreachable during a background run, the exception is swallowed and the field simply stays unchecked: the user can still fix other fields, and `SubmitAsync()` runs the rule again and lets the exception reach your code, like any other hook that throws, including an `OperationCanceledException` the rule raises on its own (the timeout of an `HttpClient`). A value that is edited while its rule runs is checked again, and a submit never succeeds with a value no rule has seen: if results keep going stale, `SubmitAsync()` returns `false`. An edit that replaces a running rule cancels it silently, never as an `OperationCanceledException` from `SubmitAsync()` or `ValidateAsync()`. Dispose the controller (`FormController<TModel>` is `IDisposable`) when you are done with it, which cancels the runs still pending; the components do it for the controller they create, and `FormService` for the form it closes. A rule does not apply to the cells of a repeatable list. In a host without a synchronization context (a console app, a test), background runs finish on a thread-pool thread, and `Changed` is raised there.
+If the service is unreachable during a background run, the exception is swallowed and the field simply stays unchecked: the user can still fix other fields, and `SubmitAsync()` runs the rule again and lets the exception reach your code, like any other hook that throws, including an `OperationCanceledException` the rule raises on its own (the timeout of an `HttpClient`). A value that is edited while its rule runs is checked again, and a submit never succeeds with a value no rule has seen: if results keep going stale, `SubmitAsync()` returns `false`. An edit that replaces a running rule cancels it silently, never as an `OperationCanceledException` from `SubmitAsync()` or `ValidateAsync()`. Dispose the controller (`FormController<TModel>` is `IDisposable`) when you are done with it, which cancels the runs still pending; the components do it for the controller they create, and `FormService` for the form it closes. On a column of a repeatable list, a rule runs for each row ([Make a cell depend on its row](#make-a-cell-depend-on-its-row)). In a host without a synchronization context (a console app, a test), background runs finish on a thread-pool thread, and `Changed` is raised there.
 
 ## Save from the component and keep the form busy
 
@@ -798,7 +810,64 @@ var listError = form.GetError(invoice.Lines);             // Each SKU can appear
 form.RemoveRow(invoice.Lines, 1);
 ```
 
-`Rows` returns a `FormRow<TItem>` for each row. Each cell is validated with the rules of its column (`Required`, `Range`, `MaxLength` and the others) when you validate or submit, and a cell the user edited is checked as it changes, following the column's `Trigger`. The error shows under the cell, and `row.GetError(column)` reads it. A row remembers the item it was loaded from, so `ApplyTo(model)` and a submit write the edited columns into that same item and keep the members that are not columns (the `Id` above). The [things to know](#things-to-know-when-binding-a-model) describe the supported collection shapes.
+`Rows` returns a `FormRow<TItem>` for each row. It stands for the row and not for a position: `row.Index` is where the row is now, and -1 once it was removed. `form.MoveRow(invoice.Lines, 1, 0)` moves a row, with its errors. Each cell is validated with the rules of its column (`Required`, `Range`, `MaxLength` and the others) when you validate or submit, and a cell the user edited is checked as it changes, following the column's `Trigger`. The error shows under the cell, and `row.GetError(column)` reads it. A row remembers the item it was loaded from, so `ApplyTo(model)` and a submit write the edited columns into that same item and keep the members that are not columns (the `Id` above). The [things to know](#things-to-know-when-binding-a-model) describe the supported collection shapes.
+
+### Make a cell depend on its row
+
+Goal: ask for a size only on the lines that sell clothes, offer the sizes of the product of the line, and check each product against the stock.
+
+```csharp
+public sealed class Cart
+{
+    public string Country { get; set; } = "FR";
+    public List<CartLine> Lines { get; set; } = [];
+}
+
+public sealed class CartLine
+{
+    public string Product { get; set; } = "";
+    public string? Size { get; set; }
+    public int Quantity { get; set; } = 1;
+    public int Available { get; set; } = 10;
+}
+
+public interface IStock
+{
+    Task<bool> HasAsync(string product, string country, CancellationToken cancellationToken);
+}
+
+public static class CartForm
+{
+    public static FormSchema<Cart> Create(IStock stock) => FormSchema.For<Cart>(s =>
+    {
+        var country = s.Field(b => b.Country);
+        s.List(b => b.Lines, row =>
+        {
+            var product = row.Field(l => l.Product, f => f
+                .Required()
+                .RuleAsync(async (value, line, form, ct) =>
+                    await stock.HasAsync(value, form.Get(country) ?? "", ct) ? null : "Out of stock"));
+            row.Field(l => l.Size, f => f
+                .VisibleWhen((line, form) => line.Get(product) is "shirt" or "shoes")
+                .Required((line, form) => line.Get(product) == "shirt")
+                .Options((line, form) => line.Get(product) == "shirt"
+                    ? [new("S", "Small"), new("M", "Medium"), new("L", "Large")]
+                    : [new("40", "40"), new("41", "41"), new("42", "42")]));
+            var available = row.Field(l => l.Available, f => f.Disabled());
+            row.Field(l => l.Quantity, f => f
+                .DependsOnColumns(available)
+                .DisabledWhen((line, form) => line.Get(available) == 0, "Out of stock")
+                .Rule((value, line, form) => value <= line.Get(available), "More than we have"));
+        });
+    });
+}
+```
+
+`row.Field(...)` gives a `FormCellBuilder<TModel, TItem, TValue>`. Its `VisibleWhen`, `DisabledWhen`, `Required`, `Options`, `Rule`, `RuleAsync` and `OnChange` receive the row, a `FormRow<TItem>`, and then the controller, and they are asked for each row:
+
+- A cell hidden in one row is skipped by validation and left out of the write of that item, which keeps the value it had. The same column stays in the other rows.
+- `DependsOnColumns` names the columns a rule reads, so changing one of them checks the cell of that row again. `DependsOn` names fields outside the list.
+- Each row runs its own asynchronous rules. The answer belongs to the row, wherever the row is when the answer comes, and removing the row cancels them. A submit waits for all of them, and starts those of the different rows at the same time.
 
 ## Prefill and reset a form
 

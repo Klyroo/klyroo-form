@@ -40,12 +40,14 @@ public static class FormModelDataAnnotationsExtensions
         var options = new DataAnnotationsOptions();
         configure(options);
         var members = new List<FormMemberInfo>();
-        var byKey = new Dictionary<string, FormMemberInfo>(StringComparer.Ordinal);
+        // By type too: a column of a list and a field of the model may have the same key.
+        var byKey = new Dictionary<(Type Model, string Key), FormMemberInfo>();
         builder.Convention(field =>
         {
             members.Add(field.Member);
-            byKey[field.Member.Key] = field.Member;
-            DataAnnotationsConvention.Apply(field, key => byKey.GetValueOrDefault(key), options);
+            var model = field.Member.ModelType;
+            byKey[(model, field.Member.Key)] = field.Member;
+            DataAnnotationsConvention.Apply(field, key => byKey.GetValueOrDefault((model, key)), options);
         });
         builder.Order(DataAnnotationsConvention.Order);
         builder.Validate(new SubmitValidator<TModel>(members, options.Services).Validate);

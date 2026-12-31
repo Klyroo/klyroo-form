@@ -39,10 +39,10 @@ internal sealed partial class FormEngine
             {
                 result.Add(new FormErrorEntry(field.Key, message, field.Key, null, null));
             }
-            if (field.Kind is FormFieldKind.ArrayList or FormFieldKind.ArrayTable)
+            if (IsList(field))
             {
                 var rows = GetArrayItems(field.Key).Count;
-                var children = CellFields(field);
+                var children = Columns(field).ToList();
                 for (var row = 0; row < rows; row++)
                 {
                     foreach (var child in children)
