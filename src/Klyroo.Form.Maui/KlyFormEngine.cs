@@ -21,7 +21,7 @@ namespace Klyroo.Form.Maui;
 /// {
 ///     Schema = schema,
 ///     Model = new Signup(),
-///     OnSave = async (model, token) => await api.SaveAsync(model, token),
+///     OnSave = async (model, form, token) => await api.SaveAsync(model, token),
 /// };
 /// engine.Submitted += (_, e) => Navigate(e.Model);
 /// </code>
@@ -98,8 +98,8 @@ public sealed class KlyFormEngine<[DynamicallyAccessedMembers(FormModelTrim.Memb
     /// <summary>The width under which every field takes the whole row, instead of the columns of the schema. The default is 480. Zero keeps the columns whatever the width.</summary>
     public double CompactWidth { get => (double)GetValue(CompactWidthProperty); set => SetValue(CompactWidthProperty, value); }
 
-    /// <summary>Your save step: called with the model after validation and the schema hooks passed (the <see cref="Model"/> with the values written into it, or a new one), while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the edits dirty and the form open, after reporting the reason with <see cref="FormController{TModel}.SetError"/> or <see cref="FormController{TModel}.SetFormError"/>; the model gets its previous values back. The token is cancelled when the view is disposed. It runs through <see cref="FormController{TModel}.SubmitAsync(Func{TModel, CancellationToken, Task{bool}}, TModel, CancellationToken)"/>.</summary>
-    public Func<TModel, CancellationToken, Task<bool>>? OnSave { get; set; }
+    /// <summary>Your save step: called with the model and the controller of the form after validation and the schema hooks passed (the <see cref="Model"/> with the values written into it, or a new one), while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the edits dirty and the form open, after reporting the reason with <see cref="FormController{TModel}.SetError"/> or <see cref="FormController{TModel}.SetFormError"/>; the model gets its previous values back. The token is cancelled when the view is disposed. It runs through <see cref="FormController{TModel}.SubmitAsync(Func{TModel, CancellationToken, Task{bool}}, TModel, CancellationToken)"/>.</summary>
+    public Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? OnSave { get; set; }
 
     /// <summary>The templates of the fields (<see cref="KlyFieldTemplate{TModel, TValue}"/>). They draw nothing themselves: they hand their control to the field they name.</summary>
     public IList<KlyFieldTemplate> Templates => _templates;

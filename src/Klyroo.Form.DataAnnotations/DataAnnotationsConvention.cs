@@ -330,9 +330,9 @@ internal static class DataAnnotationsConvention
         if (!FormValueConverter.TryCompareToBound(number, max, out var above)) return messages.InvalidValue;
         if (above > 0 || (above == 0 && range.MaximumIsExclusive))
         {
-            return range.MaximumIsExclusive ? messages.LessThan(Text(range.Maximum)) : messages.MaxValue(max);
+            return range.MaximumIsExclusive ? messages.LessThan(Text(range.Maximum)) : messages.MaxValue(max.ToString(CultureInfo.InvariantCulture));
         }
-        return range.MinimumIsExclusive ? messages.GreaterThan(Text(range.Minimum)) : messages.MinValue(min);
+        return range.MinimumIsExclusive ? messages.GreaterThan(Text(range.Minimum)) : messages.MinValue(min.ToString(CultureInfo.InvariantCulture));
 
         static string Text(object bound) => Convert.ToString(bound, CultureInfo.InvariantCulture)!;
     }

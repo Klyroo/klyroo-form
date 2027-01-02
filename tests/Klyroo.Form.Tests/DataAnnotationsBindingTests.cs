@@ -171,7 +171,7 @@ public sealed class DataAnnotationsBindingTests
     {
         Assert.Equal((18d, 65d), (Field("Age").Min, Field("Age").Max));
         var c = Controller(m => m.Age = 12);
-        Assert.Equal(FormMessages.Default.MinValue(18), Error(c, "Age"));
+        Assert.Equal(FormMessages.Default.MinValue("18"), Error(c, "Age"));
 
         Assert.NotEqual(1d, Field("Stars").Min);
         var stars = Controller();

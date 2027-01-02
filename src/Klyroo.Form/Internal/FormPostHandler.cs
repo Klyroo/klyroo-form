@@ -75,7 +75,7 @@ internal static class FormPostHandler
     }
 
     // Runs the action of a list (add|list, remove|list|row), a tab (tab|tabs|tab) or a button field (button|key). False for any other action.
-    public static async Task<bool> RunFieldActionAsync(FormEngine form, string action)
+    public static async Task<bool> RunFieldActionAsync(FormEngine form, string action, CancellationToken cancellationToken)
     {
         var parts = action.Split('|', 4);
         // Split before decoding so a literal pipe in a field or tab key stays in that key.
@@ -94,7 +94,7 @@ internal static class FormPostHandler
                 FormUiState.For(form).ActiveTabs[tabs.Key] = parts[2];
                 return true;
             case "button" when parts.Length == 2 && Find(form, parts[1]) is { Kind: FormFieldKind.Button, OnClick: { } click } button:
-                if (form.ShouldRenderField(button) && !form.IsFieldDisabled(button)) await click(form);
+                if (form.ShouldRenderField(button) && !form.IsFieldDisabled(button)) await click(form, cancellationToken);
                 return true;
             default:
                 return false;

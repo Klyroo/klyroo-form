@@ -106,7 +106,7 @@ public class FormShellTests
     }
 
     [Fact]
-    public void The_reset_button_of_a_dynamic_form_goes_back_to_the_defaults_of_the_schema_as_in_blazor()
+    public void The_reset_button_of_a_dynamic_form_goes_back_to_the_values_it_was_loaded_with_as_in_blazor()
     {
         var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "name", DefaultValue = "Default" }), new Dictionary<string, object?> { ["name"] = "Ada" });
         var input = engine.Control<FormTextControl>("name").Input;
@@ -115,7 +115,7 @@ public class FormShellTests
 
         engine.ShellView.ResetButton.SendClicked();
 
-        Assert.Equal("Default", input.Text);
+        Assert.Equal("Ada", input.Text);
         Assert.False(engine.ShellView.ResetButton.IsVisible);
     }
 
@@ -165,9 +165,9 @@ public class FormShellTests
         var engine = FormKit.Engine(FormKit.Schema(FormKit.Field("name")));
         IReadOnlyDictionary<string, object?>? saved = null;
         var submitted = new List<IReadOnlyDictionary<string, object?>>();
-        engine.OnSave = (output, _) =>
+        engine.OnSave = (form, _) =>
         {
-            saved = output;
+            saved = form.BuildOutput();
             return Task.FromResult(true);
         };
         engine.Submitted += (_, e) => submitted.Add(e.Output);
@@ -274,7 +274,7 @@ public class FormShellTests
     {
         var engine = FormKit.Engine(FormKit.Schema(
             FormKit.Field("kind"),
-            new DynamicFieldSchema { Key = "other", Label = "Other", Condition = f => f.GetValue<string>("kind") == "other" }));
+            new DynamicFieldSchema { Key = "other", Label = "Other", VisibleWhen = f => f.GetValue<string>("kind") == "other" }));
         var shell = engine.ShellView!;
         Assert.DoesNotContain(shell.Views<FormFieldView>(), v => v.Node.Key == "other");
 

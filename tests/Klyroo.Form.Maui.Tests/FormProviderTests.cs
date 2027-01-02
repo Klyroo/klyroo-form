@@ -135,7 +135,7 @@ public class FormProviderTests
         var provider = Provider(service);
         _ = service.CreateFormAsync(PersonSchema(), new Person { Name = "Ada" });
         var body = (KlyFormEngine<Person>)provider.TypedModal.Body!;
-        body.OnSave = (_, _) => gate.Task;
+        body.OnSave = (_, _, _) => gate.Task;
         Assert.True(provider.TypedModal.Dismissible);
 
         var submit = body.SubmitAsync();

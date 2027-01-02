@@ -49,8 +49,8 @@ public sealed class KlyFormPage<[DynamicallyAccessedMembers(FormModelTrim.Member
     /// <summary>The width under which every field, and every section, takes the whole row. The default is 480. Zero keeps the columns whatever the width.</summary>
     public double CompactWidth { get => (double)GetValue(CompactWidthProperty); set => SetValue(CompactWidthProperty, value); }
 
-    /// <summary>Your save step: called with the model after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="FormController{TModel}.SetError"/> or <see cref="FormController{TModel}.SetFormError"/>. The token is cancelled when the view is disposed.</summary>
-    public Func<TModel, CancellationToken, Task<bool>>? OnSave { get; set; }
+    /// <summary>Your save step: called with the model and the controller of the form after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="FormController{TModel}.SetError"/> or <see cref="FormController{TModel}.SetFormError"/>. The token is cancelled when the view is disposed.</summary>
+    public Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? OnSave { get; set; }
 
     /// <summary>The templates of the fields (<see cref="KlyFieldTemplate{TModel, TValue}"/>). They draw nothing themselves: they hand their control to the field they name.</summary>
     public IList<KlyFieldTemplate> Templates => _templates;

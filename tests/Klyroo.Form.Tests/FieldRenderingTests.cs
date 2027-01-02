@@ -86,7 +86,7 @@ public sealed class FieldRenderingTests : BunitContext
             Fields = [new DynamicFieldSchema { Key = "sku", Label = "SKU" }],
         };
         var (cut, form) = Engine(lines);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         form.RemoveArrayItem("lines", 0);
         form.Validate();
         cut.Render();
@@ -99,7 +99,7 @@ public sealed class FieldRenderingTests : BunitContext
         Assert.NotNull(root.QuerySelector("[data-slot=form-field-help]"));
         Assert.True(cut.Find("[data-slot=form-array-add]").HasAttribute("disabled"));
 
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         cut.Render();
         Assert.True(cut.Find("[data-slot=form-array-remove]").HasAttribute("disabled"));
         Assert.True(cut.Find("[data-slot=form-array-input]").HasAttribute("disabled"));
@@ -116,7 +116,7 @@ public sealed class FieldRenderingTests : BunitContext
             Fields = [new DynamicFieldSchema { Key = "qty", Label = "Qty", Kind = FormFieldKind.Number, Required = true }],
         };
         var (cut, form) = Engine(lines);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         cut.Render();
 
         var input = cut.Find("[data-slot=form-array-input]");
@@ -136,8 +136,8 @@ public sealed class FieldRenderingTests : BunitContext
         var submits = 0;
         var form = new DynamicFormController(new DynamicFormSchema
         {
-            Fields = [new DynamicFieldSchema { Key = "fill", Label = "Fill from profile", Kind = FormFieldKind.Button, OnClick = _ => { clicks++; return Task.CompletedTask; } }],
-            OnSubmit = _ => { submits++; return Task.CompletedTask; },
+            Fields = [new DynamicFieldSchema { Key = "fill", Label = "Fill from profile", Kind = FormFieldKind.Button, OnClick = (_, _) => { clicks++; return Task.CompletedTask; } }],
+            OnSubmit = (_, _) => { submits++; return Task.CompletedTask; },
         });
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Form, form));
 
@@ -528,7 +528,7 @@ public sealed class FieldRenderingTests : BunitContext
     {
         var (cut, form) = Engine(
             new DynamicFieldSchema { Key = "show", Kind = FormFieldKind.Checkbox, DefaultValue = true },
-            new DynamicFieldSchema { Key = "maybe", Condition = f => f.GetValue("show") is true },
+            new DynamicFieldSchema { Key = "maybe", VisibleWhen = f => f.GetValue("show") is true },
             new DynamicFieldSchema
             {
                 Key = "tabs",

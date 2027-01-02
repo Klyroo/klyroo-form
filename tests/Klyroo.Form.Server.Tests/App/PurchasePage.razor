@@ -10,7 +10,7 @@
     // A new request loads the stored purchase, as a page would read it from a database.
     private readonly Purchase _model = PurchaseForm.Sample();
 
-    private Task<bool> SaveAsync(Purchase purchase, CancellationToken cancellationToken)
+    private Task<bool> SaveAsync(Purchase purchase, FormController<Purchase> form, CancellationToken cancellationToken)
     {
         Store.Saved.Add(purchase);
         return Task.FromResult(true);

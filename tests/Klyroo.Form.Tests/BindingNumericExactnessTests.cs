@@ -178,7 +178,7 @@ public sealed class BindingNumericExactnessTests
         var controller = new FormController<Numbers>(schema, new Numbers());
         controller.Set(schema.Field(n => n.Short), (short)9, markTouched: true);
         Assert.False(controller.Validate());
-        Assert.Equal(FormMessages.Default.MaxValue(5), controller.GetError(schema.Field(n => n.Short)));
+        Assert.Equal(FormMessages.Default.MaxValue("5"), controller.GetError(schema.Field(n => n.Short)));
         controller.Set(schema.Field(n => n.Short), (short)3, markTouched: true);
         controller.Set(schema.Field(n => n.MaybeLong), 4L);
         Assert.True(controller.Validate());

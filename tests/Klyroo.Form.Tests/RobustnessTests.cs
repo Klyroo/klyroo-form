@@ -71,14 +71,14 @@ public sealed class RobustnessTests : BunitContext
         var field = new DynamicFieldSchema { Key = "a" };
         var form = Form(field);
         var release = new TaskCompletionSource<bool>();
-        Assert.False(form.IsFieldDisabled(field));
+        Assert.False(form.IsDisabled(field));
 
         var submit = form.SubmitAsync((_, _) => release.Task, Xunit.TestContext.Current.CancellationToken);
 
-        Assert.True(form.IsFieldDisabled(field));
+        Assert.True(form.IsDisabled(field));
         release.SetResult(true);
         await submit;
-        Assert.False(form.IsFieldDisabled(field));
+        Assert.False(form.IsDisabled(field));
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class RobustnessTests : BunitContext
         {
             FormKey = "w",
             Steps = [new DynamicStepSchema { Key = "a", Title = "A" }, new DynamicStepSchema { Key = "b", Title = "B" }],
-            OnBeforeNext = (_, _) => throw new InvalidOperationException("hook"),
+            OnBeforeNext = (_, _, _) => throw new InvalidOperationException("hook"),
         });
         var nextCut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, wizard));
         await nextCut.Find("[data-slot=form-action-next]").ClickAsync();
@@ -299,19 +299,19 @@ public sealed class RobustnessTests : BunitContext
     {
         var lines = Lines();
         var form = Form(lines);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         form.SetArrayItemValue("lines", 0, "sku", "A-1");
         form.SetArrayItemValue("lines", 0, "pin", "1234");
         form.SetArrayItemValue("lines", 0, "otp", "999999");
         form.SetArrayItemValue("lines", 0, "scan", FormFileValue.FromBytes("a", [1]));
 
-        var row = ((List<Dictionary<string, object?>>)form.ExportState().Values["lines"]!)[0];
+        var row = ((List<Dictionary<string, object?>>)form.ExportDraft().Values["lines"]!)[0];
         Assert.Equal("A-1", row["sku"]);
         Assert.False(row.ContainsKey("pin"));
         Assert.False(row.ContainsKey("otp"));
         Assert.False(row.ContainsKey("scan"));
 
-        var sensitive = ((List<Dictionary<string, object?>>)form.ExportState(includeSensitive: true).Values["lines"]!)[0];
+        var sensitive = ((List<Dictionary<string, object?>>)form.ExportDraft(includeSensitive: true).Values["lines"]!)[0];
         Assert.Equal("1234", sensitive["pin"]);
         Assert.False(sensitive.ContainsKey("scan"));
         Assert.Equal("1234", form.GetArrayItems("lines")[0]["pin"]);
@@ -534,11 +534,11 @@ public sealed class RobustnessTests : BunitContext
     [Fact]
     public void Messages_format_numbers_and_sizes_with_the_separator_of_their_language()
     {
-        Assert.Equal("Value must be at least 3.5", FormMessageLocales.En.MinValue(3.5));
-        Assert.Equal("La valeur doit être supérieure ou égale à 3,5", FormMessageLocales.Fr.MinValue(3.5));
-        Assert.Equal("La valeur doit être inférieure ou égale à 99,25", FormMessageLocales.Fr.MaxValue(99.25));
-        Assert.Equal("Der Wert muss mindestens 3,5 betragen", FormMessageLocales.De.MinValue(3.5));
-        Assert.Equal("3.5 以上の値を入力してください", FormMessageLocales.Ja.MinValue(3.5));
+        Assert.Equal("Value must be at least 3.5", FormMessageLocales.En.MinValue("3.5"));
+        Assert.Equal("La valeur doit être supérieure ou égale à 3,5", FormMessageLocales.Fr.MinValue("3.5"));
+        Assert.Equal("La valeur doit être inférieure ou égale à 99,25", FormMessageLocales.Fr.MaxValue("99.25"));
+        Assert.Equal("Der Wert muss mindestens 3,5 betragen", FormMessageLocales.De.MinValue("3.5"));
+        Assert.Equal("3.5 以上の値を入力してください", FormMessageLocales.Ja.MinValue("3.5"));
         Assert.Equal("1.5 MB", FormMessageLocales.En.FileSize((long)(1.5 * 1024 * 1024)));
         Assert.Equal("1,5 Mo", FormMessageLocales.Fr.FileSize((long)(1.5 * 1024 * 1024)));
         Assert.Equal("512 o", FormMessageLocales.Fr.FileSize(512));

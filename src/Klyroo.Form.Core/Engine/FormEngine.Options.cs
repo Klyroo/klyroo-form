@@ -81,10 +81,17 @@ internal sealed partial class FormEngine
         Changed?.Invoke();
     }
 
-    // Loads the options of a field again, for the values it depends on now. The others it kept are dropped.
-    internal Task ReloadOptionsAsync(FieldNode field, FormScope scope)
+    // Waits for the loads that run. True when none of them failed.
+    private static async Task<bool> WaitAsync(IReadOnlyCollection<OptionSet> sets, CancellationToken cancellationToken)
     {
-        if (field.OptionsLoader is null) return Task.CompletedTask;
+        if (sets.Count > 0) await Task.WhenAll(sets.Select(s => s.Done)).WaitAsync(cancellationToken);
+        return sets.All(s => s.Error is null);
+    }
+
+    // Loads the options of a field again, for the values it depends on now. The others it kept are dropped. False when they could not be loaded.
+    internal Task<bool> ReloadOptionsAsync(FieldNode field, FormScope scope, CancellationToken cancellationToken = default)
+    {
+        if (field.OptionsLoader is null) return Task.FromResult(true);
         var current = new Target(field, null, scope.Cells);
         OptionSet? kept = null;
         List<OptionSet> dropped = [];
@@ -99,18 +106,18 @@ internal sealed partial class FormEngine
         }
         // Outside the lock: cancelling runs what waits for the load, inline.
         foreach (var other in dropped) CancelRun(other.Running);
-        if (kept is null) return OptionsOf(field, scope).Done;
-        if (kept.Running is not null) return kept.Done;
+        if (kept is null) return WaitAsync([OptionsOf(field, scope)], cancellationToken);
+        if (kept.Running is not null) return WaitAsync([kept], cancellationToken);
         // The options on screen stay until the new ones are there.
         Load(field, scope, kept);
         Changed?.Invoke();
-        return kept.Done;
+        return WaitAsync([kept], cancellationToken);
     }
 
     // For a field, or for the columns of a list in every row.
-    internal Task ReloadOptionsAsync(FieldNode field)
+    internal Task<bool> ReloadOptionsAsync(FieldNode field, CancellationToken cancellationToken)
     {
-        if (!IsList(field)) return ReloadOptionsAsync(field, this);
+        if (!IsList(field)) return ReloadOptionsAsync(field, this, cancellationToken);
         var targets = OptionTargets(LoaderNodes.Where(n => ReferenceEquals(n.List, field)));
         List<OptionSet> dropped = [];
         lock (_optionGate)
@@ -121,9 +128,9 @@ internal sealed partial class FormEngine
             }
         }
         foreach (var set in dropped) CancelRun(set.Running);
-        var loads = targets.Select(t => OptionsOf(t.Node, ScopeOf(t)).Done).Distinct().ToList();
+        var loads = targets.Select(t => OptionsOf(t.Node, ScopeOf(t))).Distinct().ToList();
         Changed?.Invoke();
-        return Task.WhenAll(loads);
+        return WaitAsync(loads, cancellationToken);
     }
 
     // Waits for the options of one field. False when they could not be loaded.
@@ -136,12 +143,14 @@ internal sealed partial class FormEngine
     }
 
     // Loads the options of the fields on screen, and of those that depend on a choice that changed with them. Ends when nothing loads any more.
-    internal async Task LoadOptionsAsync(CancellationToken cancellationToken = default)
+    // False when the options of one of them could not be loaded.
+    internal async Task<bool> LoadOptionsAsync(CancellationToken cancellationToken = default)
     {
         while (true)
         {
-            var loads = OptionTargets(CurrentLoaderFields()).Select(t => OptionsOf(t.Node, ScopeOf(t))).Where(s => s.Running is not null).Select(s => s.Done).Distinct().ToList();
-            if (loads.Count == 0) return;
+            var sets = OptionTargets(CurrentLoaderFields()).Select(t => OptionsOf(t.Node, ScopeOf(t))).Distinct().ToList();
+            var loads = sets.Where(s => s.Running is not null).Select(s => s.Done).ToList();
+            if (loads.Count == 0) return sets.TrueForAll(s => s.Error is null);
             await Task.WhenAll(loads).WaitAsync(cancellationToken);
         }
     }

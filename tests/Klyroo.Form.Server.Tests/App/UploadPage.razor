@@ -10,7 +10,7 @@
         s.Field(m => m.Document, f => f.MaxFileSize(1024));
     });
 
-    private async Task<bool> SaveAsync(Upload upload, CancellationToken cancellationToken)
+    private async Task<bool> SaveAsync(Upload upload, FormController<Upload> form, CancellationToken cancellationToken)
     {
         await using var stream = await upload.Document!.OpenReadAsync(cancellationToken);
         using var reader = new StreamReader(stream);

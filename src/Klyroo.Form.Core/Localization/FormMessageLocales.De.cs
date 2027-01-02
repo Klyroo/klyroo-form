@@ -8,8 +8,8 @@ public static partial class FormMessageLocales
     public static FormMessages De { get; } = new()
     {
         Required = "Dieses Feld ist erforderlich",
-        MinValue = n => $"Der Wert muss mindestens {Number(n, ",")} betragen",
-        MaxValue = n => $"Der Wert darf höchstens {Number(n, ",")} betragen",
+        MinValue = n => $"Der Wert muss mindestens {Digits(n, ",")} betragen",
+        MaxValue = n => $"Der Wert darf höchstens {Digits(n, ",")} betragen",
         MaxLength = n => $"Höchstens {Number(n, ",")} Zeichen erlaubt",
         DateRangeOrder = "Das Enddatum darf nicht vor dem Startdatum liegen",
         FileTooLarge = (name, size) => $"{name} ist größer als {size}",

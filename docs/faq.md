@@ -57,7 +57,7 @@ Troubleshooting, known limitations and common questions. Each entry is something
 - The controller is not thread safe.
 - A bound model only reaches fields that are in effect and have a public setter (see the questions below).
 - `Rule` is synchronous. Use `RuleAsync` for a per-field check that needs I/O, `ValidateAsync` for one on the whole model, and `OnBeforeNext` with `SetError` for one on a step.
-- The `Condition` of a column of a repeatable list in a runtime schema receives the controller, not the row: it hides the column in every row. In a typed form, the `VisibleWhen` of a column receives the row and can hide a single cell.
+- The `VisibleWhen` of a column of a repeatable list receives the row, and hides the cell in that row only. In a runtime schema the row is in the context: `c => c.GetCell<string>("kind") == "gift"`. Name the columns the condition reads in `DependsOnColumns`.
 - Files are not part of drafts, and the file size and type shown by the browser come from the client, so check them again on the server.
 
 ## Questions

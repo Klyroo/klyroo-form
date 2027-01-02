@@ -33,7 +33,7 @@ Razor infers TModel from Schema and Model, but a method group given to OnSubmit 
     });
 
     // Runs after validation, while the form shows its saving state. Return false to keep the edits and the form open.
-    private Task<bool> SaveAsync(Contact contact, CancellationToken cancellationToken) => Task.FromResult(true);
+    private Task<bool> SaveAsync(Contact contact, FormController<Contact> form, CancellationToken cancellationToken) => Task.FromResult(true);
 
     private void Sent(Contact contact) => _sentTo = contact.Email;
 
@@ -385,7 +385,7 @@ With FormName, a form on a page rendered without interactivity posts to the page
     }
 
     // Runs on the server after the post validated. A real page writes the order to its database here.
-    private Task<bool> SaveAsync(Order order, CancellationToken cancellationToken) => Task.FromResult(true);
+    private Task<bool> SaveAsync(Order order, FormController<Order> form, CancellationToken cancellationToken) => Task.FromResult(true);
 
     // Post, redirect, get: once saved, the page moves on, so a reload does not post the order again.
     private void Placed(Order order)
@@ -596,7 +596,7 @@ Renders a FormSchema`1 as a form: header, optional stepper with the description 
 | `Form` | `FormController<TModel>` |  | The controller to render. Use it when you need to read or change the form from code. Takes precedence over Schema . |
 | `FormName` | `string` |  | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page ( method="post" , an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit writes the model and calls OnSave , then OnSubmit , which may redirect with NavigationManager.NavigateTo (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
 | `Model` | `TModel` |  | The model to edit. Its values are the form's starting values, and a submit writes the values back into it (all or nothing, put back when a step fails), so members the form does not show keep their value. Without a model every submit creates a new . A different instance reloads the form, dropping unsaved edits. It is only read by the controller the component creates: with Form , it is only the target of a submit. |
-| `OnSave` | `Func<TModel, CancellationToken, Task<bool>>` |  | Your save step: called with the model after validation and the schema hooks passed (the Model with the values written into it, or a new one), while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the edits dirty and the form open, after reporting the reason with Boolean) or Boolean) ; the model gets its previous values back. The token is cancelled when the component is disposed. It runs through CancellationToken) . |
+| `OnSave` | `Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>` |  | Your save step: called with the model and the controller of the form after validation and the schema hooks passed (the Model with the values written into it, or a new one), while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the edits dirty and the form open, after reporting the reason with Boolean) or Boolean) ; the model gets its previous values back. The token is cancelled when the component is disposed. It runs through CancellationToken) . |
 | `Schema` | `FormSchema<TModel>` |  | The schema to render when no Form is given. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 | `Shell` | `FormShellMode` | `FormShellMode.Inline` | How the form is presented. Anything other than Inline adds a close button to the header when OnCancel is bound. Values: `Inline`, `Modal`, `Drawer`, `Fullscreen`. |
 | `ShowReset` | `bool` | `true` | Shows a reset button in the footer while the form is dirty. The default is true . |

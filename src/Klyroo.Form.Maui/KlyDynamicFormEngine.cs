@@ -80,8 +80,8 @@ public sealed class KlyDynamicFormEngine : ContentView, IDisposable
     /// <summary>The width under which every field takes the whole row, instead of the columns of the schema. The default is 480. Zero keeps the columns whatever the width.</summary>
     public double CompactWidth { get => (double)GetValue(CompactWidthProperty); set => SetValue(CompactWidthProperty, value); }
 
-    /// <summary>Your save step: called with <see cref="DynamicFormController.BuildOutput"/> after validation and the schema hooks passed, while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the user's edits dirty and the form open, after reporting the reason with <see cref="DynamicFormController.SetError"/> or <see cref="DynamicFormController.SetFormError"/>. The token is cancelled when the view is disposed. It runs through <see cref="DynamicFormController.SubmitAsync(Func{DynamicFormController, CancellationToken, Task{bool}}, CancellationToken)"/>.</summary>
-    public Func<IReadOnlyDictionary<string, object?>, CancellationToken, Task<bool>>? OnSave { get; set; }
+    /// <summary>Your save step: called with the controller of the form (<see cref="DynamicFormController.BuildOutput"/> gives the values) after validation and the schema hooks passed, while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the user's edits dirty and the form open, after reporting the reason with <see cref="DynamicFormController.SetError"/> or <see cref="DynamicFormController.SetFormError"/>. The token is cancelled when the view is disposed. It runs through <see cref="DynamicFormController.SubmitAsync(Func{DynamicFormController, CancellationToken, Task{bool}}, CancellationToken)"/>.</summary>
+    public Func<DynamicFormController, CancellationToken, Task<bool>>? OnSave { get; set; }
 
     /// <summary>The controller in use: <see cref="Form"/> if set, otherwise the one the view created from <see cref="Schema"/>.</summary>
     public DynamicFormController? EffectiveController => Form ?? _internalController;
@@ -108,7 +108,7 @@ public sealed class KlyDynamicFormEngine : ContentView, IDisposable
     private void InputChanged(IReadOnlyDictionary<string, object?>? input)
     {
         if (_host is null) return;
-        if (Form is null && _internalController is not null) _internalController.Reset(input);
+        if (Form is null && _internalController is not null) _internalController.Reset(input ?? new Dictionary<string, object?>());
         Reconfigure();
     }
 
@@ -140,7 +140,7 @@ public sealed class KlyDynamicFormEngine : ContentView, IDisposable
         var form = EffectiveController;
         if (form is null) return false;
         var done = OnSave is { } save
-            ? await form.SubmitAsync((f, ct) => save(f.BuildOutput(), ct), cancellationToken)
+            ? await form.SubmitAsync(save, cancellationToken)
             : await form.SubmitAsync(cancellationToken);
         if (done) Submitted?.Invoke(this, new DynamicFormOutputEventArgs(form.BuildOutput()));
         return done;

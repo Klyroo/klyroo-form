@@ -250,7 +250,7 @@ public static class SharedSettings
 ```
 
 - `Model` is the object the form edits. Its values start the form, and a submit writes the values back into it, all or nothing: if validation, the model checks, `OnBeforeSubmit` or `OnSave` fails, the members the write changed get their previous values again. Members the form does not show (an `Id`, a `CreatedAt`) are not touched. Without a `Model` every submit creates a new `TModel`. A different `Model` instance reloads the form and drops unsaved edits; the same instance does not.
-- `OnSave` is `Func<TModel, CancellationToken, Task<bool>>`, called with the model after validation and the hooks passed, while the form is still submitting. Return `false` to keep the edits and the form open after reporting the reason with `SetError` or `SetFormError`. `OnSubmit` is `EventCallback<TModel>`, raised afterwards, on success only, with the same model. `OnCancel` is an `EventCallback` and shows the Cancel button when it is bound.
+- `OnSave` is `Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>`, called with the model and the controller of the form after validation and the hooks passed, while the form is still submitting. Return `false` to keep the edits and the form open after reporting the reason with `SetError` or `SetFormError`. `OnSubmit` is `EventCallback<TModel>`, raised afterwards, on success only, with the same model. `OnCancel` is an `EventCallback` and shows the Cancel button when it is bound.
 - Keep the schema in a field or a static member. A new `FormSchema<TModel>` instance makes the component start a new controller.
 - A method group given to `OnSubmit` (`OnSubmit="Saved"`) stops Razor from inferring `TModel` and fails with a conversion error: write the type, `<KlyFormEngine TModel="Order" ... OnSubmit="Saved" />`. The same happens with a lambda.
 - The `Model` parameter is nullable, so a `Model="_order"` where `_order` is declared `Order?` makes Razor infer `Order?` as the type and warn about the schema. Declare the field non-null, or write `Model="_order!"`.
@@ -462,7 +462,7 @@ Every hook has a form with a `CancellationToken` as its last parameter: `s.OnBef
 
 For a cell of a repeatable list, set the error on its row: `form.Rows(lines)[2].SetError(product, "Out of stock")`. It follows the row when it moves.
 
-`SetFormError(message)` reports a failure that belongs to no field. `ClearErrors(handle)` clears the errors of one field, and `ClearErrors()` clears every error.
+`SetFormError(message)` reports a failure that belongs to no field. The next submit clears it, unless you pass `blocking: true`. `ClearErrors(handle)` clears the errors of one field, and `ClearErrors()` clears every error.
 
 ## Check a value against a service while the user types
 
@@ -495,21 +495,17 @@ Goal: call your API when the user submits, show a saving state while it runs, ke
 @inject IProfiles Profiles
 @inject NavigationManager Nav
 
-<KlyFormEngine TModel="Profile" Form="_form" Model="_profile" OnSave="SaveAsync" OnSubmit="Saved" />
+<KlyFormEngine TModel="Profile" Schema="Schemas.Profile" Model="_profile" OnSave="SaveAsync" OnSubmit="Saved" />
 
 @code {
     private readonly Profile _profile = new() { Name = "Ada", Email = "ada@example.com" };
 
-    private readonly FormController<Profile> _form;
-
-    public ProfilePage() => _form = new(Schemas.Profile, _profile);
-
-    private async Task<bool> SaveAsync(Profile profile, CancellationToken ct)
+    private async Task<bool> SaveAsync(Profile profile, FormController<Profile> form, CancellationToken ct)
     {
         var result = await Profiles.SaveAsync(profile, ct);
         if (result.Conflict)
         {
-            _form.SetFormError("Someone else changed this profile. Reload it and try again.");
+            form.SetFormError("Someone else changed this profile. Reload it and try again.");
             return false;
         }
         return true;
@@ -519,13 +515,13 @@ Goal: call your API when the user submits, show a saving state while it runs, ke
 }
 ```
 
-`OnSave` runs inside `FormController<TModel>.SubmitAsync`, after validation and the schema hooks, while `IsSubmitting` is still `true`: the button shows its saving state, a second submit is refused, and Back, Reset and Cancel are disabled. When it returns `true` the dirty snapshot is retaken, so `IsDirty` turns `false` and `OnSubmit` is raised. When it returns `false`, or throws, the snapshot is kept: the edits stay dirty, the model gets its previous values back, and the user can fix and resubmit. The token is cancelled when the component is disposed. The page passes both `Form` and `Model`: with `Form` the controller is yours, and `Model` is the object a submit writes into.
+`OnSave` runs inside `FormController<TModel>.SubmitAsync`, after validation and the schema hooks, while `IsSubmitting` is still `true`: the button shows its saving state, a second submit is refused, and Back, Reset and Cancel are disabled. When it returns `true` the dirty snapshot is retaken, so `IsDirty` turns `false` and `OnSubmit` is raised. When it returns `false`, or throws, the snapshot is kept: the edits stay dirty, the model gets its previous values back, and the user can fix and resubmit. The token is cancelled when the component is disposed. The handler receives the controller, so it can report an error whether the component made the controller or the page passed its own in `Form`.
 
 While the form submits, every field is disabled (`IsDisabled(field)` reports `true` for all of them while `IsSubmitting` is `true`), so the user cannot change values that are being validated or saved. If `OnSave`, an asynchronous rule, a hook or `OnSubmit` throws, the component logs the exception through `ILogger` and shows a form-level notice ("Something went wrong. Try again.", in the locale) instead of letting it end the Blazor Server circuit; `IsSubmitting` resets, the edits stay, and the notice goes away with the next attempt. After a successful save, the baseline is the set of values the handler received: an edit made from code while it ran stays dirty.
 
 `OnSubmit` on its own runs after the submission is already over (`IsSubmitting` is `false`, the form is clean), so it is the place to navigate, not to save. Without the component, the same lifecycle is `await form.SubmitAsync(async (model, ct) => (await api.SaveAsync(model, ct)).Ok, target, ct)`.
 
-`SetFormError` reports a failure that belongs to no field. It is a blocking error listed in the error summary at the top of the form, and it keeps `Validate()` failing until you call `ClearErrors()` (or `Reset`). After a failed submit or Next, the summary lists every field error as a button that focuses the field, a polite live region announces the count and the first error, and focus moves to the first invalid field (or to the summary when only form-level errors remain).
+`SetFormError` reports a failure that belongs to no field. It is listed in the error summary at the top of the form, and the next submit or Next clears it. With `blocking: true` it keeps `Validate()` failing until you call `ClearErrors()` (or `Reset`). After a failed submit or Next, the summary lists every field error as a button that focuses the field, a polite live region announces the count and the first error, and focus moves to the first invalid field (or to the summary when only form-level errors remain).
 
 ## Show and require fields conditionally
 
@@ -657,7 +653,7 @@ The load starts when the field is shown. Name the fields it reads with `DependsO
 
 A list with thousands of entries does not belong in a select: use [a control of your own](#add-your-own-control) that searches on the server.
 
-In a test, `await form.LoadOptionsAsync()` waits for everything the form loads.
+In a test, `await form.LoadOptionsAsync()` waits for everything the form loads. It returns `false` when a load failed, and so does `ReloadOptionsAsync`.
 
 ## Build a multi-step wizard
 
@@ -772,7 +768,7 @@ Goal: show every group of settings on one page, with a completion status per sec
 
     public SettingsPage() => _form = new(_schema, _settings);
 
-    private async Task<bool> SaveAsync(Settings settings, CancellationToken ct)
+    private async Task<bool> SaveAsync(Settings settings, FormController<Settings> form, CancellationToken ct)
     {
         await Workspaces.SaveAsync(settings, ct);
         return true;
@@ -832,7 +828,7 @@ try
 }
 catch (OperationCanceledException) when (timeout.IsCancellationRequested)
 {
-    form.SetFormError("The server takes too long to answer. Try again.", blocking: false);
+    form.SetFormError("The server takes too long to answer. Try again.");
 }
 ```
 
@@ -904,7 +900,7 @@ private async Task Create()
     {
         var response = await Http.PostAsJsonAsync("/api/projects", project, ct);
         if (response.IsSuccessStatusCode) return true;
-        form.SetFormError("This name is already used. Choose another one.", blocking: false);
+        form.SetFormError("This name is already used. Choose another one.");
         return false;
     });
     if (outcome.IsCompleted) _projects.Add(outcome.Model!.Name);
@@ -1153,7 +1149,7 @@ To use it in one form, put a `KlyFieldTemplate` inside the form component and na
     private readonly FormField<Review, int> _rating = _schema.Field(m => m.Rating);
     private readonly FormField<Review, int> _volume = _schema.Field(m => m.Volume);
 
-    private Task<bool> SaveAsync(Review review, CancellationToken ct) => Task.FromResult(true);
+    private Task<bool> SaveAsync(Review review, FormController<Review> form, CancellationToken ct) => Task.FromResult(true);
 }
 ```
 
@@ -1432,7 +1428,7 @@ Give the component a `FormName`, unique on the page, and add the antiforgery mid
     private static readonly FormSchema<Order> schema = OrderForm.Create();
     private readonly Order order = new();
 
-    private async Task<bool> SaveAsync(Order value, CancellationToken cancellationToken)
+    private async Task<bool> SaveAsync(Order value, FormController<Order> form, CancellationToken cancellationToken)
     {
         await orders.AddAsync(value, cancellationToken);
         return true;

@@ -19,5 +19,5 @@
 
     [Parameter] public EventCallback<Signup> Submitted { get; set; }
 
-    private Task<bool> SaveAsync(Signup model, CancellationToken cancellationToken) => Save?.Invoke(model, cancellationToken) ?? Task.FromResult(true);
+    private Task<bool> SaveAsync(Signup model, FormController<Signup> form, CancellationToken cancellationToken) => Save?.Invoke(model, cancellationToken) ?? Task.FromResult(true);
 }

@@ -12,7 +12,7 @@
 
     private readonly Purchase _model = new();
 
-    private Task<bool> SaveAsync(Purchase purchase, CancellationToken cancellationToken)
+    private Task<bool> SaveAsync(Purchase purchase, FormController<Purchase> form, CancellationToken cancellationToken)
     {
         Store.Saved.Add(purchase);
         return Task.FromResult(true);

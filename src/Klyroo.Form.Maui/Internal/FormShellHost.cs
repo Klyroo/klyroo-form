@@ -158,7 +158,7 @@ internal sealed class FormModelHost<[DynamicallyAccessedMembers(FormModelTrim.Me
     }
 
     /// <summary>Validates, writes into the model (when there is one), runs the schema hooks, the save step and the submitted callback. True when the form was submitted.</summary>
-    public async Task<bool> SubmitAsync(Func<TModel, CancellationToken, Task<bool>>? onSave, Action<TModel>? onSubmitted, TModel? model, CancellationToken cancellationToken)
+    public async Task<bool> SubmitAsync(Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? onSave, Action<TModel>? onSubmitted, TModel? model, CancellationToken cancellationToken)
     {
         if (Controller is not { } form) return false;
         if (onSave is null && onSubmitted is null) return await form.SubmitAsync(cancellationToken);
@@ -167,7 +167,7 @@ internal sealed class FormModelHost<[DynamicallyAccessedMembers(FormModelTrim.Me
             async (value, ct) =>
             {
                 submitted = value;
-                return onSave is null || await onSave(value, ct);
+                return onSave is null || await onSave(value, form, ct);
             },
             model,
             cancellationToken);

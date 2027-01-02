@@ -28,7 +28,7 @@ The samples assume the setup from [Getting started](getting-started.md), plus th
 | `FormController<TModel>`: `Get(handle)`, `Set(handle, value)`, `GetError(handle)` | `DynamicFormController`: `GetValue<T>(key)`, `SetValue(key, value)`, `GetError(key)` |
 | `CreateModel()`, `ApplyTo(model)`, `SubmitAsync(save, target)` | `BuildOutput()`, a dictionary of the fields in effect |
 | `Required()`, `Range(...)`, `MaxLength(...)`, `Rule(...)`, `RuleAsync(...)` | `Required`, `Min` and `Max`, `MaxLength`, `Validators`, `AsyncValidators` |
-| `VisibleWhen(...)`, `Required(condition)`, `DisabledWhen(...)`, `OnChange(...)` | `Condition`, `RequiredWhen`, `DisabledWhen`, `Watch` |
+| `VisibleWhen(...)`, `Required(condition)`, `DisabledWhen(...)`, `OnChange(...)` | `VisibleWhen`, `RequiredWhen`, `DisabledWhen`, `OnChange` |
 | `Computed(...)`, `Options(...)`, `OptionsAsync(...)` | `Computed`, `Options` or `OptionsFactory`, `OptionsLoader` |
 | `s.Step(...)` with `skipWhen`, `s.Section(...)`, `s.OnBeforeNext(...)` | `Steps` with `SkipWhen`, `Sections`, `OnBeforeNext` |
 | `s.List(...)` with `row.Field(...)` | `FormFieldKind.ArrayTable` or `ArrayList` with child `Fields` |
@@ -56,7 +56,7 @@ var schema = new DynamicFormSchema
             ],
         },
     ],
-    OnSubmit = form =>
+    OnSubmit = (form, ct) =>
     {
         Console.WriteLine($"Send a reply to {form.GetValue<string>("email")}");
         return Task.CompletedTask;
@@ -176,7 +176,7 @@ var schema = StoredForms.Build("survey",
 var form = new DynamicFormController(schema);
 ```
 
-The controller validates, tracks dirty state and builds the output like any other, and `KlyDynamicFormEngine` renders it. A schema built from data a user edits can be malformed: one whose containers, tabs or lists contain themselves, or nest more than 64 levels deep, is refused with an `ArgumentException` when the controller is created, instead of recursing until the process stops. So is a schema with two different fields that hold a value under one key (in any step, section, container or tab, or two columns of one list): the message names the key. Display items such as dividers may share a key, and one field object placed in two containers is one field. Anything that cannot be stored as text, such as a rule written as a delegate (`Validators`, `Condition`, `RequiredWhen`), has to be chosen by your mapping code from a name or a small description in your data. If you also need to run the form from an agent, `DynamicFormController` implements `IFormRuntime` like the typed controller.
+The controller validates, tracks dirty state and builds the output like any other, and `KlyDynamicFormEngine` renders it. A schema built from data a user edits can be malformed: one whose containers, tabs or lists contain themselves, or nest more than 64 levels deep, is refused with an `ArgumentException` when the controller is created, instead of recursing until the process stops. So is a schema with two different fields that hold a value under one key (in any step, section, container or tab, or two columns of one list): the message names the key. Display items such as dividers may share a key, and one field object placed in two containers is one field. Anything that cannot be stored as text, such as a rule written as a delegate (`Validators`, `VisibleWhen`, `RequiredWhen`), has to be chosen by your mapping code from a name or a small description in your data. If you also need to run the form from an agent, `DynamicFormController` implements `IFormRuntime` like the typed controller.
 
 ## Validate a field with custom rules
 
@@ -219,7 +219,7 @@ public static readonly DynamicFormSchema Schema = new()
             Kind = FormFieldKind.Password,
             DependsOn = ["password"],
             Validators = [new DynamicValidatorRule("match", "Passwords differ",
-                (value, form) => Equals(value, form.GetValue("password")))],
+                (value, c) => Equals(value, c.GetValue("password")))],
         },
     ],
 };
@@ -237,7 +237,7 @@ public static readonly DynamicFormSchema Schema = new()
 {
     FormKey = "register",
     Fields = [new DynamicFieldSchema { Key = "email", Label = "Email", Required = true }],
-    OnBeforeSubmit = async form =>
+    OnBeforeSubmit = async (form, ct) =>
     {
         if (await accounts.IsEmailTakenAsync(form.GetValue<string>("email")!))
         {
@@ -246,7 +246,7 @@ public static readonly DynamicFormSchema Schema = new()
         }
         return true;
     },
-    OnSubmit = form => Task.CompletedTask,
+    OnSubmit = (form, ct) => Task.CompletedTask,
 };
 ```
 
@@ -262,7 +262,7 @@ public static readonly DynamicFieldSchema Username = new()
     Required = true,
     AsyncValidators =
     [
-        new DynamicAsyncValidatorRule("free", async (value, form, ct) =>
+        new DynamicAsyncValidatorRule("free", async (value, c, ct) =>
             await accounts.IsUsernameTakenAsync((string)value!, ct) ? "This username is taken" : null)
         {
             Debounce = TimeSpan.FromMilliseconds(400),
@@ -292,12 +292,13 @@ The rule returns the error message, or `null` when the value is valid. It is deb
         ],
     });
 
-    private async Task<bool> SaveAsync(IReadOnlyDictionary<string, object?> data, CancellationToken ct)
+    private async Task<bool> SaveAsync(DynamicFormController form, CancellationToken ct)
     {
+        var data = form.BuildOutput();
         var result = await Profiles.SaveAsync(new Profile { Name = (string)data["name"]!, Email = (string)data["email"]! }, ct);
         if (result.Conflict)
         {
-            _form.SetFormError("Someone else changed this profile. Reload it and try again.");
+            form.SetFormError("Someone else changed this profile. Reload it and try again.");
             return false;
         }
         return true;
@@ -307,7 +308,7 @@ The rule returns the error message, or `null` when the value is valid. It is deb
 }
 ```
 
-`OnSave` runs inside `DynamicFormController.SubmitAsync`, after validation and the schema hooks, while `IsSubmitting` is `true`. It receives the output dictionary. Return `true` to retake the baseline and raise `OnSubmit`, or `false` to keep the edits dirty. `SetFormError` reports a failure that belongs to no field. The lifecycle, the busy state and the error summary are the same as in [Save from the component](guides.md#save-from-the-component-and-keep-the-form-busy). Without the component: `await form.SubmitAsync(async (f, ct) => (await api.SaveAsync(f.BuildOutput(), ct)).Ok, ct)`.
+`OnSave` runs inside `DynamicFormController.SubmitAsync`, after validation and the schema hooks, while `IsSubmitting` is `true`. It receives the controller, whose `BuildOutput()` gives the values. Return `true` to retake the baseline and raise `OnSubmit`, or `false` to keep the edits dirty. `SetFormError` reports a failure that belongs to no field. The lifecycle, the busy state and the error summary are the same as in [Save from the component](guides.md#save-from-the-component-and-keep-the-form-busy). Without the component: `await form.SubmitAsync(async (f, ct) => (await api.SaveAsync(f.BuildOutput(), ct)).Ok, ct)`.
 
 ## Show and require fields conditionally
 
@@ -325,21 +326,21 @@ public static readonly DynamicFormSchema Schema = new()
         new DynamicFieldSchema
         {
             Key = "company", Label = "Company", Required = true,
-            Condition = form => form.GetValue<string>("accountType") == "business",
+            VisibleWhen = c => c.GetValue<string>("accountType") == "business",
         },
         new DynamicFieldSchema { Key = "country", Label = "Country", DefaultValue = "FR" },
         new DynamicFieldSchema
         {
             Key = "vat", Label = "VAT number",
-            Condition = form => form.GetValue<string>("accountType") == "business",
-            RequiredWhen = form => form.GetValue<string>("country") != "US",
+            VisibleWhen = c => c.GetValue<string>("accountType") == "business",
+            RequiredWhen = c => c.GetValue<string>("country") != "US",
             TransformOutput = value => value?.ToString()?.Replace(" ", "").ToUpperInvariant(),
         },
     ],
 };
 ```
 
-A field whose `Condition` returns `false` is not rendered, is skipped by validation and is left out of `BuildOutput()`. Its value stays in the state, so it comes back if the user changes their mind. `RequiredWhen` is evaluated on each validation, in addition to `Required`. `TransformOutput` changes the value only in the output. A `Condition` on a container (`Group`, `Card`, `Object` or `Tabs`) hides its children too.
+A field whose `VisibleWhen` returns `false` is not rendered, is skipped by validation and is left out of `BuildOutput()`. Its value stays in the state, so it comes back if the user changes their mind. `RequiredWhen` is evaluated on each validation, in addition to `Required`. `TransformOutput` changes the value only in the output. A `VisibleWhen` on a container (`Group`, `Card`, `Object` or `Tabs`) hides its children too.
 
 ### Compute a field, and load options
 
@@ -354,16 +355,46 @@ public static DynamicFormSchema Create(IPlaces places) => new()
         new DynamicFieldSchema
         {
             Key = "city", Label = "City", Kind = FormFieldKind.Select, DependsOn = ["country"],
-            OptionsLoader = async (form, ct) =>
-                [.. (await places.GetCitiesAsync(form.GetValue<string>("country"), ct)).Select(c => new FormOptionItem(c.Id, c.Name))],
+            OptionsLoader = async (c, ct) =>
+                [.. (await places.GetCitiesAsync(c.GetValue<string>("country"), ct)).Select(city => new FormOptionItem(city.Id, city.Name))],
         },
         new DynamicFieldSchema { Key = "nights", Label = "Nights", Kind = FormFieldKind.Number, DefaultValue = 1 },
-        new DynamicFieldSchema { Key = "price", Label = "Price", Kind = FormFieldKind.Number, Computed = form => form.GetValue<int>("nights") * 80 },
+        new DynamicFieldSchema { Key = "price", Label = "Price", Kind = FormFieldKind.Number, Computed = c => c.GetValue<int>("nights") * 80 },
     ],
 };
 ```
 
-Both work as in a typed form: see [Compute a field from others](guides.md#compute-a-field-from-others) and [Load the options of a field](guides.md#load-the-options-of-a-field). In the columns of a repeatable list, `Computed` and `OptionsLoader` receive the controller and not the row, so they give the same answer for every row.
+Both work as in a typed form: see [Compute a field from others](guides.md#compute-a-field-from-others) and [Load the options of a field](guides.md#load-the-options-of-a-field).
+
+### What a rule receives
+
+The delegates of a field (`VisibleWhen`, `RequiredWhen`, `DisabledWhen`, `OptionsFactory`, `OptionsLoader`, `Computed`, `OnChange` and the validators) receive a `DynamicFieldContext`. `GetValue<T>(key)` reads a field of the form, and `Form` is the controller. On a column of a repeatable list, `GetCell<T>(column)` reads another cell of the same row and `SetCell(column, value)` writes one. Name the columns it reads in `DependsOnColumns`, as `DependsOn` names the fields:
+
+```csharp
+public static readonly DynamicFieldSchema Gifts = new()
+{
+    Key = "gifts",
+    Label = "Gifts",
+    Kind = FormFieldKind.ArrayList,
+    Fields =
+    [
+        new DynamicFieldSchema
+        {
+            Key = "wrap", Label = "Wrapping", Kind = FormFieldKind.Select,
+            Options = [new("none", "None"), new("paper", "Paper")],
+            OnChange = (value, c) => c.SetCell("price", value is "paper" ? 4.0 : 0.0),
+        },
+        new DynamicFieldSchema
+        {
+            Key = "message", Label = "Message", DependsOnColumns = ["wrap"],
+            VisibleWhen = c => c.GetCell<string>("wrap") == "paper",
+        },
+        new DynamicFieldSchema { Key = "price", Label = "Price", Kind = FormFieldKind.Number },
+    ],
+};
+```
+
+`DefaultFactory`, `SkipWhen`, and the `VisibleWhen` of a tab or a section belong to no row, and receive the controller.
 
 ## Tabs, notes and the error list
 
@@ -393,7 +424,7 @@ public static readonly DynamicFormSchema Contact = new()
                 new DynamicTabSchema
                 {
                     Key = "company", Label = "Your company",
-                    Condition = form => !string.IsNullOrEmpty(form.GetValue<string>("name")),
+                    VisibleWhen = form => !string.IsNullOrEmpty(form.GetValue<string>("name")),
                     Fields = [new DynamicFieldSchema { Key = "vat", Label = "VAT number" }],
                 },
             ],
@@ -402,7 +433,7 @@ public static readonly DynamicFormSchema Contact = new()
 };
 ```
 
-`FormInfoKind.Callout`, the default, draws the text in a tinted box, and `FormInfoKind.Text` as plain text. The fields of a tab whose `Condition` returns `false` are neither validated nor in the output.
+`FormInfoKind.Callout`, the default, draws the text in a tinted box, and `FormInfoKind.Text` as plain text. The fields of a tab whose `VisibleWhen` returns `false` are neither validated nor in the output.
 
 `KlyFormErrorSummary` lists the errors with a link to each field. For a list of your own, `GetErrorEntries()` returns a `FormErrorEntry` per error, with its message, its field, and the row and the column of a cell:
 
@@ -426,7 +457,7 @@ public static readonly DynamicFormSchema Wizard = new()
 {
     FormKey = "onboarding",
     Title = "Create your workspace",
-    OnBeforeNext = async (form, stepIndex) =>
+    OnBeforeNext = async (form, stepIndex, ct) =>
     {
         if (stepIndex != 0) return true;
         var taken = form.GetValue<string>("slug") == "acme";
@@ -517,7 +548,7 @@ public static readonly DynamicFieldSchema Lines = new()
 public static readonly DynamicFormSchema Schema = new() { FormKey = "invoice", Fields = [Lines] };
 ```
 
-`ArrayList` and `ArrayTable` hold a `List<Dictionary<string, object?>>`, one dictionary per row, keyed by the child field keys, and are rendered identically. In code, use `AddArrayItem`, `SetArrayItemValue`, `RemoveArrayItem` and `GetArrayItems`. Each cell is validated with the rules of its child field, and `GetArrayItemError("lines", 0, "sku")` or `GetError("lines[0].sku")` reads an error. A rule that spans rows, like `unique` above, goes on the list field, which receives the whole list. A `Number` cell holds a `double`, like a `Number` field. `Required` on the list requires at least one row, and a child's `Condition` hides its column in every row: it receives the controller, not the row. `MoveArrayItem` moves a row, with its errors.
+`ArrayList` and `ArrayTable` hold a `List<Dictionary<string, object?>>`, one dictionary per row, keyed by the child field keys, and are rendered identically. In code, use `AddArrayItem("lines")`, `SetArrayItemValue`, `RemoveArrayItem` and `GetArrayItems`. Each cell is validated with the rules of its child field, and `GetArrayItemError("lines", 0, "sku")` or `GetError("lines[0].sku")` reads an error. A rule that spans rows, like `unique` above, goes on the list field, which receives the whole list. A `Number` cell holds a `double`, like a `Number` field. `Required` on the list requires at least one row, and a child's `VisibleWhen` hides its cell in the rows it says: it receives the row (see [What a rule receives](#what-a-rule-receives)). `MoveArrayItem` moves a row, with its errors.
 
 ## Add your own control
 
@@ -618,7 +649,7 @@ The value is a `FormFileValue` (or `null`) for a single file, or a `List<FormFil
 
 ## Prefill, reset and drafts
 
-`Reset(newInput)` clears errors and touched state, returns to the first step, loads the values from a dictionary and makes them the new baseline. `Reset()` without input returns to the defaults (unlike the typed `Reset()`, which returns to the baseline). `ResetField(key)` and `ResetSection(key)` go back to the baseline. Keys of the input that match no field are kept in `InternalState` but never appear in the output. `ExportState().ToJson()` and `RestoreDraft(FormDraft.FromJson(json))` keep a draft across a reload, as in the typed [settings page](guides.md#build-a-settings-page-with-sections).
+`Reset(newInput)` clears errors and touched state, returns to the first step, loads the values from a dictionary and makes them the new baseline. `Reset()` returns to the baseline, as in the typed mode: the values the form was loaded with, or those of its last successful submission. For an empty form, load nothing: `Reset(new Dictionary<string, object?>())`. `ResetField(key)` and `ResetSection(key)` go back to the baseline. Keys of the input that match no field are kept in `Values` but never appear in the output. `ExportDraft().ToJson()` and `RestoreDraft(FormDraft.FromJson(json))` keep a draft across a reload, as in the typed [settings page](guides.md#build-a-settings-page-with-sections).
 
 ## Test a runtime form
 

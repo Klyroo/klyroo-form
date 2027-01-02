@@ -9,8 +9,8 @@ public static partial class FormMessageLocales
     public static FormMessages ZhCn { get; } = new()
     {
         Required = "此字段为必填项",
-        MinValue = n => $"值不能小于 {Number(n, ".")}",
-        MaxValue = n => $"值不能大于 {Number(n, ".")}",
+        MinValue = n => $"值不能小于 {Digits(n, ".")}",
+        MaxValue = n => $"值不能大于 {Digits(n, ".")}",
         MaxLength = n => $"最多 {Number(n, ".")} 个字符",
         DateRangeOrder = "结束日期不能早于开始日期",
         FileTooLarge = (name, size) => $"{name} 超过 {size}",

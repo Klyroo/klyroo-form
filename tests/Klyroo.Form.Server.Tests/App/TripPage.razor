@@ -20,7 +20,7 @@
         return country == "IT" ? [new("rome", "Rome")] : [new("paris", "Paris"), new("lyon", "Lyon")];
     }
 
-    private Task<bool> SaveAsync(Trip trip, CancellationToken cancellationToken)
+    private Task<bool> SaveAsync(Trip trip, FormController<Trip> form, CancellationToken cancellationToken)
     {
         Store.Trips.Add(trip);
         return Task.FromResult(true);

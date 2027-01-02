@@ -88,7 +88,7 @@ public sealed class AsyncValidationTests : BunitContext
         form.SetValue("username", "ada");
         Assert.Empty(gate.Calls);
 
-        form.MarkTouched("username");
+        form.Touch("username");
         Assert.True(form.IsValidating("username"));
         Assert.True(form.HasPendingValidation);
         await Until(() => gate.Calls.Count == 1);
@@ -108,12 +108,12 @@ public sealed class AsyncValidationTests : BunitContext
         var gate = new Gate();
         var form = Form(Username(gate));
         form.SetValue("username", "ada");
-        form.MarkTouched("username");
+        form.Touch("username");
         await Until(() => gate.Calls.Count == 1);
         gate.Release("ada");
         await Until(() => !form.IsValidating("username"));
 
-        form.MarkTouched("username");
+        form.Touch("username");
         Assert.True(await form.ValidateAsync(cancellationToken: Xunit.TestContext.Current.CancellationToken));
 
         Assert.Single(gate.Calls);
@@ -179,7 +179,7 @@ public sealed class AsyncValidationTests : BunitContext
         var form = Form(Username(gate, FormValidationTrigger.Submit));
 
         form.SetValue("username", "ada", markTouched: true);
-        form.MarkTouched("username");
+        form.Touch("username");
 
         Assert.False(form.IsValidating("username"));
         await Task.Delay(30, Xunit.TestContext.Current.CancellationToken);
@@ -399,7 +399,7 @@ public sealed class AsyncValidationTests : BunitContext
             new DynamicFieldSchema
             {
                 Key = "username",
-                Condition = f => f.GetValue<string>("gate") == "open",
+                VisibleWhen = f => f.GetValue<string>("gate") == "open",
                 AsyncValidators = hidden.AsyncValidators,
             });
         form.SetValue("username", "ada");
@@ -499,7 +499,7 @@ public sealed class AsyncValidationTests : BunitContext
         form.SetValue("username", "ada", markTouched: true);
         Assert.Single(gate.Calls);
 
-        form.MarkTouched("username");
+        form.Touch("username");
 
         Assert.Single(gate.Calls);
         Assert.False(gate.Tokens[0].IsCancellationRequested);

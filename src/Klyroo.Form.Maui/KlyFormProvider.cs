@@ -22,7 +22,7 @@ namespace Klyroo.Form.Maui;
 /// if (outcome.IsCompleted) await SaveAsync(outcome.Model!);
 /// </code>
 /// </example>
-public class KlyFormProvider : KlyOverlayHost
+public sealed class KlyFormProvider : KlyOverlayHost
 {
     /// <summary>Identifies <see cref="Service"/>.</summary>
     public static readonly BindableProperty ServiceProperty = BindableProperty.Create(nameof(Service), typeof(FormService), typeof(KlyFormProvider), null, propertyChanged: (b, _, _) => ((KlyFormProvider)b).Reattach());
@@ -155,7 +155,7 @@ public class KlyFormProvider : KlyOverlayHost
         if (_dynamic.BodyOf is { } body && ReferenceEquals(_dynamic.BodyForm, form)) return body;
         _dynamic.Body?.Dispose();
         var engine = new KlyDynamicFormEngine { Form = form, Shell = service.ActiveMode };
-        if (service.ActiveSave is { } save) engine.OnSave = (_, ct) => save(form, ct);
+        engine.OnSave = service.ActiveSave;
         engine.Submitted += (_, _) => service.CompleteSubmittedForm(form);
         engine.Cancelled += (_, _) => service.CloseForm();
         _dynamic.Body = engine;

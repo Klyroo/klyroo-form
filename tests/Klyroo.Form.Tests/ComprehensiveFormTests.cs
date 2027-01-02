@@ -21,13 +21,13 @@ public sealed class ComprehensiveFormTests : BunitContext
                 {
                     Key = "name", Label = "Name", Required = true,
                     TransformOutput = v => v?.ToString()?.Trim(),
-                    Watch = (val, _) => watched = val?.ToString() ?? ""
+                    OnChange = (val, _) => watched = val?.ToString() ?? ""
                 },
                 new DynamicFieldSchema { Key = "age", Label = "Age", Kind = FormFieldKind.Number, DefaultValue = 25.0 },
                 new DynamicFieldSchema
                 {
                     Key = "company", Label = "Company",
-                    Condition = f => f.GetValue<double>("age") >= 21,
+                    VisibleWhen = f => f.GetValue<double>("age") >= 21,
                     RequiredWhen = f => f.GetValue<double>("age") >= 21
                 }
             ]
@@ -53,7 +53,7 @@ public sealed class ComprehensiveFormTests : BunitContext
         ctrl.SetError("name", "Taken on server", blocking: true);
         Assert.True(ctrl.HasBlockingErrors);
         Assert.False(await ctrl.SubmitAsync(TestContext.Current.CancellationToken));
-        ctrl.ClearError("name");
+        ctrl.ClearErrors("name");
         Assert.True(await ctrl.SubmitAsync(TestContext.Current.CancellationToken));
         Assert.False(ctrl.IsDirty);
     }
@@ -80,7 +80,7 @@ public sealed class ComprehensiveFormTests : BunitContext
         });
 
         Assert.True(wizard.IsStepped);
-        wizard.AddArrayItem(itemsField);
+        wizard.AddArrayItem(itemsField.Key);
         wizard.SetArrayItemValue("items", 0, "sku", "KLY-01");
         Assert.Single(wizard.GetArrayItems("items"));
 

@@ -55,7 +55,7 @@ A field is a DynamicFieldSchema with a Key, a Kind and its rules. Keep the schem
 
 ### Conditions and rows
 
-A field whose Condition returns false is not drawn, is skipped by validation and is left out of the output, but its value stays in the state. RequiredWhen is evaluated on each validation, TransformOutput changes the value only in the output, and an ArrayTable field holds one dictionary per row.
+A field whose VisibleWhen returns false is not drawn, is skipped by validation and is left out of the output, but its value stays in the state. RequiredWhen is evaluated on each validation, and in a row it reads the other cells of that row with GetCell; TransformOutput changes the value only in the output, and an ArrayTable field holds one dictionary per row.
 
 ```razor demo="DynamicFormConditionsExample"
 @using Klyroo.Form.Dynamic
@@ -76,18 +76,18 @@ A field whose Condition returns false is not drawn, is skipped by validation and
                 Key = "accountType", Label = "Account type", Kind = FormFieldKind.Select, DefaultValue = "personal",
                 Options = [new("personal", "Personal"), new("business", "Business")],
             },
-            // A field whose Condition is false is not drawn, not validated and left out of the output.
+            // A field whose VisibleWhen is false is not drawn, not validated and left out of the output.
             new DynamicFieldSchema
             {
                 Key = "company", Label = "Company", Required = true,
-                Condition = form => form.GetValue<string>("accountType") == "business",
+                VisibleWhen = c => c.GetValue<string>("accountType") == "business",
             },
             new DynamicFieldSchema { Key = "country", Label = "Country", DefaultValue = "FR" },
             new DynamicFieldSchema
             {
                 Key = "vat", Label = "VAT number",
-                Condition = form => form.GetValue<string>("accountType") == "business",
-                RequiredWhen = form => form.GetValue<string>("country") != "US",
+                VisibleWhen = c => c.GetValue<string>("accountType") == "business",
+                RequiredWhen = c => c.GetValue<string>("country") != "US",
                 TransformOutput = value => value?.ToString()?.Replace(" ", "").ToUpperInvariant(),
             },
             new DynamicFieldSchema
@@ -97,6 +97,12 @@ A field whose Condition returns false is not drawn, is skipped by validation and
                 [
                     new DynamicFieldSchema { Key = "sku", Label = "SKU", Required = true, MaxLength = 12 },
                     new DynamicFieldSchema { Key = "qty", Label = "Quantity", Kind = FormFieldKind.Number, Min = 1, DefaultValue = 1.0 },
+                    // In a row, a rule reads the other cells of that row with GetCell.
+                    new DynamicFieldSchema
+                    {
+                        Key = "reason", Label = "Reason", DependsOnColumns = ["qty"], Placeholder = "Needed above 10",
+                        RequiredWhen = c => c.GetCell<double>("qty") > 10,
+                    },
                 ],
             },
         ],
@@ -121,7 +127,7 @@ Steps replaces Fields. The controller validates only the current step when the u
         FormKey = "onboarding",
         Title = "Create your workspace",
         // Runs when the user leaves a step with Next, with the index of that step.
-        OnBeforeNext = async (form, stepIndex) =>
+        OnBeforeNext = async (form, stepIndex, ct) =>
         {
             if (stepIndex != 0) return true;
             var taken = form.GetValue<string>("slug") == "acme";
@@ -177,7 +183,7 @@ Renders a DynamicFormSchema as a form: header, optional stepper with the descrip
 | `Form` | `DynamicFormController` |  | The controller to render. Use it when you need to read or change the form from code. Takes precedence over Schema . |
 | `FormName` | `string` |  | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page ( method="post" , an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit calls OnSave , then OnSubmit , which may redirect with NavigationManager.NavigateTo (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
 | `Input` | `IReadOnlyDictionary<string, object>` |  | Initial values by field key for the controller created from Schema . Ignored when Form is set. |
-| `OnSave` | `Func<IReadOnlyDictionary<string, object>, CancellationToken, Task<bool>>` |  | Your save step: called with BuildOutput after validation and the schema hooks passed, while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the user's edits dirty and the form open, after reporting the reason with Boolean) or Boolean) . The token is cancelled when the component is disposed. It runs through CancellationToken) . |
+| `OnSave` | `Func<DynamicFormController, CancellationToken, Task<bool>>` |  | Your save step: called with the controller of the form ( BuildOutput gives the values) after validation and the schema hooks passed, while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the user's edits dirty and the form open, after reporting the reason with Boolean) or Boolean) . The token is cancelled when the component is disposed. It runs through CancellationToken) . |
 | `Schema` | `DynamicFormSchema` |  | The schema to render when no Form is given. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 | `Shell` | `FormShellMode` | `FormShellMode.Inline` | How the form is presented. Anything other than Inline adds a close button to the header when OnCancel is bound. Values: `Inline`, `Modal`, `Drawer`, `Fullscreen`. |
 | `ShowReset` | `bool` | `true` | Shows a reset button in the footer while the form is dirty. The default is true . |

@@ -31,8 +31,8 @@
     /// <summary>The model to edit. Its values are the form's starting values, and a submit writes the values back into it (all or nothing, put back when a step fails), so members the form does not show keep their value. Without a model every submit creates a new <typeparamref name="TModel"/>. A different instance reloads the form, dropping unsaved edits.</summary>
     [Parameter] public TModel? Model { get; set; }
 
-    /// <summary>Your save step: called with the model after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="OnSubmit"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="FormController{TModel}.SetError"/> or <see cref="FormController{TModel}.SetFormError"/>. The token is cancelled when the component is disposed.</summary>
-    [Parameter] public Func<TModel, CancellationToken, Task<bool>>? OnSave { get; set; }
+    /// <summary>Your save step: called with the model and the controller of the form after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="OnSubmit"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="FormController{TModel}.SetError"/> or <see cref="FormController{TModel}.SetFormError"/>. The token is cancelled when the component is disposed.</summary>
+    [Parameter] public Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? OnSave { get; set; }
 
     /// <summary>Called with the model after the form is submitted successfully, that is after validation, the schema hooks and <see cref="OnSave"/> passed. The submission is over at that point and the form is clean.</summary>
     [Parameter] public EventCallback<TModel> OnSubmit { get; set; }

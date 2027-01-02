@@ -14,7 +14,7 @@ public sealed class EngineLookupTests
         Fields =
         [
             new DynamicFieldSchema { Key = "sku", Required = true },
-            new DynamicFieldSchema { Key = "note", Required = true, Condition = f => f.GetValue<bool>("showNotes") },
+            new DynamicFieldSchema { Key = "note", Required = true, VisibleWhen = f => f.GetValue<bool>("showNotes") },
         ],
     };
 
@@ -60,8 +60,8 @@ public sealed class EngineLookupTests
         var form = Form();
         SameAsErrors(form);
 
-        form.AddArrayItem(Lines);
-        form.AddArrayItem(Lines);
+        form.AddArrayItem(Lines.Key);
+        form.AddArrayItem(Lines.Key);
         form.SetValue("showNotes", true);
         form.Validate();
         SameAsErrors(form);
@@ -98,7 +98,7 @@ public sealed class EngineLookupTests
 
         form.SetValue("drafts", "x");
         form.SetValue("nothing", "x");
-        form.AddArrayItem(Lines);
+        form.AddArrayItem(Lines.Key);
         SameAsDirtyPaths(form);
         Assert.True(form.Engine.IsFieldDirty("drafts"));
 

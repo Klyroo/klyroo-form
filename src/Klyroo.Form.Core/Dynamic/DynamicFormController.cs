@@ -12,7 +12,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
 
     /// <summary>Creates a controller for <paramref name="schema"/> and initializes the state. Values in <paramref name="initialInput"/> win over default values, and the result becomes the baseline for dirty tracking. A stepped form starts on its first step that is not skipped.</summary>
     /// <param name="schema">The schema to run.</param>
-    /// <param name="initialInput">Initial values by field key. Keys that match no field are kept in <see cref="InternalState"/>.</param>
+    /// <param name="initialInput">Initial values by field key. Keys that match no field are kept in <see cref="Values"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="schema"/> is <c>null</c>.</exception>
     public DynamicFormController(DynamicFormSchema schema, IReadOnlyDictionary<string, object?>? initialInput = null)
     {
@@ -47,7 +47,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <summary>The fields of the form as <see cref="IFormFieldAccess"/> views, for an agent or any code that works with values as JSON. Containers, stateless blocks and <see cref="FormFieldKind.Hidden"/> fields are not listed.</summary>
     public IReadOnlyList<IFormFieldAccess> Fields => _access ??= FieldAccess.For(_engine);
 
-    void IFormRuntime.Reset() => _engine.Reset();
+    void IFormRuntime.Reset() => Reset();
 
     /// <summary>Raised synchronously, on the calling thread, after every change of state, error, step or submission status. Components subscribe to it to re-render.</summary>
     public event Action? Changed
@@ -89,9 +89,9 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     public bool IsLastStep => _engine.IsLastStep;
 
     /// <summary>Live, read-only view of all values by key, including keys of the initial input that match no field.</summary>
-    public IReadOnlyDictionary<string, object?> InternalState => _engine.InternalState;
+    public IReadOnlyDictionary<string, object?> Values => _engine.InternalState;
 
-    /// <summary>Keys whose current value differs from the initial snapshot, excluding <see cref="DynamicFormSchema.IgnoreDirtyPaths"/>. The snapshot is taken at construction, by <see cref="Reset"/> and after a successful submission.</summary>
+    /// <summary>Keys whose current value differs from the initial snapshot, excluding <see cref="DynamicFormSchema.IgnoreDirtyPaths"/>. The snapshot is taken at construction, by <see cref="Reset()"/> and after a successful submission.</summary>
     public IReadOnlyList<string> DirtyPaths => _engine.DirtyPaths;
 
     /// <summary><c>true</c> when <see cref="DirtyPaths"/> is not empty.</summary>
@@ -133,7 +133,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <returns>The initial value, or <c>null</c>.</returns>
     public object? GetInitialValue(string path) => _engine.GetInitialValue(path);
 
-    /// <summary>Sets a value, clears any error set with <see cref="SetError"/> on the key (and the errors and touched state of the cells when it replaces the rows of a repeatable list), validates the field if it has been touched and its trigger is not <see cref="FormValidationTrigger.Submit"/> (with that trigger, the validation error is cleared instead), calls <see cref="DynamicFieldSchema.Watch"/>, validates again the other touched fields that depend on this one (see <see cref="DynamicFieldSchema.DependsOn"/>) or show an error, and raises <see cref="Changed"/>.</summary>
+    /// <summary>Sets a value, clears any error set with <see cref="SetError"/> on the key (and the errors and touched state of the cells when it replaces the rows of a repeatable list), validates the field if it has been touched and its trigger is not <see cref="FormValidationTrigger.Submit"/> (with that trigger, the validation error is cleared instead), calls <see cref="DynamicFieldSchema.OnChange"/>, validates again the other touched fields that depend on this one (see <see cref="DynamicFieldSchema.DependsOn"/>) or show an error, and raises <see cref="Changed"/>.</summary>
     /// <param name="path">Key of the field.</param>
     /// <param name="value">The new value.</param>
     /// <param name="markTouched"><c>true</c> to mark the field touched, so its error is shown. Fields with the <see cref="FormValidationTrigger.Input"/> trigger are always marked.</param>
@@ -141,9 +141,9 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
 
     /// <summary>Marks a field touched, which makes its validation error visible, and validates it unless its trigger is <see cref="FormValidationTrigger.Submit"/>.</summary>
     /// <param name="path">Key of the field.</param>
-    public void MarkTouched(string path) => _engine.MarkTouched(path);
+    public void Touch(string path) => _engine.MarkTouched(path);
 
-    /// <summary>Restores a field to its initial value, clears its errors and touched state (and those of its cells for a repeatable list), and calls <see cref="DynamicFieldSchema.Watch"/> when the value changed.</summary>
+    /// <summary>Restores a field to its initial value, clears its errors and touched state (and those of its cells for a repeatable list), and calls <see cref="DynamicFieldSchema.OnChange"/> when the value changed.</summary>
     /// <param name="path">Key of the field.</param>
     public void ResetField(string path) => _engine.ResetField(path);
 
@@ -151,7 +151,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <param name="sectionKey">Key of the section.</param>
     public void ResetSection(string sectionKey) => _engine.ResetSection(sectionKey);
 
-    /// <summary>Sets an error on a field, for example one returned by the server, and marks the field touched. The error is removed by the next <see cref="SetValue"/> on that key, by <see cref="ClearError"/> or by <see cref="Reset"/>.</summary>
+    /// <summary>Sets an error on a field, for example one returned by the server, and marks the field touched. The error is removed by the next <see cref="SetValue"/> on that key, by <see cref="ClearErrors"/> or by <see cref="Reset()"/>.</summary>
     /// <param name="path">Key of the field.</param>
     /// <param name="message">The message to show.</param>
     /// <param name="blocking"><c>true</c> to make <see cref="Validate"/> and <see cref="SubmitAsync(CancellationToken)"/> fail until the error is cleared.</param>
@@ -159,19 +159,19 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
 
     /// <summary>Clears errors set with <see cref="SetError"/> and validation errors, for one field or for all. Clearing a repeatable list also clears the errors of its cells.</summary>
     /// <param name="path">Key of the field, or <c>null</c> to clear every error.</param>
-    public void ClearError(string? path = null) => _engine.ClearError(path);
+    public void ClearErrors(string? path = null) => _engine.ClearError(path);
 
     /// <summary>Gets the error to show for a field, or for a cell of a repeatable list by its <see cref="CellPath"/>.</summary>
     /// <param name="path">Key of the field, or path of a cell.</param>
     /// <returns>The message, or <c>null</c> when there is none or the field has not been touched.</returns>
     public string? GetError(string path) => _engine.GetError(path);
 
-    /// <summary>Tells whether a field is shown: it is not ignored and its <see cref="DynamicFieldSchema.Condition"/> is absent or true. It does not look at the containers, tab, section or step that hold the field; <see cref="ActiveFields"/> does.</summary>
+    /// <summary>Tells whether a field is shown: it is not ignored and its <see cref="DynamicFieldSchema.VisibleWhen"/> is absent or true. It does not look at the containers, tab, section or step that hold the field; <see cref="ActiveFields"/> does.</summary>
     /// <param name="field">The field to test.</param>
     /// <returns><c>true</c> if the field is visible.</returns>
-    public bool ShouldRenderField(DynamicFieldSchema field) => _engine.ShouldRenderField(NodeOf(field));
+    public bool IsVisible(DynamicFieldSchema field) => _engine.ShouldRenderField(NodeOf(field));
 
-    /// <summary>Tells whether a section is shown: its <see cref="DynamicSectionSchema.Condition"/> is absent or true.</summary>
+    /// <summary>Tells whether a section is shown: its <see cref="DynamicSectionSchema.VisibleWhen"/> is absent or true.</summary>
     /// <param name="section">The section to test.</param>
     /// <returns><c>true</c> if the section is visible.</returns>
     public bool IsSectionVisible(DynamicSectionSchema section) => _engine.IsSectionVisible(NodeOf(section));
@@ -179,69 +179,71 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <summary>Tells whether a field is currently required, from <see cref="DynamicFieldSchema.Required"/> and <see cref="DynamicFieldSchema.RequiredWhen"/>.</summary>
     /// <param name="field">The field to test.</param>
     /// <returns><c>true</c> if the field is required.</returns>
-    public bool IsFieldRequired(DynamicFieldSchema field) => _engine.IsFieldRequired(NodeOf(field));
+    public bool IsRequired(DynamicFieldSchema field) => _engine.IsFieldRequired(NodeOf(field));
 
     /// <summary>Tells whether a field is currently disabled, from <see cref="DynamicFieldSchema.Disabled"/>, <see cref="DynamicFieldSchema.DisabledWhen"/> and <see cref="IsSubmitting"/>: every field is disabled while a submission runs, so the user cannot edit values that are being validated or saved. The components render the controls disabled; <see cref="SetValue"/> from code still works.</summary>
     /// <param name="field">The field to test.</param>
     /// <returns><c>true</c> if the field is disabled.</returns>
-    public bool IsFieldDisabled(DynamicFieldSchema field) => _engine.IsFieldDisabled(NodeOf(field));
+    public bool IsDisabled(DynamicFieldSchema field) => _engine.IsFieldDisabled(NodeOf(field));
 
-    /// <summary>Gets the options of a field: those from its options factory or its static options, followed by the options added with <see cref="CreateFieldOption"/>.</summary>
+    /// <summary>Gets the options of a field: those from its options factory or its static options, followed by the options added with <see cref="CreateOption"/>.</summary>
     /// <param name="field">The choice field.</param>
     /// <returns>The options, possibly empty.</returns>
-    public IReadOnlyList<FormOptionItem> GetFieldOptions(DynamicFieldSchema field) => _engine.GetFieldOptions(NodeOf(field));
+    public IReadOnlyList<FormOptionItem> GetOptions(DynamicFieldSchema field) => _engine.GetFieldOptions(NodeOf(field));
 
     /// <summary>Tells whether the options of a field with an <see cref="DynamicFieldSchema.OptionsLoader"/> are loading. It starts the load when nothing did yet.</summary>
     /// <param name="field">The choice field.</param>
     /// <returns><c>true</c> while they load.</returns>
-    public bool IsLoadingFieldOptions(DynamicFieldSchema field) => _engine.IsLoadingOptions(NodeOf(field), _engine);
+    public bool IsLoadingOptions(DynamicFieldSchema field) => _engine.IsLoadingOptions(NodeOf(field), _engine);
 
     /// <summary>Gets why the options of a field with an <see cref="DynamicFieldSchema.OptionsLoader"/> could not be loaded.</summary>
     /// <param name="field">The choice field.</param>
     /// <returns>The exception, or <c>null</c> when they are there or still loading.</returns>
-    public Exception? GetFieldOptionsError(DynamicFieldSchema field) => _engine.OptionsError(NodeOf(field), _engine);
+    public Exception? GetOptionsError(DynamicFieldSchema field) => _engine.OptionsError(NodeOf(field), _engine);
 
     /// <summary>Loads the options of a field with an <see cref="DynamicFieldSchema.OptionsLoader"/> again, after they failed or changed on the server. On a repeatable list it loads the options of its columns again.</summary>
     /// <param name="field">The choice field, or the list.</param>
-    /// <returns>A task that ends with the load, also when it failed.</returns>
-    public Task ReloadFieldOptionsAsync(DynamicFieldSchema field) => _engine.ReloadOptionsAsync(NodeOf(field));
+    /// <param name="cancellationToken">Stops the wait, not the load.</param>
+    /// <returns><c>true</c> when the options are there, <c>false</c> when they could not be loaded (<see cref="GetOptionsError"/> says why).</returns>
+    public Task<bool> ReloadOptionsAsync(DynamicFieldSchema field, CancellationToken cancellationToken = default) => _engine.ReloadOptionsAsync(NodeOf(field), cancellationToken);
 
     /// <summary>Loads the options of every field of the form, or of its current step, that has an <see cref="DynamicFieldSchema.OptionsLoader"/> and waits for them. A component does it itself: this is for a form without one, as in a test.</summary>
     /// <param name="cancellationToken">Stops the wait, not the loads.</param>
-    /// <returns>A task that ends when nothing loads any more, also when a load failed.</returns>
-    public Task LoadOptionsAsync(CancellationToken cancellationToken = default) => _engine.LoadOptionsAsync(cancellationToken);
+    /// <returns><c>true</c> once nothing loads any more and every list is there, <c>false</c> when a load failed.</returns>
+    public Task<bool> LoadOptionsAsync(CancellationToken cancellationToken = default) => _engine.LoadOptionsAsync(cancellationToken);
 
     /// <summary>Creates an option from user text with <see cref="DynamicFieldSchema.OnCreateOption"/>, adds it to the field options and selects it, appending to the value for a field with <see cref="DynamicFieldSchema.Multiple"/>.</summary>
     /// <param name="field">The choice field.</param>
     /// <param name="label">The text typed by the user, trimmed before use.</param>
     /// <returns>The created option, or <c>null</c> when the text is blank, the field has no <see cref="DynamicFieldSchema.OnCreateOption"/> or it returned <c>null</c>.</returns>
-    public FormOptionItem? CreateFieldOption(DynamicFieldSchema field, string label) => _engine.CreateFieldOption(NodeOf(field), label);
+    public FormOptionItem? CreateOption(DynamicFieldSchema field, string label) => _engine.CreateFieldOption(NodeOf(field), label);
 
     /// <summary>Gets the rows of a repeatable list.</summary>
     /// <param name="arrayKey">Key of the list field.</param>
-    /// <returns>The rows, each a dictionary of cell values by child key. Empty when the key has no list.</returns>
-    public IReadOnlyList<Dictionary<string, object?>> GetArrayItems(string arrayKey) => _engine.GetArrayItems(arrayKey);
+    /// <returns>The rows, each a view of its cell values by column key: change a cell with <see cref="SetArrayItemValue"/>. Empty when the key has no list.</returns>
+    public IReadOnlyList<IReadOnlyDictionary<string, object?>> GetArrayItems(string arrayKey) => _engine.GetArrayItems(arrayKey);
 
-    /// <summary>Appends a row to a repeatable list, filling each cell from the child field's default, then revalidates the list if it was touched and calls its <see cref="DynamicFieldSchema.Watch"/>.</summary>
-    /// <param name="arrayField">The list field.</param>
-    public void AddArrayItem(DynamicFieldSchema arrayField)
+    /// <summary>Appends a row to a repeatable list, filling each cell from the child field's default, then revalidates the list if it was touched and calls its <see cref="DynamicFieldSchema.OnChange"/>.</summary>
+    /// <param name="arrayKey">Key of the list field.</param>
+    /// <exception cref="ArgumentException">The schema has no repeatable list with that key.</exception>
+    public void AddArrayItem(string arrayKey)
     {
-        ArgumentNullException.ThrowIfNull(arrayField);
-        _engine.AddArrayItem(NodeOf(arrayField));
+        ArgumentNullException.ThrowIfNull(arrayKey);
+        _engine.AddArrayItem(_engine.FindList(arrayKey) ?? throw new ArgumentException($"The schema has no repeatable list with the key '{arrayKey}'.", nameof(arrayKey)));
     }
 
-    /// <summary>Removes a row from a repeatable list, moving the errors and touched state of the following rows up, then revalidates the list if it was touched and calls its <see cref="DynamicFieldSchema.Watch"/>. Does nothing when the index is out of range.</summary>
+    /// <summary>Removes a row from a repeatable list, moving the errors and touched state of the following rows up, then revalidates the list if it was touched and calls its <see cref="DynamicFieldSchema.OnChange"/>. Does nothing when the index is out of range.</summary>
     /// <param name="arrayKey">Key of the list field.</param>
     /// <param name="index">Zero-based index of the row.</param>
     public void RemoveArrayItem(string arrayKey, int index) => _engine.RemoveArrayItem(arrayKey, index);
 
-    /// <summary>Moves a row of a repeatable list to another position, with its errors, its touched state and its running asynchronous rules, then revalidates the list if it was touched and calls its <see cref="DynamicFieldSchema.Watch"/>. Does nothing when an index is out of range.</summary>
+    /// <summary>Moves a row of a repeatable list to another position, with its errors, its touched state and its running asynchronous rules, then revalidates the list if it was touched and calls its <see cref="DynamicFieldSchema.OnChange"/>. Does nothing when an index is out of range.</summary>
     /// <param name="arrayKey">Key of the list field.</param>
     /// <param name="from">Zero-based index of the row.</param>
     /// <param name="to">Zero-based index it takes.</param>
     public void MoveArrayItem(string arrayKey, int from, int to) => _engine.MoveArrayItem(arrayKey, from, to);
 
-    /// <summary>Sets one cell of a repeatable list. Does nothing when the index is out of range. The cell follows the <see cref="DynamicFieldSchema.Trigger"/> of its child field, like <see cref="SetValue"/> does for a field: it is validated with the child's rules once touched, unless the trigger is <see cref="FormValidationTrigger.Submit"/>, which clears its error instead. Then the child's <see cref="DynamicFieldSchema.Watch"/> is called with the cell value and the list's with the rows.</summary>
+    /// <summary>Sets one cell of a repeatable list. Does nothing when the index is out of range. The cell follows the <see cref="DynamicFieldSchema.Trigger"/> of its child field, like <see cref="SetValue"/> does for a field: it is validated with the child's rules once touched, unless the trigger is <see cref="FormValidationTrigger.Submit"/>, which clears its error instead. Then the child's <see cref="DynamicFieldSchema.OnChange"/> is called with the cell value and the list's with the rows.</summary>
     /// <param name="arrayKey">Key of the list field.</param>
     /// <param name="index">Zero-based index of the row.</param>
     /// <param name="childKey">Key of the child field.</param>
@@ -254,7 +256,7 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <param name="arrayKey">Key of the list field.</param>
     /// <param name="index">Zero-based index of the row.</param>
     /// <param name="childKey">Key of the child field.</param>
-    public void MarkArrayItemTouched(string arrayKey, int index, string childKey) => _engine.MarkArrayItemTouched(arrayKey, index, childKey);
+    public void TouchArrayItem(string arrayKey, int index, string childKey) => _engine.MarkArrayItemTouched(arrayKey, index, childKey);
 
     /// <summary>Gets the error to show for a cell of a repeatable list.</summary>
     /// <param name="arrayKey">Key of the list field.</param>
@@ -310,9 +312,17 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
         return _engine.SubmitAsync((_, ct) => handler(this, ct), cancellationToken);
     }
 
-    /// <summary>Clears errors and touched state, reloads the state from <paramref name="newInput"/>, which also becomes the new dirty-tracking baseline, and returns to the first step that is not skipped. <see cref="DynamicFieldSchema.Watch"/> is not called.</summary>
-    /// <param name="newInput">New initial values, or <c>null</c> to start from the defaults.</param>
-    public void Reset(IReadOnlyDictionary<string, object?>? newInput = null) => _engine.Reset(newInput);
+    /// <summary>Puts every value back to the baseline (the one taken at creation, by <see cref="Reset(IReadOnlyDictionary{string, object})"/> or after a successful submission), clears errors and touched state, and returns to the first step that is not skipped. <see cref="DynamicFieldSchema.OnChange"/> is not called.</summary>
+    public void Reset() => _engine.ResetToSnapshot();
+
+    /// <summary>Loads other values: clears errors and touched state, reloads the state from <paramref name="input"/>, which also becomes the new dirty-tracking baseline, and returns to the first step that is not skipped. <see cref="DynamicFieldSchema.OnChange"/> is not called.</summary>
+    /// <param name="input">The new initial values by field key. A field it does not name starts from its default, so an empty dictionary gives an empty form.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="input"/> is <c>null</c>.</exception>
+    public void Reset(IReadOnlyDictionary<string, object?> input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        _engine.Reset(input);
+    }
 
     /// <summary>Computes the completion state of each visible section from the current values and errors. Fields in hidden containers or tabs are not counted.</summary>
     /// <returns>One state per visible section, in schema order.</returns>
@@ -362,32 +372,32 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <summary>Takes a copy of the values the user has typed and of the current step, to keep them across a reload or a navigation: store <see cref="FormDraft.ToJson"/> and give the draft back to <see cref="RestoreDraft"/> on a controller built from the same initial input.</summary>
     /// <param name="includeSensitive"><c>true</c> to include the values of <see cref="FormFieldKind.Password"/> and <see cref="FormFieldKind.OneTimeCode"/> fields. They are left out by default, because a draft is meant to be stored on the user's device. <see cref="FormFieldKind.File"/> fields are always left out: a file cannot be restored from a draft. The same applies to the columns of a repeatable list.</param>
     /// <returns>The draft. Lists and rows are copied, so later edits do not change it.</returns>
-    public FormDraft ExportState(bool includeSensitive = false) => _engine.ExportState(includeSensitive);
+    public FormDraft ExportDraft(bool includeSensitive = false) => _engine.ExportState(includeSensitive);
 
     /// <summary>
     /// Puts the values of a draft back into the form, as if the user had typed them. The baseline of dirty tracking is not touched, so the restored fields
     /// differ from it: <see cref="IsDirty"/> and <see cref="DirtyPaths"/> report the draft as unsaved changes, which is what lets a navigation guard protect it.
-    /// This is what separates it from <see cref="Reset"/>, which makes the loaded values the new baseline. Errors and touched state are cleared and
-    /// <see cref="DynamicFieldSchema.Watch"/> is not called, like <see cref="Reset"/>. Keys of the draft that match no value of the form are ignored, as are <see cref="FormFieldKind.File"/> and <see cref="FormFieldKind.Custom"/> fields (and such columns of a list), and a field the draft
-    /// does not mention keeps its value (the sensitive fields <see cref="ExportState"/> leaves out among them).
+    /// This is what separates it from <see cref="Reset()"/>, which makes the loaded values the new baseline. Errors and touched state are cleared and
+    /// <see cref="DynamicFieldSchema.OnChange"/> is not called, like <see cref="Reset()"/>. Keys of the draft that match no value of the form are ignored, as are <see cref="FormFieldKind.File"/> and <see cref="FormFieldKind.Custom"/> fields (and such columns of a list), and a field the draft
+    /// does not mention keeps its value (the sensitive fields <see cref="ExportDraft"/> leaves out among them).
     /// </summary>
-    /// <param name="draft">The draft, from <see cref="ExportState"/> or <see cref="FormDraft.FromJson"/>. Each value is converted to the type its field uses (a number read from JSON becomes an <see cref="int"/> for a rating, a list becomes the rows of a repeatable list).</param>
+    /// <param name="draft">The draft, from <see cref="ExportDraft"/> or <see cref="FormDraft.FromJson"/>. Each value is converted to the type its field uses (a number read from JSON becomes an <see cref="int"/> for a rating, a list becomes the rows of a repeatable list).</param>
     /// <exception cref="ArgumentNullException"><paramref name="draft"/> is <c>null</c>.</exception>
     public void RestoreDraft(FormDraft draft) => _engine.RestoreDraft(draft);
 
     /// <summary>The key <see cref="SetFormError"/> uses for the form-level error. It matches no field, so the error counts as form-level.</summary>
     public const string FormErrorKey = FormEngine.FormErrorKey;
 
-    /// <summary><c>true</c> after a submission, or a move to the next step, failed because of validation, a hook or a handler, until a submission succeeds, the step changes or <see cref="Reset"/> runs. The components list every field error in the error summary while it is set.</summary>
+    /// <summary><c>true</c> after a submission, or a move to the next step, failed because of validation, a hook or a handler, until a submission succeeds, the step changes or <see cref="Reset()"/> runs. The components list every field error in the error summary while it is set.</summary>
     public bool SubmitFailed => _engine.SubmitFailed;
 
     /// <summary>How many times a submission or a move to the next step failed since the controller was created or last reset. The error summary announces once per increase instead of on every edit.</summary>
     public int SubmitFailureCount => _engine.SubmitFailureCount;
 
-    /// <summary>Sets an error on the form as a whole, for a failure that belongs to no field (a server rejection, a conflict). It is a <see cref="SetError"/> on <see cref="FormErrorKey"/>, so it shows in the error summary, and it clears with <see cref="ClearError"/> or <see cref="Reset"/>.</summary>
+    /// <summary>Sets an error on the form as a whole, for a failure that belongs to no field (a server rejection, a conflict). It is a <see cref="SetError"/> on <see cref="FormErrorKey"/>, so it shows in the error summary, and it clears with <see cref="ClearErrors"/> or <see cref="Reset()"/>.</summary>
     /// <param name="message">The message to show.</param>
-    /// <param name="blocking"><c>true</c> to make <see cref="Validate"/> and <see cref="SubmitAsync(CancellationToken)"/> fail until the error is cleared. The default is <c>true</c>, since a form-level error usually means the data cannot be saved as it is; fields do not clear it when they change, so call <see cref="ClearError"/> when the user fixes the cause.</param>
-    public void SetFormError(string message, bool blocking = true) => _engine.SetFormError(message, blocking);
+    /// <param name="blocking"><c>true</c> to make <see cref="Validate"/> and <see cref="SubmitAsync(CancellationToken)"/> fail until the error is cleared. Fields do not clear it when they change, so call <see cref="ClearErrors"/> when the cause is gone. By default the user can try again, and the next submission or move to another step takes the message away.</param>
+    public void SetFormError(string message, bool blocking = false) => _engine.SetFormError(message, blocking);
 
     /// <summary>The messages of the form-level errors: those set with <see cref="SetError"/> on a key that matches no field of the schema, such as <see cref="FormErrorKey"/>.</summary>
     public IReadOnlyList<string> FormErrors => _engine.FormErrors;

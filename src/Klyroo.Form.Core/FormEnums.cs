@@ -120,7 +120,7 @@ public enum FormFieldKind
     ArrayTable,
     /// <summary>A control you provide. <see cref="DynamicFieldSchema.CustomKey"/> names its renderer, a <c>RenderFragment&lt;FormControlContext&gt;</c> registered with <c>KlyrooFormOptions.CustomField</c> or passed in the <c>FieldTemplates</c> parameter of the components. The field is stateful like any input: it holds any value you store, is validated with <see cref="DynamicFieldSchema.Required"/> and <see cref="DynamicFieldSchema.Validators"/>, and is part of the output. The components render its label, description, help and error around your control.</summary>
     Custom,
-    /// <summary>File input rendered with the Blazor <c>InputFile</c>. The value is a <see cref="FormFileValue"/> (or <c>null</c>), or a <c>List&lt;FormFileValue&gt;</c> with <see cref="DynamicFieldSchema.Multiple"/>. <see cref="DynamicFieldSchema.Accept"/>, <see cref="DynamicFieldSchema.MaxFileSize"/> and the number of files are checked on validation. A file is never part of a draft (<see cref="DynamicFormController.ExportState"/>), since its content cannot be restored.</summary>
+    /// <summary>File input rendered with the Blazor <c>InputFile</c>. The value is a <see cref="FormFileValue"/> (or <c>null</c>), or a <c>List&lt;FormFileValue&gt;</c> with <see cref="DynamicFieldSchema.Multiple"/>. <see cref="DynamicFieldSchema.Accept"/>, <see cref="DynamicFieldSchema.MaxFileSize"/> and the number of files are checked on validation. A file is never part of a draft (<see cref="DynamicFormController.ExportDraft"/>), since its content cannot be restored.</summary>
     File,
 }
 

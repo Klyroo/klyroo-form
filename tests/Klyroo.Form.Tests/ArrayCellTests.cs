@@ -6,18 +6,18 @@ namespace Klyroo.Form.Tests;
 
 public sealed class ArrayCellTests
 {
-    private static (DynamicFormController Form, DynamicFieldSchema Lines) Invoice(Func<DynamicFormController, bool>? noteCondition = null, List<object?>? watched = null)
+    private static (DynamicFormController Form, DynamicFieldSchema Lines) Invoice(Func<DynamicFieldContext, bool>? noteCondition = null, List<object?>? watched = null)
     {
         var lines = new DynamicFieldSchema
         {
             Key = "lines",
             Kind = FormFieldKind.ArrayTable,
-            Watch = (v, _) => watched?.Add("list"),
+            OnChange = (v, _) => watched?.Add("list"),
             Fields =
             [
-                new DynamicFieldSchema { Key = "sku", Required = true, MaxLength = 5, Watch = (v, _) => watched?.Add(v) },
+                new DynamicFieldSchema { Key = "sku", Required = true, MaxLength = 5, OnChange = (v, _) => watched?.Add(v) },
                 new DynamicFieldSchema { Key = "qty", Kind = FormFieldKind.Number, Min = 1, DefaultValue = 1.0 },
-                new DynamicFieldSchema { Key = "note", Required = true, Condition = noteCondition },
+                new DynamicFieldSchema { Key = "note", Required = true, VisibleWhen = noteCondition },
             ],
         };
         return (new DynamicFormController(new DynamicFormSchema { Fields = [lines] }), lines);
@@ -27,8 +27,8 @@ public sealed class ArrayCellTests
     public void Validate_checks_each_cell_with_the_rules_of_its_child_field()
     {
         var (form, lines) = Invoice(_ => false);
-        form.AddArrayItem(lines);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
+        form.AddArrayItem(lines.Key);
         form.SetArrayItemValue("lines", 0, "sku", "A-1");
         form.SetArrayItemValue("lines", 1, "sku", "TOO-LONG");
         form.SetArrayItemValue("lines", 1, "qty", 0.0);
@@ -51,10 +51,10 @@ public sealed class ArrayCellTests
     public void A_touched_cell_is_validated_on_edit_and_removing_a_row_moves_the_errors_up()
     {
         var (form, lines) = Invoice(_ => false);
-        form.AddArrayItem(lines);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
+        form.AddArrayItem(lines.Key);
 
-        form.MarkArrayItemTouched("lines", 1, "sku");
+        form.TouchArrayItem("lines", 1, "sku");
         Assert.Equal("This field is required", form.GetArrayItemError("lines", 1, "sku"));
         Assert.Null(form.GetArrayItemError("lines", 0, "sku"));
 
@@ -70,7 +70,7 @@ public sealed class ArrayCellTests
     {
         var watched = new List<object?>();
         var (form, lines) = Invoice(watched: watched);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         form.SetArrayItemValue("lines", 0, "sku", "A-1");
 
         Assert.Equal(["list", "A-1", "list"], watched);
@@ -80,7 +80,7 @@ public sealed class ArrayCellTests
     public void Replacing_the_rows_with_SetValue_drops_the_old_cell_errors()
     {
         var (form, lines) = Invoice(_ => false);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         Assert.False(form.Validate());
 
         form.SetValue("lines", new List<Dictionary<string, object?>> { new() { ["sku"] = "A", ["qty"] = 1.0 } });
@@ -95,7 +95,7 @@ public sealed class ArrayCellTests
     {
         var showNote = true;
         var (form, lines) = Invoice(_ => showNote);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         form.SetArrayItemValue("lines", 0, "sku", "A");
         Assert.False(form.Validate());
         Assert.NotNull(form.GetArrayItemError("lines", 0, "note"));

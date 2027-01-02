@@ -9,8 +9,8 @@ public static partial class FormMessageLocales
     public static FormMessages Ru { get; } = new()
     {
         Required = "Это поле обязательно",
-        MinValue = n => $"Значение должно быть не меньше {Number(n, ",")}",
-        MaxValue = n => $"Значение должно быть не больше {Number(n, ",")}",
+        MinValue = n => $"Значение должно быть не меньше {Digits(n, ",")}",
+        MaxValue = n => $"Значение должно быть не больше {Digits(n, ",")}",
         MaxLength = n => $"Не более {n} " + RussianPlural(n, "символа", "символов", "символов"),
         DateRangeOrder = "Дата окончания не может быть раньше даты начала",
         FileTooLarge = (name, size) => $"{name} больше {size}",

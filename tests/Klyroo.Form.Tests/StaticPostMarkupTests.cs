@@ -152,7 +152,7 @@ public sealed class StaticPostMarkupTests : BunitContext
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(x => x.Form, form).Add(x => x.FormName, "order"));
         var action = cut.Find("[data-slot=form-array-add]").GetAttribute("value")!;
         Assert.Equal("add|a%7Cb%257C", action);
-        Assert.True(await Internal.FormPostHandler.RunFieldActionAsync(form.Engine, action));
+        Assert.True(await Internal.FormPostHandler.RunFieldActionAsync(form.Engine, action, Xunit.TestContext.Current.CancellationToken));
         Assert.Single(form.Engine.GetArrayItems(key));
     }
 

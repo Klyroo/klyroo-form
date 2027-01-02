@@ -234,7 +234,7 @@ public sealed class TypedComponentTests : BunitContext
     public async Task A_form_level_error_alone_moves_focus_to_the_summary()
     {
         var controller = new FormController<Signup>(Signup.Schema, new Signup { Name = "Ada" });
-        controller.SetFormError("Server unavailable");
+        controller.SetFormError("Server unavailable", blocking: true);
         var cut = Render<KlyFormEngine<Signup>>(p => p.Add(x => x.Form, controller));
 
         await cut.Find("form").SubmitAsync();
@@ -436,7 +436,7 @@ public sealed class TypedComponentTests : BunitContext
         var cut = Render<KlyFormEngine<Signup>>(p => p
             .Add(x => x.Schema, Signup.Schema)
             .Add(x => x.Model, new Signup { Name = "Ada", Email = "ada@example.com", Rating = 5 })
-            .Add(x => x.OnSave, (m, _) => { saved = m; return Task.FromResult(true); }));
+            .Add(x => x.OnSave, (m, _, _) => { saved = m; return Task.FromResult(true); }));
         Assert.Equal("Ada", cut.Find("[data-form-field=Name] input").GetAttribute("value"));
 
         cut.Render(p => p.Add(x => x.Schema, Signup.Schema).Add(x => x.Model, (Signup?)null));

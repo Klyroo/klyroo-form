@@ -162,7 +162,7 @@ Then create `Components/Pages/ContactPage.razor`. Do not call it `Contact.razor`
     });
 
     // Call your own service here. Return false to keep the form open with its values.
-    private Task<bool> SaveAsync(Contact contact, CancellationToken ct) => Task.FromResult(true);
+    private Task<bool> SaveAsync(Contact contact, FormController<Contact> form, CancellationToken ct) => Task.FromResult(true);
 
     private void Sent(Contact contact) => _sentTo = contact.Email;
 }

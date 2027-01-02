@@ -14,7 +14,7 @@ public sealed class FormErrorEntryEventArgs : EventArgs
 /// and scrolls it into view (inside <see cref="KlyFormEngine{TModel}"/> and the other form views; use <see cref="EntrySelected"/> in a layout of your own). A screen reader is told
 /// the title and the first error when a submit fails or an error of the form appears, and once the last error is gone, but not for every error fixed while editing. The summary takes no room while there is no error.
 /// </summary>
-public class KlyFormErrorSummary : ContentView
+public sealed class KlyFormErrorSummary : ContentView
 {
     /// <summary>Identifies <see cref="Form"/>.</summary>
     public static readonly BindableProperty FormProperty = BindableProperty.Create(nameof(Form), typeof(IFormRuntime), typeof(KlyFormErrorSummary), null, propertyChanged: (b, o, n) => ((KlyFormErrorSummary)b).Attach((IFormRuntime?)n));

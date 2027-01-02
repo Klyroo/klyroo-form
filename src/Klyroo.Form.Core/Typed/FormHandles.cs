@@ -76,7 +76,7 @@ internal interface IListHandle
 }
 
 /// <summary>One choice of a choice field of a typed form: the value stored in the model, and the text shown to the user.</summary>
-/// <typeparam name="TValue">The type of the value of the field.</typeparam>
+/// <typeparam name="TValue">The type of the value of the field, with its nullability for a text: <c>FormOption&lt;string?&gt;</c> for a <c>string?</c> member. A value type does not repeat the <c>?</c> of the member.</typeparam>
 /// <param name="Value">The value stored in the model when the option is selected.</param>
 /// <param name="Label">The text shown to the user.</param>
 /// <param name="Description">Optional secondary text, shown under the label in radio and checkbox lists.</param>

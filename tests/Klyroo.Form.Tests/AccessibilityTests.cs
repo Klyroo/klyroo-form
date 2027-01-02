@@ -55,7 +55,7 @@ public sealed class AccessibilityTests : BunitContext
         _ = service.CreateFormAsync(new DynamicFormSchema
         {
             Fields = [new DynamicFieldSchema { Key = "a" }],
-            OnSubmit = _ => release.Task,
+            OnSubmit = (_, _) => release.Task,
         });
         provider.Render();
         Assert.True(provider.Find("kly-modal").HasAttribute("dismissible"));
@@ -114,7 +114,7 @@ public sealed class AccessibilityTests : BunitContext
     public async Task A_form_level_error_alone_moves_focus_to_the_summary()
     {
         var form = new DynamicFormController(new DynamicFormSchema { FormKey = "f", Fields = [new DynamicFieldSchema { Key = "name" }] });
-        form.SetFormError("Server unavailable");
+        form.SetFormError("Server unavailable", blocking: true);
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, form));
 
         await cut.Find("form").SubmitAsync();
@@ -133,7 +133,7 @@ public sealed class AccessibilityTests : BunitContext
             Fields = [new DynamicFieldSchema { Key = "sku", Label = "SKU", Required = true }],
         };
         var form = new DynamicFormController(new DynamicFormSchema { FormKey = "f", Fields = [lines] });
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, form));
 
         await cut.Find("form").SubmitAsync();

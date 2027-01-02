@@ -112,7 +112,7 @@ internal sealed class FieldNode
     // The control value of a field that is worked out from the others and never typed.
     public Func<FormScope, object?>? Compute { get; init; }
 
-    public Func<FormEngine, Task>? OnClick { get; init; }
+    public Func<FormEngine, CancellationToken, Task>? OnClick { get; init; }
 
     // Display / Info block
     public FormInfoKind? DisplayKind { get; init; }
@@ -186,8 +186,8 @@ internal sealed class FormDefinition
     public IReadOnlyList<StepNode> Steps { get; init; } = [];
     public IReadOnlyList<SectionNode> Sections { get; init; } = [];
 
-    public Func<FormEngine, Task<bool>>? OnBeforeSubmit { get; init; }
-    public Func<FormEngine, Task>? OnSubmit { get; init; }
+    public Func<FormEngine, CancellationToken, Task<bool>>? OnBeforeSubmit { get; init; }
+    public Func<FormEngine, CancellationToken, Task>? OnSubmit { get; init; }
     public Func<FormEngine, int, CancellationToken, Task<bool>>? OnBeforeNext { get; init; }
     public Func<FormEngine, int, CancellationToken, Task<bool>>? OnBeforePrevious { get; init; }
 }

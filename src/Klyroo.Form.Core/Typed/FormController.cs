@@ -182,10 +182,10 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         _engine.SetError(item.Key, message, blocking);
     }
 
-    /// <summary>Sets an error on the form as a whole.</summary>
+    /// <summary>Sets an error on the form as a whole, for example when a save failed. Unless it is <paramref name="blocking"/>, the next submission or step clears it.</summary>
     /// <param name="message">The message to show.</param>
-    /// <param name="blocking"><c>true</c> to make validation fail while the error exists.</param>
-    public void SetFormError(string message, bool blocking = true)
+    /// <param name="blocking"><c>true</c> to make validation fail until <see cref="ClearErrors"/> runs.</param>
+    public void SetFormError(string message, bool blocking = false)
     {
         ArgumentNullException.ThrowIfNull(message);
         _engine.SetFormError(message, blocking);
@@ -269,17 +269,18 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
 
     /// <summary>Loads the options of a field (<c>OptionsAsync</c>) again, after they failed or changed on the server. Those on screen stay until the new ones are there. On a repeatable list it loads the options of its columns again.</summary>
     /// <param name="item">The choice field, or the list.</param>
-    /// <returns>A task that ends with the load, also when it failed: see <see cref="GetOptionsError"/>.</returns>
-    public Task ReloadOptionsAsync(FormItem<TModel> item)
+    /// <param name="cancellationToken">Stops the wait, not the load.</param>
+    /// <returns><c>true</c> when the options are there, <c>false</c> when they could not be loaded: see <see cref="GetOptionsError"/>.</returns>
+    public Task<bool> ReloadOptionsAsync(FormItem<TModel> item, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return _engine.ReloadOptionsAsync(item.Node);
+        return _engine.ReloadOptionsAsync(item.Node, cancellationToken);
     }
 
     /// <summary>Loads the options of every field of the form, or of its current step, that has an <c>OptionsAsync</c> and waits for them. A component does it itself: this is for a form without one, as in a test.</summary>
     /// <param name="cancellationToken">Stops the wait, not the loads.</param>
-    /// <returns>A task that ends when nothing loads any more, also when a load failed.</returns>
-    public Task LoadOptionsAsync(CancellationToken cancellationToken = default) => _engine.LoadOptionsAsync(cancellationToken);
+    /// <returns><c>true</c> when nothing loads any more and every field has its options, <c>false</c> when a load failed.</returns>
+    public Task<bool> LoadOptionsAsync(CancellationToken cancellationToken = default) => _engine.LoadOptionsAsync(cancellationToken);
 
     /// <summary>Restores a field to its baseline value and clears its errors and touched state.</summary>
     /// <param name="item">The field.</param>
@@ -374,7 +375,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     /// <returns><c>true</c> when there is no error.</returns>
     public bool Validate(bool currentStepOnly = false) => _engine.Validate(currentStepOnly);
 
-    /// <summary>Validates every field in effect, waiting for the asynchronous rules.</summary>
+    /// <summary>Validates every field in effect, waiting for the asynchronous rules. The checks of the model (<c>Validate</c>, <c>ValidateAsync</c> and <c>ValidateWith</c> of the schema) need a model, so only a submission runs them.</summary>
     /// <param name="currentStepOnly"><c>true</c> to validate only the current step.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns><c>true</c> when there is no error.</returns>

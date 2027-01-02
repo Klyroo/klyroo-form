@@ -125,7 +125,7 @@ public class FormTypedTests
         var person = new Person { Name = "Ada" };
         var engine = new KlyFormEngine<Person> { Schema = new PersonForm().Schema, Model = person };
         Person? saved = null;
-        engine.OnSave = (model, _) =>
+        engine.OnSave = (model, _, _) =>
         {
             saved = model;
             return Task.FromResult(false);
@@ -269,7 +269,7 @@ public class FormTypedTests
             return new Entry();
         }));
         var gate = new TaskCompletionSource<bool>();
-        engine.OnSave = (_, _) => gate.Task;
+        engine.OnSave = (_, _, _) => gate.Task;
         ((FormTextControl)View(engine, "Name").Control).Input.Text = "Ada";
 
         var submit = engine.SubmitAsync();
