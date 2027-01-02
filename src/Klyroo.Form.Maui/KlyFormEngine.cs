@@ -89,7 +89,7 @@ public sealed class KlyFormEngine<[DynamicallyAccessedMembers(FormModelTrim.Memb
     /// <summary>How the form is presented. Anything other than <see cref="FormShellMode.Inline"/> adds a close button to the header while <see cref="Cancelled"/> has a listener.</summary>
     public FormShellMode Shell { get => (FormShellMode)GetValue(ShellProperty); set => SetValue(ShellProperty, value); }
 
-    /// <summary>Text of the submit button. The default is the <see cref="FormTexts.Submit"/> text.</summary>
+    /// <summary>Text of the submit button. The default is the <c>SubmitLabel</c> of the schema, else the <see cref="FormTexts.Submit"/> text.</summary>
     public string? SubmitLabel { get => (string?)GetValue(SubmitLabelProperty); set => SetValue(SubmitLabelProperty, value); }
 
     /// <summary>Shows a reset button in the footer while the form is dirty. The default is <c>true</c>.</summary>

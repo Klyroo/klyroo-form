@@ -61,7 +61,9 @@ internal abstract class FieldAccess(FormEngine engine, FieldNode node) : IFormFi
 
     public FormWriteResult TrySet(JsonElement value)
     {
+        if (node.Compute is not null) return FormWriteResult.Fail($"\"{node.Key}\" is computed from other fields: change those.");
         var options = Options;
+        if (IsLoadingOptions) return FormWriteResult.Fail($"the options of \"{node.Key}\" are still loading: try again in a moment.");
         // A typed field reads the JSON through its codec, which also checks the value against the type; a dynamic field only has the kind rules.
         var read = node.JsonReader is { } reader
             ? reader(value, node, options, out var control, out var reason)
@@ -69,7 +71,11 @@ internal abstract class FieldAccess(FormEngine engine, FieldNode node) : IFormFi
         return read ? Store(control) : FormWriteResult.Fail(reason ?? "the value does not fit the field.");
     }
 
-    public virtual FormWriteResult Clear() => Store(FormJsonCoercion.EmptyValue(node));
+    public virtual FormWriteResult Clear() => node.Compute is null
+        ? Store(FormJsonCoercion.EmptyValue(node))
+        : FormWriteResult.Fail($"\"{node.Key}\" is computed from other fields: change those.");
+
+    protected abstract bool IsLoadingOptions { get; }
 
     public FormWriteResult Toggle() => node.Kind is FormFieldKind.Checkbox or FormFieldKind.Switch
         ? Store(!(FormValueConverter.TryConvert<bool>(Value, out var on) && on))
@@ -114,6 +120,8 @@ internal abstract class FieldAccess(FormEngine engine, FieldNode node) : IFormFi
         public override string? Error => Engine.GetError(Node.Key);
 
         public override IReadOnlyList<FormOptionItem> Options => Engine.GetFieldOptions(Node);
+
+        protected override bool IsLoadingOptions => Engine.IsLoadingOptions(Node, Engine);
 
         protected override object? Value => Engine.GetValue(Node.Key);
 
@@ -208,6 +216,8 @@ internal abstract class FieldAccess(FormEngine engine, FieldNode node) : IFormFi
         public override string? Error => Engine.GetArrayItemError(list.Key, Index, Node.Key);
 
         public override IReadOnlyList<FormOptionItem> Options => Engine.GetFieldOptions(Node, Scope);
+
+        protected override bool IsLoadingOptions => Engine.IsLoadingOptions(Node, Scope);
 
         protected override object? Value => row.GetValueOrDefault(Node.Key);
 

@@ -71,7 +71,7 @@ internal abstract class FormControl
         if (_clear is not null)
         {
             _clear.SetDescription(FormTexts.Current.Clear);
-            _clear.IsVisible = HasValue;
+            _clear.IsVisible = HasValue && Slot.Field.Compute is null;
             _clear.IsEnabled = !Slot.Disabled;
         }
         ApplyEnabled(!Slot.Disabled);
@@ -83,7 +83,20 @@ internal abstract class FormControl
     /// <summary>Enables or disables the control, which dims itself the way the web control does.</summary>
     protected virtual void ApplyEnabled(bool enabled)
     {
+        // The text of a computed field can be read, selected and copied: its entry is read-only and not dimmed. The other controls have no such state.
+        if (Slot.Field.Compute is not null && ReadOnlyInputs() > 0) enabled = true;
         if (Inner.IsEnabled != enabled) Inner.IsEnabled = enabled;
+    }
+
+    private int ReadOnlyInputs()
+    {
+        var count = 0;
+        foreach (var input in FormUi.Descendants(Inner).OfType<InputView>())
+        {
+            if (!input.IsReadOnly) input.IsReadOnly = true;
+            count++;
+        }
+        return count;
     }
 
     /// <summary>Puts the focus in the control. False when there is nothing to focus.</summary>

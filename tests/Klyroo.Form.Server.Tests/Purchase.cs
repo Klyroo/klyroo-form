@@ -85,4 +85,6 @@ public sealed class Store
     public List<(string Form, IReadOnlyDictionary<string, object?> Values)> Posted { get; } = [];
 
     public List<(string Name, string Content)> Files { get; } = [];
+
+    public List<App.TripPage.Trip> Trips { get; } = [];
 }

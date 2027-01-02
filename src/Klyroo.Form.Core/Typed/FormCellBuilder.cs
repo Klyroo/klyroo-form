@@ -50,6 +50,15 @@ public sealed class FormCellBuilder<TModel, TItem, TValue> : FormFieldBuilderBas
         return Add(s => s.DependsOnColumns = [.. s.DependsOnColumns ?? [], .. keys]);
     }
 
+    /// <summary>Works the value out from the other cells of the row, and from fields of the form, instead of letting the user type it: the total of a line. The value is computed when the form starts and after every change, before the rules run, so they and every condition read the new one. It is validated, written to the model and part of the output like any other, and the control shows it read-only. Whatever else writes the field (<c>Set</c>, a post, an agent) is ignored.</summary>
+    /// <param name="compute">Gives the value from the row and the controller of the form. It must only read, and give the same answer until a field changes. It may read other computed fields, but not itself.</param>
+    /// <returns>The builder.</returns>
+    public FormCellBuilder<TModel, TItem, TValue> Computed(Func<FormRow<TItem>, FormController<TModel>, TValue> compute)
+    {
+        ArgumentNullException.ThrowIfNull(compute);
+        return SetComputed(e => compute(e.Row<TItem>(), e.Form<TModel>()));
+    }
+
     /// <summary>Calls <paramref name="onChange"/> with the new value and the row after the cell changes, for example to fill another cell of the row.</summary>
     /// <param name="onChange">Receives the new value, the row and the controller.</param>
     /// <returns>The builder.</returns>

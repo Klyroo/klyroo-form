@@ -84,7 +84,8 @@ Set(field, value, markTouched)
    |  touched if markTouched or the field's Trigger is Input
    |  validates the field if touched and Trigger is not Submit
    |  (with Trigger Submit, clears its validation error instead)
-   |  calls OnChange, raises Changed
+   |  computes the computed fields, and validates those that changed
+   |  calls OnChange, loads the options that depend on the field, raises Changed
 Touch(field)             touched, validates unless Trigger is Submit
 Validate() / SubmitAsync()   touch and validate every field they check
 ```
@@ -109,7 +110,7 @@ After `Set`, `ResetField` or a change of a repeatable list, the controller valid
 
 Errors that your own code sets with `SetError`, such as a server response, are a separate set. They are always visible, they disappear on the next `Set` for that field, and when you mark one `blocking` it also makes `Validate()` and `SubmitAsync()` fail until it is cleared.
 
-`Validate()` and the rules in `Rule` are synchronous. A check that needs I/O, such as "is this username free", is a `RuleAsync` rule: it runs in the background once the field is touched and while it is edited (debounced, an older run cancelled by a newer one), `IsValidating(field)` reports it so the components can show a pending state, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. A rule does not run for an empty value or for one that already fails a synchronous rule, and on a column of a repeatable list it runs for each row, whose answer follows the row when it moves and is dropped when it is removed. `OnBeforeSubmit` and `OnBeforeNext` stay the place for checks that belong to the whole submission, combined with `SetError`, and `s.Validate((model, errors) => ...)` for checks on the whole model.
+`Validate()` and the rules in `Rule` are synchronous. A check that needs I/O, such as "is this username free", is a `RuleAsync` rule: it runs in the background once the field is touched and while it is edited (debounced, an older run cancelled by a newer one), `IsValidating(field)` reports it so the components can show a pending state, and `SubmitAsync()`, `NextStepAsync()` and `ValidateAsync()` wait for it. A rule does not run for an empty value or for one that already fails a synchronous rule, and on a column of a repeatable list it runs for each row, whose answer follows the row when it moves and is dropped when it is removed. `OnBeforeSubmit` and `OnBeforeNext` stay the place for checks that belong to the whole submission, combined with `SetError`, and `s.Validate((model, errors) => ...)` and its asynchronous form `s.ValidateAsync` for checks on the whole model.
 
 ## Conditions and hidden fields
 
@@ -118,6 +119,12 @@ Errors that your own code sets with `SetError`, such as a server response, are a
 `Disabled` and `DisabledWhen` are rendering hints, and every field also counts as disabled (`IsDisabled`) while `IsSubmitting` is `true`. A disabled field is still validated and still written into the model, and `Set` still changes it. On a repeatable list they also disable the cells and the add and remove buttons.
 
 `OnChange` runs after the value of its field changes: through `Set`, through `ResetField` when the value differs, and for a repeatable list after a row is added or removed or a cell changes. `Reset` does not call it, because it loads a complete state that is already consistent.
+
+## Computed fields and loaded options
+
+A field with `Computed(...)` has no state of its own: the engine works its value out when the form starts and after every change, before anything is validated, told or rendered. Computed fields may read each other. The engine repeats the round until nothing changes, and throws when that does not happen within as many rounds as there are computed fields. Nothing else can write such a field.
+
+`OptionsAsync` keeps a set of options for each combination of the values the loader reads, those of `DependsOn` and `DependsOnColumns`. Asking for the options of a field starts the load when that combination was not seen before, which is why a field loads when it is shown and not when the form is created. A load that fails stays failed until `ReloadOptionsAsync`, so a server that is down is not called on every render.
 
 ## Dirty tracking
 
@@ -146,7 +153,7 @@ SubmitAsync(ct) / SubmitAsync(save, target, ct)
    Validate() on every field            -> false on any error, or on a blocking
                                            form-level error (SubmitFailed = true)
    IsSubmitting = true
-   write the values into target, or a new model; model checks (s.Validate)
+   write the values into target, or a new model; model checks (s.Validate, then s.ValidateAsync)
    OnBeforeSubmit(model, controller)    -> false cancels
    OnSubmit(model, controller)
    save(model, ct)                      -> false cancels (your save step)

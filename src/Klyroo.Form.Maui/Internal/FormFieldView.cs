@@ -15,6 +15,12 @@ internal sealed class FormFieldView : FormNodeView
     private readonly HorizontalStackLayout _pending = new() { Spacing = 8, IsVisible = false, Opacity = 0 };
     private readonly ActivityIndicator _spinner = new() { WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center };
     private readonly Label _pendingText = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
+    // Why a list of choices is empty: its options load, or could not be loaded. Null for a field whose options are in the schema.
+    private readonly HorizontalStackLayout? _options;
+    private readonly ActivityIndicator? _optionsSpinner;
+    private readonly Label? _optionsText;
+    private readonly KlyButton? _optionsRetry;
+    private bool _optionsFailed;
     private readonly Label _disabledReason = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
     private readonly KlyButton _reset = new() { Variant = KlyButtonVariant.Link, Size = KlySize.Xs, HorizontalOptions = LayoutOptions.End, IsVisible = false };
     private readonly Grid? _create;
@@ -37,6 +43,17 @@ internal sealed class FormFieldView : FormNodeView
         _field.Help = node.Help;
         _field.AutomationId = _slot.Id + "-field";
         _root.Add(_field);
+
+        if (node.OptionsLoader is not null)
+        {
+            _optionsSpinner = new ActivityIndicator { WidthRequest = 14, HeightRequest = 14, VerticalOptions = LayoutOptions.Center };
+            _optionsText = FormUi.NewLabel(12, KlyMauiTheme.TextMuted);
+            _optionsText.VerticalOptions = LayoutOptions.Center;
+            _optionsRetry = new KlyButton { Variant = KlyButtonVariant.Link, Size = KlySize.Xs, VerticalOptions = LayoutOptions.Center };
+            _optionsRetry.Clicked += (_, _) => _ = _slot.ReloadOptionsAsync();
+            _options = new HorizontalStackLayout { Spacing = 8, IsVisible = false, Children = { _optionsSpinner, _optionsText, _optionsRetry } };
+            _root.Add(_options);
+        }
 
         if (!IsCell || node.AsyncValidators is { Count: > 0 })
         {
@@ -89,6 +106,9 @@ internal sealed class FormFieldView : FormNodeView
     /// <summary>The line that shows a check in progress: in the layout of a field with asynchronous rules whether a check runs or not.</summary>
     public View PendingLine => _pending;
 
+    /// <summary>The line that says that the options load or could not be loaded, for the tests.</summary>
+    public (View? Line, Label? Text, KlyButton? Retry) OptionsLine => (_options, _optionsText, _optionsRetry);
+
     public Label DisabledReason => _disabledReason;
 
     /// <summary>The label is the text of the checkbox and of the switch, which have no label above them.</summary>
@@ -114,6 +134,8 @@ internal sealed class FormFieldView : FormNodeView
         AutomationProperties.SetIsInAccessibleTree(_pending, validating);
         SemanticProperties.SetDescription(_pending, validating ? texts.Checking : null);
 
+        RefreshOptions(texts);
+
         var disabled = _slot.Disabled;
         // The list says why it is disabled itself: its cells only say why they are.
         _disabledReason.IsVisible = disabled && !string.IsNullOrEmpty(Node.DisabledReason) && !_slot.DisabledByList;
@@ -121,7 +143,7 @@ internal sealed class FormFieldView : FormNodeView
         if (IsCell) return;
 
         _reset.Text = texts.Reset;
-        _reset.IsVisible = Node.DirtyCheck && Context.Engine.IsFieldDirty(Node.Key);
+        _reset.IsVisible = Node.DirtyCheck && Node.Compute is null && Context.Engine.IsFieldDirty(Node.Key);
         if (_create is not null)
         {
             _createInput!.Placeholder = texts.NewOption;
@@ -130,6 +152,22 @@ internal sealed class FormFieldView : FormNodeView
             _createInput.IsEnabled = !disabled;
             UpdateCreate();
         }
+    }
+
+    private void RefreshOptions(FormTexts texts)
+    {
+        if (_options is null) return;
+        var loading = _slot.LoadingOptions;
+        var failed = !loading && _slot.OptionsError is not null;
+        _options.IsVisible = failed || (loading && _slot.Options.Count == 0);
+        _optionsSpinner!.IsVisible = loading;
+        _optionsSpinner.IsRunning = loading;
+        _optionsText!.Text = loading ? texts.LoadingOptions : failed ? texts.OptionsFailed : null;
+        _optionsText.SetThemeColor(Label.TextColorProperty, failed ? KlyMauiTheme.Resolve(KlyColor.Error).Text : KlyMauiTheme.TextMuted);
+        _optionsRetry!.Text = texts.RetryOptions;
+        _optionsRetry.IsVisible = failed;
+        if (failed && !_optionsFailed) FormUi.Announce(texts.OptionsFailed);
+        _optionsFailed = failed;
     }
 
     private void UpdateCreate()

@@ -127,6 +127,8 @@ public sealed class DynamicFieldSchema
     public IReadOnlyList<FormOptionItem>? Options { get; init; }
     /// <summary>Computes the options from the controller, for example to depend on another field. It takes precedence over <see cref="Options"/>.</summary>
     public Func<DynamicFormController, IReadOnlyList<FormOptionItem>>? OptionsFactory { get; init; }
+    /// <summary>Loads the options, for a list that lives in a database or behind an API. It takes precedence over <see cref="OptionsFactory"/> and <see cref="Options"/>. The load starts when the field is shown, and again when a field named in <see cref="DependsOn"/> changes: once the new options are there, the field is emptied when they do not offer what it holds. The options are kept for each set of those values. The token is cancelled when other options are wanted or the controller is disposed.</summary>
+    public Func<DynamicFormController, CancellationToken, ValueTask<IReadOnlyList<FormOptionItem>>>? OptionsLoader { get; init; }
     /// <summary>Turns text typed by the user into a new option. On a <see cref="FormFieldKind.Select"/> or <see cref="FormFieldKind.AutoComplete"/> field the built-in components render a text input and a create button under the control, which call <see cref="DynamicFormController.CreateFieldOption"/>.</summary>
     public Func<string, FormOptionItem?>? OnCreateOption { get; init; }
     /// <summary>Rules a <see cref="FormFieldKind.Password"/> value must satisfy. They are checked on validation, in order, and the built-in components show them as a live checklist under the field.</summary>
@@ -143,6 +145,8 @@ public sealed class DynamicFieldSchema
     public Func<object?, object?>? TransformOutput { get; init; }
     /// <summary>Called with the new value and the controller after the value of this field changes: after <see cref="DynamicFormController.SetValue"/>, after <see cref="DynamicFormController.ResetField"/> when it changes the value, and, for a repeatable list, after a row is added or removed or a cell changes. On a child of a repeatable list it is called with the cell value after <see cref="DynamicFormController.SetArrayItemValue"/>. It does not run for <see cref="DynamicFormController.Reset"/>, which loads a complete new state.</summary>
     public Action<object?, DynamicFormController>? Watch { get; init; }
+    /// <summary>Works the value out from other fields instead of letting the user type it, such as a total. It is computed when the form starts and after every change, before the rules run; the control shows it read-only, and whatever else writes the field is ignored. It must only read, and give the same answer until a field changes.</summary>
+    public Func<DynamicFormController, object?>? Computed { get; init; }
     /// <summary>Runs when the user clicks a <see cref="FormFieldKind.Button"/> field. The button never submits the form, and is disabled like other fields by <see cref="Disabled"/> and <see cref="DisabledWhen"/>.</summary>
     public Func<DynamicFormController, Task>? OnClick { get; init; }
 
@@ -208,6 +212,8 @@ public sealed class DynamicFormSchema
     public string? Description { get; init; }
     /// <summary>Small label shown above the title.</summary>
     public string? Eyebrow { get; init; }
+    /// <summary>The text of the submit button, such as <c>Create account</c>. A component with its own <c>SubmitLabel</c> wins. The default is the <c>Submit</c> text of the current locale.</summary>
+    public string? SubmitLabel { get; init; }
     /// <summary>Number of columns, from 1 to 12, of the grids that lay out the fields, including those of containers and tabs. Values outside the range are clamped. <see cref="DynamicFieldSchema.Span"/> is clamped to it. The default is 12.</summary>
     public int Columns { get; init; } = 12;
     /// <summary><c>true</c> to show the list of steps above a stepped form. The default is <c>true</c>.</summary>

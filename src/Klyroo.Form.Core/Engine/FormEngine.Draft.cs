@@ -47,6 +47,8 @@ internal sealed partial class FormEngine
             if (ValueChanged is not null && ValueDiffers(before, _state[key])) changed.Add(key);
         }
 
+        var computed = Recompute();
+        _staleChoices.Clear();
         ClearValidationState();
         _customErrors.Clear();
         SubmitFailed = false;
@@ -58,6 +60,7 @@ internal sealed partial class FormEngine
             CurrentStepIndex = Math.Clamp(draft.StepIndex, 0, Schema.Steps.Count - 1);
         }
         foreach (var key in changed) ValueChanged?.Invoke(key);
+        AfterComputed(computed);
         Changed?.Invoke();
     }
 }

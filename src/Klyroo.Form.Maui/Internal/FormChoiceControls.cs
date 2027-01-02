@@ -168,7 +168,8 @@ internal sealed class FormSelectControl : FormControl
         var placeholder = slot.Field.Placeholder ?? FormTexts.Current.SelectPlaceholder;
         _empty = new FormChoice(null, placeholder);
         var options = slot.Options;
-        if (options.Any(o => !string.IsNullOrEmpty(o.Group) || o.Disabled))
+        // Options that are loaded may turn out to have groups, and the control is chosen once.
+        if (slot.Field.OptionsLoader is not null || options.Any(o => !string.IsNullOrEmpty(o.Group) || o.Disabled))
         {
             _menu = new KlySelectMenu { Placeholder = placeholder };
             _menu.ValueChanged += (_, e) =>

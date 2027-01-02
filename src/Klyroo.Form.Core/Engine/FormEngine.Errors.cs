@@ -23,6 +23,17 @@ internal sealed partial class FormEngine
         return bracket > 0 ? key[..bracket] : key;
     }
 
+    // True for the path of a cell that exists: a row of a repeatable list and one of its columns.
+    internal bool IsCellPath(string path) =>
+        TryParseCellPath(path, out var list, out var index, out var column) && TryGetRow(list, index, out _)
+        && AllFields.FirstOrDefault(f => f.Key == list) is { } field && Columns(field).Any(c => c.Key == column);
+
+    // Where a path leads later: the same key, or the cell of the same row wherever the row is by then, null once it was removed.
+    internal Func<string?> TrackPath(string path) =>
+        TryParseCellPath(path, out var list, out var index, out var column) && TryGetRow(list, index, out var row)
+            ? () => IndexOfRow(list, row) is >= 0 and var current ? CellPath(list, current, column) : null
+            : () => path;
+
     private HashSet<string> AllFieldKeys() => AllFields.Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
 
     internal IReadOnlyList<FormErrorEntry> GetErrorEntries()

@@ -9,7 +9,8 @@ namespace Klyroo.Form;
 public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDisposable
 {
     private readonly FormEngine _engine;
-    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
+    // What the model checks reported on: a key, or a cell, whose row may have moved since.
+    private readonly List<Func<string?>> _reported = [];
     private IReadOnlyList<IFormFieldAccess>? _access;
     private IServiceProvider? _services;
     private IServiceProvider? _hostServices;
@@ -248,6 +249,38 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         return _engine.GetFieldOptions(item.Node);
     }
 
+    /// <summary>Tells whether the options of a field (<c>OptionsAsync</c>) are loading. It starts the load when nothing did yet.</summary>
+    /// <param name="item">The choice field.</param>
+    /// <returns><c>true</c> while they load.</returns>
+    public bool IsLoadingOptions(FormItem<TModel> item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return _engine.IsLoadingOptions(item.Node, _engine);
+    }
+
+    /// <summary>Gets why the options of a field (<c>OptionsAsync</c>) could not be loaded.</summary>
+    /// <param name="item">The choice field.</param>
+    /// <returns>The exception, or <c>null</c> when they are there or still loading.</returns>
+    public Exception? GetOptionsError(FormItem<TModel> item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return _engine.OptionsError(item.Node, _engine);
+    }
+
+    /// <summary>Loads the options of a field (<c>OptionsAsync</c>) again, after they failed or changed on the server. Those on screen stay until the new ones are there. On a repeatable list it loads the options of its columns again.</summary>
+    /// <param name="item">The choice field, or the list.</param>
+    /// <returns>A task that ends with the load, also when it failed: see <see cref="GetOptionsError"/>.</returns>
+    public Task ReloadOptionsAsync(FormItem<TModel> item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return _engine.ReloadOptionsAsync(item.Node);
+    }
+
+    /// <summary>Loads the options of every field of the form, or of its current step, that has an <c>OptionsAsync</c> and waits for them. A component does it itself: this is for a form without one, as in a test.</summary>
+    /// <param name="cancellationToken">Stops the wait, not the loads.</param>
+    /// <returns>A task that ends when nothing loads any more, also when a load failed.</returns>
+    public Task LoadOptionsAsync(CancellationToken cancellationToken = default) => _engine.LoadOptionsAsync(cancellationToken);
+
     /// <summary>Restores a field to its baseline value and clears its errors and touched state.</summary>
     /// <param name="item">The field.</param>
     public void ResetField(FormItem<TModel> item)
@@ -357,7 +390,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     /// <returns><c>true</c> if the step changed.</returns>
     public Task<bool> PreviousStepAsync(CancellationToken cancellationToken = default) => _engine.PreviousStepAsync(cancellationToken);
 
-    /// <summary>Validates every field in effect, runs the model checks, <c>OnBeforeSubmit</c> and <c>OnSubmit</c>, and on success takes a new baseline so the form is no longer dirty. The model is created from the values for the checks and hooks and then dropped; use the overload with a save step to get it.</summary>
+    /// <summary>Validates every field in effect, runs the model checks (<c>Validate</c>, then <c>ValidateAsync</c> and <c>ValidateWith</c>), <c>OnBeforeSubmit</c> and <c>OnSubmit</c>, and on success takes a new baseline so the form is no longer dirty. The model is created from the values for the checks and hooks and then dropped; use the overload with a save step to get it.</summary>
     /// <param name="cancellationToken">Passed to the asynchronous rules and to the hooks. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form can be edited and submitted again; it does not count as a failed submission. Once <c>OnSubmit</c> has started, only the code that receives the token stops for it.</param>
     /// <returns><c>true</c> if the form was submitted.</returns>
     public Task<bool> SubmitAsync(CancellationToken cancellationToken = default) => _engine.SubmitAsync((_, ct) => RunAsync(null, default, ct), cancellationToken);
@@ -376,7 +409,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     private async Task<bool> RunAsync(Func<TModel, CancellationToken, Task<bool>>? save, TModel? target, CancellationToken cancellationToken)
     {
         var state = Schema.State;
-        var needsModel = save is not null || state.Validators.Count > 0 || state.BeforeSubmit is not null || state.OnSubmit is not null;
+        var needsModel = save is not null || state.ChecksModel || state.BeforeSubmit is not null || state.OnSubmit is not null;
         FormWritePlan? plan = null;
         IReadOnlyList<IReadOnlyList<Dictionary<string, object?>>> written = [];
         TModel? model = default;
@@ -400,7 +433,7 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
         {
             if (model is not null)
             {
-                if (!CheckModel(model)) return Rollback(plan);
+                if (!await CheckModelAsync(model, cancellationToken)) return Rollback(plan);
                 if (state.BeforeSubmit is { } before && !await before(model, this, cancellationToken)) return Rollback(plan);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (state.OnSubmit is { } submit) await submit(model, this, cancellationToken);
@@ -434,28 +467,37 @@ public sealed class FormController<TModel> : IFormRuntime, IEngineOwner, IDispos
     }
 
     // The checks of the model report on the fields they name: the errors of the previous submission are cleared first, so a fixed field stops showing one.
-    private bool CheckModel(TModel model)
+    private async ValueTask<bool> CheckModelAsync(TModel model, CancellationToken cancellationToken)
     {
-        foreach (var key in _reported) _engine.ClearError(key);
+        foreach (var reported in _reported)
+        {
+            if (reported() is { } key) _engine.ClearError(key);
+        }
         _reported.Clear();
-        var validators = Schema.State.Validators;
-        if (validators.Count == 0) return true;
+        var state = Schema.State;
+        if (!state.ChecksModel) return true;
         var errors = new FormModelErrors<TModel>(_engine.ActiveFields.Select(f => f.Key), Services);
-        foreach (var validator in validators) validator(model, errors);
+        foreach (var validator in state.Validators) validator(model, errors);
+        // A question to a server is for a model that is right as far as the form can tell, like the asynchronous rule of a field.
+        if (errors.Items.Count == 0)
+        {
+            foreach (var validator in state.AsyncValidators) await validator(model, errors, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
         foreach (var (member, message) in errors.Items)
         {
             var key = member is null ? null : ResolveKey(member);
             if (key is null) _engine.SetFormError(message, blocking: false);
             else _engine.SetError(key, message, blocking: false);
-            _reported.Add(key ?? FormEngine.FormErrorKey);
+            _reported.Add(_engine.TrackPath(key ?? FormEngine.FormErrorKey));
         }
         return errors.Items.Count == 0;
     }
 
-    // A key, or a member name that exactly one bound field has.
+    // A key, a cell path (Lines[0].Sku), or a member name that exactly one bound field has.
     private string? ResolveKey(string member)
     {
-        if (Schema.Bindings.Any(b => b.Key == member)) return member;
+        if (Schema.Bindings.Any(b => b.Key == member) || _engine.IsCellPath(member)) return member;
         var byName = Schema.Bindings.Where(b => b.Member.Name == member).ToList();
         return byName.Count == 1 ? byName[0].Key : null;
     }

@@ -101,7 +101,7 @@ DynamicFormService.CreateFormAsync takes a DynamicFormSchema and returns a Dynam
 
 ### `KlyFormProvider`
 
-Host of the overlay forms opened with FormService (typed) and DynamicFormService (runtime). Mount one instance in the layout with the render mode of your pages ( &lt;KlyFormProvider @rendermode="InteractiveServer" /> , or without one when the whole app is interactive), and call Boolean}}) or Boolean}}) from anywhere in the same scope.
+Host of the overlay forms opened with FormService (typed) and DynamicFormService (runtime). Mount one instance in the layout with the render mode of your pages ( &lt;KlyFormProvider @rendermode="InteractiveServer" /> , or without one when the whole app is interactive), and call FormOverlayOptions{``0}) or Boolean}}) from anywhere in the same scope.
 
 #### Parameters
 

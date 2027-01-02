@@ -8,6 +8,8 @@ Task-oriented recipes. Each one states a goal, shows complete code and explains 
 - [Check a value against a service while the user types](#check-a-value-against-a-service-while-the-user-types)
 - [Save from the component and keep the form busy](#save-from-the-component-and-keep-the-form-busy)
 - [Show and require fields conditionally](#show-and-require-fields-conditionally)
+- [Compute a field from others](#compute-a-field-from-others)
+- [Load the options of a field](#load-the-options-of-a-field)
 - [Build a multi-step wizard](#build-a-multi-step-wizard)
 - [Build a settings page with sections](#build-a-settings-page-with-sections)
 - [Open a form in a dialog from anywhere](#open-a-form-in-a-dialog-from-anywhere)
@@ -340,6 +342,61 @@ public static class BookingForm
 
 `s.ValidateMode` turns kinds of checks off for the whole form. It is a `FormValidationMode`: `All` (the default), `RequiredOnly`, `ValidatorsOnly` or `None`, for example to let a user save an unfinished draft with the same fields.
 
+### Check the model with a service or another library
+
+`s.ValidateAsync` is the same check for code that waits, such as a question to your server. It runs after every `Validate` and only when they found nothing, so your server is not asked about a model that is already wrong:
+
+```csharp
+s.ValidateAsync(async (booking, errors, ct) =>
+{
+    if (!await rooms.AreFreeAsync(booking.Arrival, booking.Departure, booking.Rooms, ct))
+        errors.Add("There are not enough free rooms on these days");
+});
+```
+
+A check that several forms share, or that needs the services of the user, is a class. Implement `IFormValidator<TModel>`, register it and name it in the schema. It is asked for on each submit from the services of the form, so it can depend on a scoped service such as a database context:
+
+```csharp
+public sealed class BookingValidator(RoomStore rooms) : IFormValidator<Booking>
+{
+    public async ValueTask ValidateAsync(Booking model, FormModelErrors<Booking> errors, CancellationToken cancellationToken)
+    {
+        if (!await rooms.AreFreeAsync(model.Arrival, model.Departure, model.Rooms, cancellationToken))
+            errors.Add("There are not enough free rooms on these days");
+    }
+}
+
+// Program.cs
+builder.Services.AddScoped<BookingValidator>();
+
+// The schema
+s.ValidateWith<BookingValidator>();
+```
+
+The components give the form its services. Without a component, set `FormController<TModel>.Services`, or pass an object with `s.ValidateWith(validator)`.
+
+The same interface runs the validators of another library. This one is for FluentValidation, and works for every model:
+
+```csharp
+public sealed class FluentFormValidator<TModel>(IValidator<TModel> validator) : IFormValidator<TModel>
+{
+    public async ValueTask ValidateAsync(TModel model, FormModelErrors<TModel> errors, CancellationToken cancellationToken)
+    {
+        var result = await validator.ValidateAsync(model, cancellationToken);
+        foreach (var failure in result.Errors) errors.Add(failure.PropertyName, failure.ErrorMessage);
+    }
+}
+
+// Program.cs
+builder.Services.AddScoped<IValidator<Booking>, BookingRules>();
+builder.Services.AddScoped(typeof(FluentFormValidator<>));
+
+// The schema
+s.ValidateWith<FluentFormValidator<Booking>>();
+```
+
+`errors.Add` reads the names such a library gives: `Arrival`, `Address.City`, and `Lines[0].Sku` for a cell of a repeatable list. A name that matches no field makes the error one of the form, so nothing is lost.
+
 ### Give the fields of a form common settings
 
 A convention is a `FormFieldConvention`: a method that receives each field declared from a member and adjusts it. It runs after the defaults of the member type and before the settings of the `Field` call, so what you write on a field always wins:
@@ -402,6 +459,8 @@ public static readonly FormSchema<Registration> Register = FormSchema.For<Regist
 Every hook has a form with a `CancellationToken` as its last parameter: `s.OnBeforeSubmit(async (registration, form, ct) => ...)`, and the same for `OnSubmit`, `OnBeforeNext` and `OnBeforePrevious`. Pass it to your service, and see [Cancel a submission](#cancel-a-submission).
 
 `SetError` takes a `blocking` argument. A blocking error makes `Validate()` and `SubmitAsync()` fail until it is cleared, without calling your service again. Use it when you set the error outside of the submit pipeline, for example from `OnBeforeNext` in a wizard. For an error set inside `OnBeforeSubmit`, which already returns `false`, the default is enough.
+
+For a cell of a repeatable list, set the error on its row: `form.Rows(lines)[2].SetError(product, "Out of stock")`. It follows the row when it moves.
 
 `SetFormError(message)` reports a failure that belongs to no field. `ClearErrors(handle)` clears the errors of one field, and `ClearErrors()` clears every error.
 
@@ -522,6 +581,83 @@ public sealed class BillingCard
     });
 }
 ```
+
+## Compute a field from others
+
+Goal: show the total of an order while the user fills it in, and save it with the order.
+
+```csharp
+public sealed class Order
+{
+    public List<OrderLine> Lines { get; set; } = [];
+    public decimal Shipping { get; set; } = 5m;
+    public decimal Total { get; set; }
+}
+
+public sealed class OrderLine
+{
+    public string Product { get; set; } = "";
+    public int Quantity { get; set; } = 1;
+    public decimal Price { get; set; }
+    public decimal Amount { get; set; }
+}
+
+public static class OrderForm
+{
+    public static readonly FormSchema<Order> Schema = FormSchema.For<Order>(s =>
+    {
+        FormField<OrderLine, decimal> amount = null!;
+        var lines = s.List(m => m.Lines, row =>
+        {
+            row.Field(l => l.Product);
+            var quantity = row.Field(l => l.Quantity);
+            var price = row.Field(l => l.Price);
+            amount = row.Field(l => l.Amount, f => f.Computed((line, form) => line.Get(quantity) * line.Get(price)));
+        });
+        var shipping = s.Field(m => m.Shipping);
+        s.Field(m => m.Total, f => f
+            .Computed(form => form.Rows(lines).Sum(line => line.Get(amount)) + form.Get(shipping))
+            .Rule(total => total <= 10_000m, "Call us for an order of this size"));
+    });
+}
+```
+
+The value is computed when the form starts and after every change, before the rules run and before `OnChange`, so they and every condition read the new one. A computed field may read others, in any order. There is nothing to list in `DependsOn`. The function must only read, and give the same answer until a field changes: a field that reads itself, directly or through another one, throws an `InvalidOperationException` that names it.
+
+The user can read, select and copy the value of an input but not change it: the input is `readonly`. A control without that state, such as a switch or a select, is disabled. Everything else that writes the field is ignored: `Set`, a posted value, a restored draft, an agent. The value is written into the model like any other. Add `OmitFromOutput()` when the value is only there to be seen.
+
+A computed field is for a value the form can work out at once. To suggest a value that the user may change, use `OnChange` on the field it comes from.
+
+## Load the options of a field
+
+Goal: load the countries from your API, and the cities of the chosen country, without writing the loading and failure states yourself.
+
+```csharp
+public static FormSchema<Address> Create(IPlaces places) => FormSchema.For<Address>(s =>
+{
+    var country = s.Field(m => m.Country, f => f
+        .OptionsAsync(async (form, ct) => [.. (await places.GetCountriesAsync(ct)).Select(c => new FormOption<string>(c.Code, c.Name))]));
+    s.Field(m => m.City, f => f
+        .Required()
+        .OptionsAsync(async (form, ct) => [.. (await places.GetCitiesAsync(form.Get(country), ct)).Select(c => new FormOption<string>(c.Id, c.Name))])
+        .DependsOn(country));
+});
+```
+
+The load starts when the field is shown. Name the fields it reads with `DependsOn`: when one of them changes, the options load again, and a choice that the new ones do not offer is emptied. The options are kept for each set of values, so choosing France again does not ask your server again, and ten rows with the same product load their sizes once. A load that nobody needs any more is cancelled through the token.
+
+| While | The field |
+| :--- | :--- |
+| The options load | says so, has `aria-busy`, and keeps its value |
+| The load failed | says so, with a button to try again, and keeps its value. The exception goes to the log, not to the page |
+| The form is submitted | the submission waits for the options of a value that changed, because the choice may have to go |
+| The page renders without interactivity | the page waits for the options, and a post checks the posted choice against those of the posted values |
+
+`form.ReloadOptionsAsync(city)` loads them again, for example after you added a city. `IsLoadingOptions(city)` and `GetOptionsError(city)` are there for a layout of your own. `s.MultiSelect(m => m.Interests, async (form, ct) => ...)` loads the options of a multiple choice. In a repeatable list, `OptionsAsync` receives the row first and `DependsOnColumns` names the columns it reads.
+
+A list with thousands of entries does not belong in a select: use [a control of your own](#add-your-own-control) that searches on the server.
+
+In a test, `await form.LoadOptionsAsync()` waits for everything the form loads.
 
 ## Build a multi-step wizard
 
@@ -775,6 +911,20 @@ private async Task Create()
 }
 ```
 
+To set more than one of these, pass `FormOverlayOptions<TModel>`. It also names the button, since the same form often says "Create" for a new item and "Save" for an existing one:
+
+```csharp
+var outcome = await Forms.CreateFormAsync(Schema, new FormOverlayOptions<NewProject>
+{
+    Model = project,
+    Mode = FormShellMode.Drawer,
+    SubmitLabel = "Save",
+    OnSave = SaveAsync,
+});
+```
+
+A form that says the same everywhere sets `s.SubmitLabel = "Create project"` in its schema.
+
 `onSave` receives the model with the values written into it, the controller, on which you report the reason (`SetError` puts it on a field), and a token that is cancelled when the form goes away. When it returns `false` or throws, the model gets its previous values again; a call that throws also shows the general notice of the components. `SubmitActiveFormAsync(ct)` submits the open form from code and runs `onSave` too.
 
 The schema hooks `OnBeforeSubmit` and `OnSubmit` run once per submit. Calling `CreateFormAsync` while another form is open replaces it, and the replaced form's task completes with `IsCompleted` set to `false`, as if the user had closed it. The same happens to an open form when the scope of the service ends (a closed tab in Blazor Server), so your code after the `await` always runs: check `IsCompleted` before you use the model. `AddKlyrooForm()` registers `FormService` and `DynamicFormService` as scoped services, and one `KlyFormProvider` hosts both.
@@ -904,7 +1054,7 @@ public static class CartForm
 }
 ```
 
-`row.Field(...)` gives a `FormCellBuilder<TModel, TItem, TValue>`. Its `VisibleWhen`, `DisabledWhen`, `Required`, `Options`, `Rule`, `RuleAsync` and `OnChange` receive the row, a `FormRow<TItem>`, and then the controller, and they are asked for each row:
+`row.Field(...)` gives a `FormCellBuilder<TModel, TItem, TValue>`. Its `VisibleWhen`, `DisabledWhen`, `Required`, `Options`, `OptionsAsync`, `Computed`, `Rule`, `RuleAsync` and `OnChange` receive the row, a `FormRow<TItem>`, and then the controller, and they are asked for each row:
 
 - A cell hidden in one row is skipped by validation and left out of the write of that item, which keeps the value it had. The same column stays in the other rows.
 - `DependsOnColumns` names the columns a rule reads, so changing one of them checks the cell of that row again. `DependsOn` names fields outside the list.

@@ -109,8 +109,11 @@ internal sealed partial class FormEngine
             _state[arrayField.Key] = list;
         }
         list.Add(NewArrayRow(arrayField));
+        var computed = Recompute();
         AfterListChanged(arrayField, list);
         ValueChanged?.Invoke(arrayField.Key);
+        AfterComputed(computed);
+        ReloadDependentOptions(new NodeKey(arrayField.Key));
         Changed?.Invoke();
     }
 
@@ -155,16 +158,28 @@ internal sealed partial class FormEngine
     {
         PruneCellChecks(arrayKey);
         ReannounceCellChecks(arrayKey);
+        var computed = Recompute();
         if (FindField(arrayKey) is { } arrayField) AfterListChanged(arrayField, list);
         ValueChanged?.Invoke(arrayKey);
+        AfterComputed(computed);
+        ReloadDependentOptions(new NodeKey(arrayKey));
         Changed?.Invoke();
     }
 
     internal void SetArrayItemValue(string arrayKey, int index, string childKey, object? value, bool markTouched = false)
     {
         if (!TryGetRow(arrayKey, index, out var row)) return;
+        // Nobody writes a computed cell, as for a field.
+        if (FindCell(arrayKey, row, childKey) is { Node.Compute: not null } own)
+        {
+            if (markTouched) _touchedCells.Add(own.Key);
+            AfterComputed(Recompute());
+            Changed?.Invoke();
+            return;
+        }
         var changed = ValueChanged is not null && (!row.TryGetValue(childKey, out var before) || ValueDiffers(before, value));
         row[childKey] = value;
+        var computed = Recompute();
         // An error your code set on the cell goes with the value it was about, like the error of a field on Set.
         _customErrors.Remove(CellPath(arrayKey, index, childKey));
         if (FindCell(arrayKey, row, childKey) is { List: { } arrayField, Node: var child } target)
@@ -191,6 +206,8 @@ internal sealed partial class FormEngine
         }
         // A change hook may have moved the row, or removed it.
         if (changed && IndexOfRow(arrayKey, row) is >= 0 and var current) ValueChanged?.Invoke(CellPath(arrayKey, current, childKey));
+        AfterComputed(computed);
+        ReloadDependentOptions(new NodeKey(arrayKey, row, childKey));
         Changed?.Invoke();
     }
 
@@ -233,6 +250,7 @@ internal sealed partial class FormEngine
             : child.DefaultFactory is { } factory ? factory(this) : child.DefaultValue;
         var changed = !ValuesEqual(row.GetValueOrDefault(child.Key), value);
         row[child.Key] = value;
+        var computed = Recompute();
         var target = new Target(child, arrayField, row);
         _customErrors.Remove(CellPath(arrayField.Key, index, child.Key));
         _cellErrors.TryRemove(target.Key, out _);
@@ -244,6 +262,8 @@ internal sealed partial class FormEngine
             child.Watch?.Invoke(value, ScopeOf(target));
             AfterListChanged(arrayField, GetArrayItems(arrayField.Key), row, child.Key);
         }
+        AfterComputed(computed);
+        ReloadDependentOptions(new NodeKey(arrayField.Key, row, child.Key));
         // A change hook may have moved the row, or removed it.
         if (IndexOfRow(arrayField.Key, row) is >= 0 and var current) ValuesReset?.Invoke(CellPath(arrayField.Key, current, child.Key));
         Changed?.Invoke();

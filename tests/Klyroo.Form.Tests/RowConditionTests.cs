@@ -388,7 +388,7 @@ public sealed class RowConditionTests : BunitContext
     {
         var (schema, h) = Declare(size: (f, h) => f.Options((row, _) => row.Get(h.Product) == "shirt" ? [new("M", "Medium")] : [new("XS", "Tiny")]));
         var form = new FormController<Quote>(schema, new Quote());
-        FormPostBinder.Bind(form.Engine, new FormPostData
+        PostKit.Bind(form.Engine, new FormPostData
         {
             Values = new Dictionary<string, string[]> { ["Lines"] = [""] },
             Rows = new Dictionary<string, Dictionary<int, Dictionary<string, string[]>>>

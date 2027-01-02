@@ -56,7 +56,60 @@ else if (Engine is not null && Node is { } hidden && Posts)
         Engine?.UseLocaleMessages(Texts.Messages);
     }
 
+    // Loads the options of the field, or of the columns of the list: static rendering waits for it, an interactive page shows that they load meanwhile.
+    protected override Task OnParametersSetAsync() =>
+        Engine is not null && Node is { } node && Engine.ShouldRenderField(node) ? Engine.LoadOptionsOfAsync(node, _disposed.Token) : Task.CompletedTask;
+
+    private readonly CancellationTokenSource _disposed = new();
+
+    private Exception? _loggedOptionsError;
+
     private int Cols => FormLayout.Columns(Engine.Schema);
+
+    // A computed field is shown by an input the user can read, select and copy from, but not change. The other controls have no such state and are disabled.
+    private static bool IsReadOnly(ControlBinding b) => b.Field.Compute is not null;
+
+    private static FormScope ScopeOf(ControlBinding b) => b.Scope ?? b.Engine;
+
+    private static bool IsChoiceList(FieldNode field) =>
+        field.Kind is FormFieldKind.Radio or FormFieldKind.CheckboxGroup || (field.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete && field.Multiple);
+
+    // Says that the options load or could not be loaded. A select says the first in its own empty option, so only a screen reader hears it here; nothing moves.
+    private RenderFragment OptionsStatus(ControlBinding b)
+    {
+        var field = b.Field;
+        if (field.OptionsLoader is null) return _ => { };
+        var loading = b.Engine.IsLoadingOptions(field, ScopeOf(b));
+        var failure = loading ? null : b.Engine.OptionsError(field, ScopeOf(b));
+        if (failure is not null && !ReferenceEquals(failure, _loggedOptionsError))
+        {
+            _loggedOptionsError = failure;
+            Logger.LogWarning(failure, "The options of the field \"{Field}\" could not be loaded.", field.Key);
+        }
+        var shown = failure is not null || (loading && IsChoiceList(field) && b.Options().Count == 0);
+        return @<div role="status" class="@(shown ? "flex min-h-6 items-center gap-2 text-xs" : "sr-only")" data-slot="form-options-status"
+                     data-state="@(loading ? "loading" : failure is not null ? "failed" : "ready")">
+            @if (loading)
+            {
+                @if (shown)
+                {
+                    <span class="size-3 animate-spin rounded-full border-2 border-(--klyroo-border) border-t-(--klyroo-primary)" aria-hidden="true"></span>
+                }
+                <span class="text-(--klyroo-text-muted)">@Texts.LoadingOptions</span>
+            }
+            else if (failure is not null)
+            {
+                <span class="text-(--klyroo-error-text)">@Texts.OptionsFailed</span>
+                @if (!Posts)
+                {
+                    <button type="button" class="font-semibold text-(--klyroo-primary-text) hover:underline" data-slot="form-options-retry"
+                            @onclick="@(() => b.Engine.ReloadOptionsAsync(field, ScopeOf(b)))">
+                        @Texts.RetryOptions
+                    </button>
+                }
+            }
+        </div>;
+    }
 
     // True when the form posts from static server rendering: the controls carry names, the buttons post an action, and what needs script is left out.
     private bool Posts => Ui.Posts;
@@ -81,7 +134,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
     // A disabled control does not post: its value goes in hidden inputs.
     private static RenderFragment CarryDisabled(ControlBinding b) => builder =>
     {
-        if (b.Name is not null && b.Disabled && b.Field.Kind != FormFieldKind.File) FormPostMarkup.WriteValue(builder, b.Name, b.Value);
+        if (b.Name is not null && b.Disabled && b.Field.Compute is null && b.Field.Kind != FormFieldKind.File) FormPostMarkup.WriteValue(builder, b.Name, b.Value);
     };
 
     private static bool HasInlineLabel(FormFieldKind kind) => kind is FormFieldKind.Checkbox or FormFieldKind.Switch;
@@ -97,8 +150,10 @@ else if (Engine is not null && Node is { } hidden && Posts)
         return list.Count == 0 ? null : string.Join(' ', list);
     }
 
-    private static string InputClass(string? error, string extra = "") =>
-        $"h-9 w-full rounded-(--klyroo-radius) border {(error is not null ? "border-(--klyroo-error)" : "border-(--klyroo-border-accented)")} bg-(--klyroo-bg) px-3 text-xs text-(--klyroo-text) placeholder:text-(--klyroo-text-dimmed) disabled:opacity-50 {extra}".Trim();
+    private static string InputClass(ControlBinding b, string extra = "") => InputClass(b.Error is not null, IsReadOnly(b), extra);
+
+    private static string InputClass(bool invalid, bool readOnly, string extra = "") =>
+        $"h-9 w-full rounded-(--klyroo-radius) border {(invalid ? "border-(--klyroo-error)" : "border-(--klyroo-border-accented)")} {(readOnly ? "bg-(--klyroo-bg-muted)" : "bg-(--klyroo-bg)")} px-3 text-xs text-(--klyroo-text) placeholder:text-(--klyroo-text-dimmed) disabled:opacity-50 {extra}".Trim();
 
     private const string ClearButtonClass = "inline-flex size-8 shrink-0 items-center justify-center rounded-(--klyroo-radius) border border-(--klyroo-border-accented) text-xs text-(--klyroo-text-muted) hover:text-(--klyroo-text) disabled:opacity-50";
 
@@ -168,7 +223,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
         var helpId = string.IsNullOrEmpty(field.Help) ? null : $"{fieldId}-help";
         var errorId = error is null ? null : $"{fieldId}-error";
         var showLabel = !string.IsNullOrEmpty(field.Label) && !HasInlineLabel(field.Kind);
-        var showReset = field.DirtyCheck && isDirty && !Posts;
+        var showReset = field.DirtyCheck && isDirty && field.Compute is null && !Posts;
         // A field with asynchronous rules keeps a status element in its header whether a check runs or not, one line high, so starting or ending a check
         // never moves what is below the field (a submit button pressed as the field is left would move under the pointer and lose the click).
         var checksAsync = field.AsyncValidators is { Count: > 0 } && !Posts;
@@ -199,7 +254,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
 
         return @<div style="@spanStyle" class="flex flex-col gap-1.5" data-slot="form-field" data-form-field="@field.Key"
                      data-kind="@field.Kind.ToString().ToLowerInvariant()" data-invalid="@(error is not null ? "true" : null)"
-                     aria-busy="@(validating ? "true" : null)" data-validating="@(validating ? "true" : null)">
+                     aria-busy="@(validating || form.IsLoadingOptions(field, form) ? "true" : null)" data-validating="@(validating ? "true" : null)">
             @if (showHeader)
             {
                 <div class="flex items-center justify-between gap-2" data-slot="form-field-header">
@@ -260,6 +315,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
             }
 
             @RenderControl(form, field, binding)
+            @OptionsStatus(binding)
             @CarryDisabled(binding)
 
             @if (field.OnCreateOption is not null && field.Kind is FormFieldKind.Select or FormFieldKind.AutoComplete && !Posts)
@@ -462,6 +518,8 @@ else if (Engine is not null && Node is { } hidden && Posts)
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
+        await _disposed.CancelAsync();
+        _disposed.Dispose();
         if (_js is not null) await _js.DisposeAsync();
     }
 
@@ -628,7 +686,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
         };
         return @<div style="@(FormLayout.SpanStyle(child.Span, cols))" class="flex flex-col gap-1" data-slot="form-array-cell"
                      data-child="@key" data-invalid="@(error is not null ? "true" : null)"
-                     aria-busy="@(validating ? "true" : null)" data-validating="@(validating ? "true" : null)">
+                     aria-busy="@(validating || form.IsLoadingOptions(child, scope) ? "true" : null)" data-validating="@(validating ? "true" : null)">
             @if (showLabel || checksAsync || !string.IsNullOrEmpty(child.Hint))
             {
                 <div class="flex items-center justify-between gap-2 text-[11px] text-(--klyroo-text-muted)">
@@ -677,6 +735,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                 <p id="@descriptionId" class="m-0 text-[11px] text-(--klyroo-text-muted)" data-slot="form-array-cell-description">@child.Description</p>
             }
             @RenderControl(form, child, binding)
+            @OptionsStatus(binding)
             @CarryDisabled(binding)
             @if (disabled && !listDisabled && !string.IsNullOrEmpty(child.DisabledReason))
             {
@@ -710,11 +769,12 @@ else if (Engine is not null && Node is { } hidden && Posts)
                               rows="3"
                               autocomplete="@field.Autocomplete"
                               inputmode="@field.InputMode"
-                              disabled="@b.Disabled"
+                              disabled="@(b.Disabled && !IsReadOnly(b))"
+                              readonly="@IsReadOnly(b)"
                               maxlength="@field.MaxLength"
                               placeholder="@field.Placeholder"
                               aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
-                              class="w-full rounded-(--klyroo-radius) border @(b.Error is not null ? "border-(--klyroo-error)" : "border-(--klyroo-border-accented)") bg-(--klyroo-bg) p-2.5 text-xs text-(--klyroo-text) placeholder:text-(--klyroo-text-dimmed) disabled:opacity-50"
+                              class="w-full rounded-(--klyroo-radius) border @(b.Error is not null ? "border-(--klyroo-error)" : "border-(--klyroo-border-accented)") @(IsReadOnly(b) ? "bg-(--klyroo-bg-muted)" : "bg-(--klyroo-bg)") p-2.5 text-xs text-(--klyroo-text) placeholder:text-(--klyroo-text-dimmed) disabled:opacity-50"
                               value="@strVal"
                               data-slot="@b.Slot"
                               @oninput="@(e => b.Set(e.Value?.ToString()))"
@@ -742,7 +802,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                                    placeholder="@field.Placeholder"
                                    value="@(b.Name is null ? strVal : null)"
                                    aria-invalid="@invalid" aria-required="@required" aria-describedby="@(Join(b.DescribedBy, requirementsId))"
-                                   class="@(InputClass(b.Error, "pe-14"))"
+                                   class="@(InputClass(b, "pe-14"))"
                                    data-slot="@b.Slot"
                                    @oninput="@(e => b.Set(e.Value?.ToString()))"
                                    @onblur="@b.Blur" />
@@ -789,11 +849,12 @@ else if (Engine is not null && Node is { } hidden && Posts)
                            step="@field.Step?.ToString(CultureInfo.InvariantCulture)"
                            autocomplete="@field.Autocomplete"
                            inputmode="@field.InputMode"
-                           disabled="@b.Disabled"
+                           disabled="@(b.Disabled && !IsReadOnly(b))"
+                           readonly="@IsReadOnly(b)"
                            placeholder="@field.Placeholder"
                            value="@NumberText(b.Value, strVal)"
                            aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
-                           class="@(InputClass(b.Error))"
+                           class="@(InputClass(b))"
                            data-slot="@b.Slot"
                            @oninput="@(e => OnNumberInput(b, e.Value?.ToString()))"
                            @onblur="@b.Blur" />
@@ -860,16 +921,22 @@ else if (Engine is not null && Node is { } hidden && Posts)
 
             case FormFieldKind.Select:
                 var options = b.Options();
+                var loading = form.IsLoadingOptions(field, ScopeOf(b));
                 return @<div class="flex items-center gap-1.5">
                     <select id="@b.Id"
                             name="@b.Name"
                             disabled="@b.Disabled"
                             value="@strVal"
                             aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
-                            class="@(InputClass(b.Error))"
+                            class="@(InputClass(b))"
                             data-slot="@b.Slot"
                             @onchange="@(e => b.Commit(string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value?.ToString()))">
-                        <option value="">@(field.Placeholder ?? Texts.SelectPlaceholder)</option>
+                        <option value="">@(options.Count == 0 && loading ? Texts.LoadingOptions : field.Placeholder ?? Texts.SelectPlaceholder)</option>
+                        @if (strVal.Length > 0 && field.OptionsLoader is not null && options.All(o => o.Value != strVal))
+                        {
+                            @* The value has no label until its options are there, and must not look empty meanwhile. *@
+                            <option value="@strVal" selected="@true">@(loading ? Texts.LoadingOptions : strVal)</option>
+                        }
                         @foreach (var (group, groupItems) in GroupOptions(options))
                         {
                             if (group is null)
@@ -911,7 +978,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                            placeholder="@field.Placeholder"
                            value="@display"
                            aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
-                           class="@(InputClass(b.Error))"
+                           class="@(InputClass(b))"
                            data-slot="@b.Slot"
                            @oninput="@(e => OnAutoCompleteInput(b, acOptions, e.Value?.ToString()))"
                            @onblur="@(() => { Ui.Drafts.Remove(b.Id); b.Blur(); })" />
@@ -936,7 +1003,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                     <input id="@($"{b.Id}-start")" name="@b.Name" type="date" aria-label="@Texts.StartDate"
                            disabled="@b.Disabled" value="@start" max="@(end.Length > 0 ? end : null)"
                            aria-invalid="@invalid" aria-required="@required"
-                           class="@(InputClass(b.Error, "flex-1"))"
+                           class="@(InputClass(b, "flex-1"))"
                            data-slot="form-date-range-start"
                            @oninput="@(e => b.Set(ToRange(e.Value?.ToString(), RangePart(b.Current(), 1))))"
                            @onblur="@b.Blur" />
@@ -944,7 +1011,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                     <input id="@($"{b.Id}-end")" name="@b.Name" type="date" aria-label="@Texts.EndDate"
                            disabled="@b.Disabled" value="@end" min="@(start.Length > 0 ? start : null)"
                            aria-invalid="@invalid" aria-required="@required"
-                           class="@(InputClass(b.Error, "flex-1"))"
+                           class="@(InputClass(b, "flex-1"))"
                            data-slot="form-date-range-end"
                            @oninput="@(e => b.Set(ToRange(RangePart(b.Current(), 0), e.Value?.ToString())))"
                            @onblur="@b.Blur" />
@@ -1007,12 +1074,13 @@ else if (Engine is not null && Node is { } hidden && Posts)
                            type="@inputType"
                            autocomplete="@(field.Autocomplete ?? autocomplete)"
                            inputmode="@(field.InputMode ?? inputMode)"
-                           disabled="@b.Disabled"
+                           disabled="@(b.Disabled && (isColor || !IsReadOnly(b)))"
+                           readonly="@(!isColor && IsReadOnly(b))"
                            maxlength="@(hasLength ? field.MaxLength : null)"
                            placeholder="@(isColor ? null : field.Placeholder)"
                            value="@(field.Kind == FormFieldKind.OneTimeCode && b.Name is not null ? null : strVal)"
                            aria-invalid="@invalid" aria-required="@required" aria-describedby="@b.DescribedBy"
-                           class="@(isColor ? InputClass(b.Error, "w-16 cursor-pointer p-1") : InputClass(b.Error))"
+                           class="@(isColor ? InputClass(b, "w-16 cursor-pointer p-1") : InputClass(b))"
                            data-slot="@b.Slot"
                            @oninput="@(e => b.Set(e.Value?.ToString()))"
                            @onblur="@b.Blur" />
@@ -1025,7 +1093,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
     }
 
     // Without script a clear button could only post the whole form: a posting form leaves it out, the input is cleared by hand.
-    private RenderFragment ClearButton(ControlBinding b, object? cleared) => b.Name is not null ? _ => { } :
+    private RenderFragment ClearButton(ControlBinding b, object? cleared) => b.Name is not null || b.Field.Compute is not null ? _ => { } :
         @<button type="button"
                  class="@ClearButtonClass"
                  aria-label="@Texts.ClearField(b.Field.Label ?? b.Field.Key)"
@@ -1232,7 +1300,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                        placeholder="@(field.Placeholder ?? Texts.TagPlaceholder)"
                        value="@string.Join(", ", tags)"
                        aria-invalid="@(b.Error is not null ? "true" : null)" aria-required="@(b.Required ? "true" : null)" aria-describedby="@b.DescribedBy"
-                       class="@(InputClass(b.Error))"
+                       class="@(InputClass(b))"
                        data-slot="@b.Slot" />
             </div>;
         }
@@ -1264,7 +1332,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                    placeholder="@(field.Placeholder ?? Texts.TagPlaceholder)"
                    value="@draft"
                    aria-invalid="@(b.Error is not null ? "true" : null)" aria-required="@(b.Required ? "true" : null)" aria-describedby="@b.DescribedBy"
-                   class="@(InputClass(b.Error))"
+                   class="@(InputClass(b))"
                    data-slot="@b.Slot"
                    @oninput="@(e => OnTagInput(b, e.Value?.ToString()))"
                    @onkeydown="@(e => OnTagKeyDown(b, e))"
@@ -1284,7 +1352,7 @@ else if (Engine is not null && Node is { } hidden && Posts)
                    placeholder="@Texts.NewOption"
                    aria-label="@Texts.NewOptionFor(field.Label ?? field.Key)"
                    value="@draft"
-                   class="@(InputClass(null))"
+                   class="@(InputClass(invalid: false, readOnly: false))"
                    data-slot="form-create-option-input"
                    @oninput="@(e => Ui.Drafts[draftKey] = e.Value?.ToString() ?? "")"
                    @onkeydown="@(e => { if (e.Key == "Enter") CreateOption(form, field, draftKey); })" />

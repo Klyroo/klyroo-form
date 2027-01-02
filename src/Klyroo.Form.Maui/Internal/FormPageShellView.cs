@@ -104,7 +104,7 @@ internal sealed class FormPageShellView : FormShellBase
         }
         _sections.SetItems(placed);
 
-        _submit.Text = form.IsSubmitting ? texts.Saving : texts.Submit;
+        _submit.Text = form.IsSubmitting ? texts.Saving : form.Schema.SubmitLabel ?? texts.Submit;
         _submit.IsEnabled = !form.IsSubmitting;
     }
 

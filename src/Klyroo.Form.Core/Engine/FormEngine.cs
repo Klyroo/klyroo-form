@@ -281,13 +281,22 @@ internal sealed partial class FormEngine : IDisposable
 
     internal void SetValue(string path, object? value, bool markTouched = false)
     {
+        var field = FindField(path);
+        // Nobody writes a computed field: it always holds what the other fields make of it.
+        if (field?.Compute is not null)
+        {
+            if (markTouched) _touchedPaths.Add(path);
+            AfterComputed(Recompute());
+            Changed?.Invoke();
+            return;
+        }
         var changed = ValueChanged is not null && (!_state.TryGetValue(path, out var before) || ValueDiffers(before, value));
         _state[path] = value;
         _customErrors.Remove(path);
         RemoveCellState(path);
         PruneCellChecks(path);
+        var computed = Recompute();
 
-        var field = FindField(path);
         if (markTouched || field?.Trigger == FormValidationTrigger.Input)
         {
             _touchedPaths.Add(path);
@@ -310,6 +319,8 @@ internal sealed partial class FormEngine : IDisposable
             else CancelPendingValidation(new NodeKey(path));
         }
         if (changed) ValueChanged?.Invoke(path);
+        AfterComputed(computed);
+        ReloadDependentOptions(new NodeKey(path));
         Changed?.Invoke();
     }
 
@@ -338,11 +349,14 @@ internal sealed partial class FormEngine : IDisposable
         PruneCellChecks(path);
         CancelPendingValidation(new NodeKey(path));
         _asyncResults.TryRemove(new NodeKey(path), out _);
+        var computed = Recompute();
         if (!ValuesEqual(before, restored))
         {
             FindField(path)?.Watch?.Invoke(restored, this);
             RevalidateDependents(new NodeKey(path));
         }
+        AfterComputed(computed);
+        ReloadDependentOptions(new NodeKey(path));
         ValuesReset?.Invoke(path);
         Changed?.Invoke();
     }
@@ -405,11 +419,13 @@ internal sealed partial class FormEngine : IDisposable
         field.Required || (field.RequiredWhen is not null && field.RequiredWhen(scope ?? this));
 
     internal bool IsFieldDisabled(FieldNode field, FormScope? scope = null) =>
-        IsSubmitting || field.Disabled || (field.DisabledWhen is not null && field.DisabledWhen(scope ?? this));
+        IsSubmitting || field.Disabled || field.Compute is not null || (field.DisabledWhen is not null && field.DisabledWhen(scope ?? this));
 
     internal IReadOnlyList<FormOptionItem> GetFieldOptions(FieldNode field, FormScope? scope = null)
     {
-        var baseOpts = field.OptionsFactory is not null
+        var baseOpts = field.OptionsLoader is not null
+            ? OptionsOf(field, scope ?? this).Items
+            : field.OptionsFactory is not null
             ? field.OptionsFactory(scope ?? this)
             : (field.Options ?? []);
         if (_createdOptions.TryGetValue(field.Key, out var extra) && extra.Count > 0)
@@ -960,6 +976,10 @@ internal sealed partial class FormEngine : IDisposable
             }
         }
 
+        // The baseline holds the computed values too, so a model that was saved with others is not dirty before anything was typed.
+        Recompute();
+        _staleChoices.Clear();
+
         foreach (var (k, v) in _state)
         {
             _initialSnapshot[k] = CloneValue(v);
@@ -978,6 +998,7 @@ internal sealed partial class FormEngine : IDisposable
         _asyncResults.Clear();
         _state.Clear();
         foreach (var (k, v) in _initialSnapshot) _state[k] = CloneValue(v);
+        _staleChoices.Clear();
         CurrentStepIndex = FirstReachableStepIndex();
         ValuesReset?.Invoke(null);
         Changed?.Invoke();

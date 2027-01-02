@@ -39,6 +39,15 @@ public sealed class FormFieldBuilder<TModel, TValue> : FormFieldBuilderBase<TMod
         return Add(s => s.Condition = e => when(e.Form<TModel>()));
     }
 
+    /// <summary>Works the value out from other fields instead of letting the user type it: a total, a full name, an end date. The value is computed when the form starts and after every change, before the rules run, so they and every condition read the new one. It is validated, written to the model and part of the output like any other, and the control shows it read-only. Whatever else writes the field (<c>Set</c>, a post, an agent) is ignored.</summary>
+    /// <param name="compute">Gives the value from the controller of the form. It must only read, and give the same answer until a field changes. It may read other computed fields, but not itself.</param>
+    /// <returns>The builder.</returns>
+    public FormFieldBuilder<TModel, TValue> Computed(Func<FormController<TModel>, TValue> compute)
+    {
+        ArgumentNullException.ThrowIfNull(compute);
+        return SetComputed(e => compute(e.Form<TModel>()));
+    }
+
     /// <summary>Adds a rule that also reads the controller, for example to compare the value with another field.</summary>
     /// <param name="isValid">Receives the value and the controller, and returns <c>true</c> when the value is valid.</param>
     /// <param name="message">The error message.</param>

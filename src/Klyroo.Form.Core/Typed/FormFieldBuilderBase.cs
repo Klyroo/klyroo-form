@@ -118,7 +118,7 @@ public abstract class FormFieldBuilderBase<TModel, TValue, TBuilder> : IFieldSte
         if (reason is not null) s.DisabledReason = reason;
     });
 
-    /// <summary>Names the fields this field's rules read, so a change of one of them validates this field again once it was touched. A confirmation field depends on the password it repeats.</summary>
+    /// <summary>Names the fields this field's rules read, so a change of one of them validates this field again once it was touched. A confirmation field depends on the password it repeats. The options of <c>OptionsAsync</c> are loaded for the values of these fields, and again when one changes.</summary>
     /// <param name="items">The fields this one depends on.</param>
     /// <returns>The builder.</returns>
     public TBuilder DependsOn(params FormItem<TModel>[] items)
@@ -236,6 +236,12 @@ public abstract class FormFieldBuilderBase<TModel, TValue, TBuilder> : IFieldSte
             Debounce = debounce ?? TimeSpan.FromMilliseconds(300),
         };
         s.AsyncValidators = [.. s.AsyncValidators ?? [], rule];
+    });
+
+    private protected TBuilder SetComputed(Func<FormScope, TValue> compute) => Add(s =>
+    {
+        var codec = (FormCodec<TValue>)s.Codec!;
+        s.Compute = e => codec.ToControl(compute(e));
     });
 
     private protected TBuilder SetRequiredWhen(Func<FormScope, bool> when, string? message) => Add(s =>

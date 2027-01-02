@@ -1,0 +1,36 @@
+@page "/trip"
+@inject Store Store
+
+<KlyFormEngine Schema="Schema" Model="_model" OnSave="SaveAsync" FormName="trip" />
+
+@code {
+    private static readonly FormSchema<Trip> Schema = FormSchema.For<Trip>(s =>
+    {
+        var country = s.Field(m => m.Country, f => f.Options([new("FR", "France"), new("IT", "Italy")]));
+        s.Field(m => m.City, f => f.OptionsAsync((c, ct) => LoadAsync(c.Get(country), ct)).DependsOn(country));
+        var nights = s.Field(m => m.Nights);
+        s.Field(m => m.Price, f => f.Computed(c => c.Get(nights) * 80m));
+    });
+
+    private readonly Trip _model = new() { Country = "FR", City = "lyon", Nights = 2 };
+
+    private static async ValueTask<IReadOnlyList<FormOption<string>>> LoadAsync(string? country, CancellationToken cancellationToken)
+    {
+        await Task.Delay(20, cancellationToken);
+        return country == "IT" ? [new("rome", "Rome")] : [new("paris", "Paris"), new("lyon", "Lyon")];
+    }
+
+    private Task<bool> SaveAsync(Trip trip, CancellationToken cancellationToken)
+    {
+        Store.Trips.Add(trip);
+        return Task.FromResult(true);
+    }
+
+    public sealed class Trip
+    {
+        public string Country { get; set; } = "";
+        public string City { get; set; } = "";
+        public int Nights { get; set; }
+        public decimal Price { get; set; }
+    }
+}

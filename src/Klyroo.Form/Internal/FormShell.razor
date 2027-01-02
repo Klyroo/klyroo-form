@@ -160,7 +160,7 @@
                         disabled="@form.IsSubmitting"
                         data-slot="form-action-submit"
                         @attributes="@FormPostHandler.Action(Posts, FormPostHandler.Submit, validate: true)">
-                    @(form.IsSubmitting ? Texts.Saving : (SubmitLabel ?? Texts.Submit))
+                    @(form.IsSubmitting ? Texts.Saving : (SubmitLabel ?? form.Schema.SubmitLabel ?? Texts.Submit))
                 </button>
             }
         </div>

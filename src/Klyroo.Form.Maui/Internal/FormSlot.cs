@@ -66,6 +66,17 @@ internal sealed class FormSlot
     /// <summary>The options of a choice control, for its row when it is a cell.</summary>
     public IReadOnlyList<FormOptionItem> Options => Engine.GetFieldOptions(Field, Scope);
 
+    private FormScope OptionScope => Scope ?? Engine;
+
+    /// <summary>True while the options of a choice control load.</summary>
+    public bool LoadingOptions => Engine.IsLoadingOptions(Field, OptionScope);
+
+    /// <summary>Why the options could not be loaded, or null.</summary>
+    public Exception? OptionsError => Engine.OptionsError(Field, OptionScope);
+
+    /// <summary>Loads the options again.</summary>
+    public Task ReloadOptionsAsync() => Engine.ReloadOptionsAsync(Field, OptionScope);
+
     /// <summary>Called when the user presses the return key in a single-line input: the form submits, or goes to the next step.</summary>
     public Action? Enter { get; set; }
 

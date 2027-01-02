@@ -52,7 +52,7 @@ internal static class FormPostHandler
                 if (files.TryGetValue(field.Key, out var chosen)) fileValues[field.Key] = await FormPostMarkup.ReadFilesAsync(field, chosen);
             }
         }
-        FormPostBinder.Bind(form, new FormPostData
+        await FormPostBinder.BindAsync(form, new FormPostData
         {
             Values = values ?? [],
             Rows = rows ?? [],

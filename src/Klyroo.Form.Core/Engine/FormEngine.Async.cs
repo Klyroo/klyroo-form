@@ -24,6 +24,7 @@ internal sealed partial class FormEngine
 
     internal async Task<bool> ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default)
     {
+        await SettleChoicesAsync(cancellationToken);
         var valid = Validate(currentStepOnly);
         for (var attempt = 0; ; attempt++)
         {
@@ -54,7 +55,7 @@ internal sealed partial class FormEngine
         if (started) Changed?.Invoke();
     }
 
-    private bool HasAsyncWork(bool currentStepOnly) => FieldsNeedingAsyncValidation(currentStepOnly).Count > 0;
+    private bool HasAsyncWork(bool currentStepOnly) => HasUnsettledChoices || FieldsNeedingAsyncValidation(currentStepOnly).Count > 0;
 
     private List<(Target Target, object? Value)> FieldsNeedingAsyncValidation(bool currentStepOnly)
     {
@@ -386,6 +387,7 @@ internal sealed partial class FormEngine
     {
         _disposed = true;
         CancelAllPendingValidations();
+        CancelOptionLoads();
     }
 
     private void CancelAllPendingValidations()

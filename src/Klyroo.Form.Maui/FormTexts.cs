@@ -101,6 +101,15 @@ public sealed record FormTexts
     /// <summary>The pending state of a field being validated asynchronously (<c>"Checking…"</c>).</summary>
     public string Checking { get; init; } = "Checking…";
 
+    /// <summary>What a choice field shows while its options load (<c>"Loading options…"</c>).</summary>
+    public string LoadingOptions { get; init; } = "Loading options…";
+
+    /// <summary>What a choice field says when its options could not be loaded (<c>"The options could not be loaded."</c>).</summary>
+    public string OptionsFailed { get; init; } = "The options could not be loaded.";
+
+    /// <summary>The button that loads the options again after a failure (<c>"Try again"</c>).</summary>
+    public string RetryOptions { get; init; } = "Try again";
+
     /// <summary>The accessible name of the button that reveals a password (<c>"Show password"</c>).</summary>
     public string ShowPassword { get; init; } = "Show password";
 
