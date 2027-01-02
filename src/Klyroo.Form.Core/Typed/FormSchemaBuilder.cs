@@ -365,7 +365,7 @@ public abstract class FormScopeBuilder<[DynamicallyAccessedMembers(FormModelTrim
     public FormItem<TModel> Button(string key, string label, Func<FormController<TModel>, Task> onClick, Func<FormController<TModel>, bool>? visibleWhen = null)
     {
         ArgumentNullException.ThrowIfNull(onClick);
-        return Layout(key, new FieldNode { Key = key, Kind = FormFieldKind.Button, Label = label, OnClick = e => onClick((FormController<TModel>)e.Owner!), Condition = Visible(visibleWhen) });
+        return Layout(key, new FieldNode { Key = key, Kind = FormFieldKind.Button, Label = label, OnClick = (e, _) => onClick((FormController<TModel>)e.Owner!), Condition = Visible(visibleWhen) });
     }
 
     private FormItem<TModel> Layout(string key, FieldNode node)

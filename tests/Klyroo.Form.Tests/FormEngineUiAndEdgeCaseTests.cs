@@ -128,8 +128,8 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
         };
 
         var ctrl = new DynamicFormController(new DynamicFormSchema { FormKey = "invoice", Fields = [linesField] });
-        ctrl.AddArrayItem(linesField);
-        ctrl.AddArrayItem(linesField);
+        ctrl.AddArrayItem(linesField.Key);
+        ctrl.AddArrayItem(linesField.Key);
         ctrl.SetArrayItemValue("lines", 0, "sku", "A-100");
         ctrl.SetArrayItemValue("lines", 1, "sku", "B-200");
         ctrl.SetArrayItemValue("lines", 1, "qty", 5.0);
@@ -151,7 +151,7 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
         var wizard = new DynamicFormController(new DynamicFormSchema
         {
             FormKey = "checkout",
-            OnBeforeNext = (_, _) => Task.FromResult(allowNext),
+            OnBeforeNext = (_, _, _) => Task.FromResult(allowNext),
             Steps =
             [
                 new DynamicStepSchema { Key = "info", Title = "Info", Fields = [new DynamicFieldSchema { Key = "email", Label = "Email", DefaultValue = "a@b.com" }] },
@@ -189,10 +189,10 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
         };
 
         var ctrl = new DynamicFormController(new DynamicFormSchema { FormKey = "opts", Fields = [tagsField, lockedField] });
-        var created = ctrl.CreateFieldOption(tagsField, "Enterprise");
+        var created = ctrl.CreateOption(tagsField, "Enterprise");
         Assert.NotNull(created);
-        Assert.Equal(2, ctrl.GetFieldOptions(tagsField).Count);
-        Assert.True(ctrl.IsFieldDisabled(lockedField));
+        Assert.Equal(2, ctrl.GetOptions(tagsField).Count);
+        Assert.True(ctrl.IsDisabled(lockedField));
 
         Assert.True(DynamicFormController.IsEmptyValue(null));
         Assert.True(DynamicFormController.IsEmptyValue("   "));
@@ -278,8 +278,8 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
         {
             FormKey = "overlay-once",
             Fields = [new DynamicFieldSchema { Key = "name", Label = "Name", DefaultValue = "Klyroo" }],
-            OnBeforeSubmit = _ => { beforeSubmitCalls++; return Task.FromResult(true); },
-            OnSubmit = _ => { submitCalls++; return Task.CompletedTask; },
+            OnBeforeSubmit = (_, _) => { beforeSubmitCalls++; return Task.FromResult(true); },
+            OnSubmit = (_, _) => { submitCalls++; return Task.CompletedTask; },
         };
 
         var task = svc.CreateFormAsync(schema);
@@ -342,12 +342,12 @@ public sealed class FormEngineUiAndEdgeCaseTests : BunitContext
             Fields =
             [
                 new DynamicFieldSchema { Key = "sku", Label = "SKU" },
-                new DynamicFieldSchema { Key = "notes", Label = "Notes", Condition = _ => showNotes },
+                new DynamicFieldSchema { Key = "notes", Label = "Notes", VisibleWhen = _ => showNotes },
                 new DynamicFieldSchema { Key = "tmp", Label = "Tmp", OmitFromOutput = true },
             ],
         };
         var ctrl = new DynamicFormController(new DynamicFormSchema { FormKey = "order", Fields = [lines] });
-        ctrl.AddArrayItem(lines);
+        ctrl.AddArrayItem(lines.Key);
         ctrl.SetArrayItemValue("lines", 0, "sku", "A-1");
         ctrl.SetArrayItemValue("lines", 0, "notes", "fragile");
 

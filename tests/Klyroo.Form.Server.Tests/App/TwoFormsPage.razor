@@ -1,8 +1,8 @@
 @page "/two"
 @inject Store Store
 
-<KlyDynamicFormEngine Schema="Schema" FormName="first" OnSave="@((values, _) => Save("first", values))" />
-<KlyDynamicFormEngine Schema="Schema" FormName="second" OnSave="@((values, _) => Save("second", values))" />
+<KlyDynamicFormEngine Schema="Schema" FormName="first" OnSave="@((form, _) => Save("first", form.BuildOutput()))" />
+<KlyDynamicFormEngine Schema="Schema" FormName="second" OnSave="@((form, _) => Save("second", form.BuildOutput()))" />
 
 @code {
     private static readonly DynamicFormSchema Schema = new()

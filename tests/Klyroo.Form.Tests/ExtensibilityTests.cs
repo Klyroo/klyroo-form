@@ -200,7 +200,7 @@ public sealed class ExtensibilityTests : BunitContext
             ],
         };
         var form = new DynamicFormController(schema);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
 
         var cut = Render<KlyDynamicFormPage>(p => p.Add(c => c.Form, form).Add(c => c.FieldTemplates, templates));
 
@@ -240,7 +240,7 @@ public sealed class ExtensibilityTests : BunitContext
         var form = Form(new DynamicFieldSchema { Key = "pick", Kind = FormFieldKind.Custom, CustomKey = "x" });
         form.SetValue("pick", new List<string> { "a", "b" });
 
-        var draft = FormDraft.FromJson(form.ExportState().ToJson());
+        var draft = FormDraft.FromJson(form.ExportDraft().ToJson());
         var other = Form(new DynamicFieldSchema { Key = "pick", Kind = FormFieldKind.Custom, CustomKey = "x" });
         other.RestoreDraft(draft);
 
@@ -422,7 +422,7 @@ public sealed class ExtensibilityTests : BunitContext
         form.SetValue("doc", new List<FormFileValue> { FormFileValue.FromBytes("a.txt", [9, 9]) });
         Assert.Contains("doc", form.DirtyPaths);
 
-        var draft = form.ExportState(includeSensitive: true);
+        var draft = form.ExportDraft(includeSensitive: true);
         Assert.False(draft.Values.ContainsKey("doc"));
         Assert.True(draft.Values.ContainsKey("name"));
     }
@@ -537,7 +537,7 @@ public sealed class ExtensibilityTests : BunitContext
             Fields = [new DynamicFieldSchema { Key = "attachment", Kind = FormFieldKind.File, Label = "Attachment" }],
         };
         var form = Form(lines);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         var cut = Render<KlyDynamicFormEngine>(p => p.Add(c => c.Form, form));
 
         cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("x", "x.txt"));

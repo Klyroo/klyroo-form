@@ -36,7 +36,7 @@ public sealed class RenderedBindingTests : BunitContext
         var cut = Render<KlyFormEngine<Person>>(p => p
             .Add(x => x.Schema, schema)
             .Add(x => x.Model, source)
-            .Add(x => x.OnSave, (person, _) => { saved = person; return Task.FromResult(true); })
+            .Add(x => x.OnSave, (person, _, _) => { saved = person; return Task.FromResult(true); })
             .Add(x => x.OnSubmit, EventCallback.Factory.Create<Person>(this, person => submitted = person)));
 
         Assert.Equal("Person", cut.Find("[data-slot=form-title]").TextContent);
@@ -130,7 +130,7 @@ public sealed class RenderedBindingTests : BunitContext
         var cut = Render<KlyFormEngine<DataAnnotationsBindingTests.Signup>>(p => p
             .Add(x => x.Schema, schema)
             .Add(x => x.Model, new DataAnnotationsBindingTests.Signup())
-            .Add(x => x.OnSave, (s, _) => { saved = s; return Task.FromResult(true); }));
+            .Add(x => x.OnSave, (s, _, _) => { saved = s; return Task.FromResult(true); }));
 
         await cut.Find("form").SubmitAsync();
         Assert.Null(saved);

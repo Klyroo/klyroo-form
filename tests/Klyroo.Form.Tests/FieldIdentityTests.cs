@@ -27,7 +27,7 @@ public sealed class FieldIdentityTests : BunitContext
             FormKey = "identity",
             Fields =
             [
-                new DynamicFieldSchema { Key = "company", Label = "Company", Condition = f => f.GetValue<bool>("business") },
+                new DynamicFieldSchema { Key = "company", Label = "Company", VisibleWhen = f => f.GetValue<bool>("business") },
                 new DynamicFieldSchema { Key = "email", Label = "Email" },
                 new DynamicFieldSchema { Key = "business", Label = "Business", Kind = FormFieldKind.Checkbox },
             ],

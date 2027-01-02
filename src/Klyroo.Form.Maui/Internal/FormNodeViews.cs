@@ -180,7 +180,11 @@ internal sealed class FormButtonView : FormNodeView
         if (!_button.IsEnabled || Node.OnClick is null) return;
         try
         {
-            await Node.OnClick(Context.Engine);
+            await Node.OnClick(Context.Engine, Context.Gone);
+        }
+        catch (OperationCanceledException) when (Context.Gone.IsCancellationRequested)
+        {
+            // The form went away while the handler ran.
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

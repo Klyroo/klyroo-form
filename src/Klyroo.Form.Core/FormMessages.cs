@@ -32,11 +32,11 @@ public sealed record FormMessages
     /// <summary>The error of a required field that has no value (<c>"This field is required"</c>). <see cref="DynamicFieldSchema.RequiredMessage"/> wins over it.</summary>
     public string Required { get; init; } = "This field is required";
 
-    /// <summary>The error of a <see cref="FormFieldKind.Number"/> below <see cref="DynamicFieldSchema.Min"/>, given the bound (<c>"Value must be at least 3"</c>).</summary>
-    public Func<double, string> MinValue { get; init; } = n => $"Value must be at least {n.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>The error of a <see cref="FormFieldKind.Number"/> below <see cref="DynamicFieldSchema.Min"/>, given the bound as a number with a decimal point (<c>"Value must be at least 3"</c>).</summary>
+    public Func<string, string> MinValue { get; init; } = n => $"Value must be at least {n}";
 
-    /// <summary>The error of a <see cref="FormFieldKind.Number"/> above <see cref="DynamicFieldSchema.Max"/>, given the bound (<c>"Value must be at most 10"</c>).</summary>
-    public Func<double, string> MaxValue { get; init; } = n => $"Value must be at most {n.ToString(CultureInfo.InvariantCulture)}";
+    /// <summary>The error of a <see cref="FormFieldKind.Number"/> above <see cref="DynamicFieldSchema.Max"/>, given the bound as a number with a decimal point (<c>"Value must be at most 10"</c>).</summary>
+    public Func<string, string> MaxValue { get; init; } = n => $"Value must be at most {n}";
 
     /// <summary>The error of a text longer than <see cref="DynamicFieldSchema.MaxLength"/>, given the limit (<c>"Must be at most 20 characters"</c>).</summary>
     public Func<int, string> MaxLength { get; init; } = n => $"Must be at most {n.ToString(CultureInfo.InvariantCulture)} characters";

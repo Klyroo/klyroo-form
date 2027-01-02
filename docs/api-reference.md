@@ -4,7 +4,7 @@
 
 ## Klyroo.Form.Core
 
-Static classes and extensions (3) · Classes (30) · Records (9) · Structs (2) · Interfaces (4) · Enums (7) · Delegates (1)
+Static classes and extensions (3) · Classes (31) · Records (10) · Structs (2) · Interfaces (4) · Enums (7) · Delegates (1)
 
 ### Static classes and extensions
 
@@ -206,11 +206,11 @@ Runtime state of a `FormSchema`: the values of the fields, a baseline for dirty 
 | `IsRequired(FormItem<TModel> item)` | `bool` | Tells whether a field is required now. |
 | `IsValidating(FormItem<TModel> item)` | `bool` | Tells whether an asynchronous rule of a field is waiting for its debounce or running. |
 | `IsVisible(FormItem<TModel> item)` | `bool` | Tells whether a field is shown now: its condition is absent or true. It does not look at the container, step or section that holds it. |
-| `LoadOptionsAsync(CancellationToken cancellationToken = default)` | `Task` | Loads the options of every field of the form, or of its current step, that has an `OptionsAsync` and waits for them. A component does it itself: this is for a form without one, as in a test. |
+| `LoadOptionsAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Loads the options of every field of the form, or of its current step, that has an `OptionsAsync` and waits for them. A component does it itself: this is for a form without one, as in a test. |
 | `MoveRow<TItem>(FormListField<TModel, TItem> list, int from, int to)` | `void` | Moves a row of a repeatable list to another position. Its errors and the asynchronous rules that run on it go with it. It does nothing when an index is out of range. |
 | `NextStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the next step that is not skipped, after validating the current one and running the `OnBeforeNext` hook. |
 | `PreviousStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the previous step that is not skipped, after the `OnBeforePrevious` hook. |
-| `ReloadOptionsAsync(FormItem<TModel> item)` | `Task` | Loads the options of a field (`OptionsAsync`) again, after they failed or changed on the server. Those on screen stay until the new ones are there. On a repeatable list it loads the options of its columns again. |
+| `ReloadOptionsAsync(FormItem<TModel> item, CancellationToken cancellationToken = default)` | `Task<bool>` | Loads the options of a field (`OptionsAsync`) again, after they failed or changed on the server. Those on screen stay until the new ones are there. On a repeatable list it loads the options of its columns again. |
 | `RemoveRow<TItem>(FormListField<TModel, TItem> list, int index)` | `void` | Removes a row from a repeatable list. The other rows keep their errors, and the asynchronous rules that run on the row are cancelled. |
 | `Reset()` | `void` | Puts every value back to the baseline, clears errors and touched state, and goes back to the first step. |
 | `Reset(TModel model)` | `void` | Loads a model: its values become the new baseline, errors and touched state are cleared and the form goes back to its first step. |
@@ -220,19 +220,19 @@ Runtime state of a `FormSchema`: the values of the fields, a baseline for dirty 
 | `Rows<TItem>(FormListField<TModel, TItem> list)` | `IReadOnlyList<FormRow<TItem>>` | Gets the rows of a repeatable list. |
 | `Set<TValue>(FormField<TModel, TValue> field, TValue value, bool markTouched = false)` | `void` | Sets the value of a field, validating it when it was touched and running its change hooks. |
 | `SetError(FormItem<TModel> item, string message, bool blocking = false)` | `void` | Sets an error on a field, for example after a server check. It stays until the field changes or `FormController.ClearErrors` runs. |
-| `SetFormError(string message, bool blocking = true)` | `void` | Sets an error on the form as a whole. |
+| `SetFormError(string message, bool blocking = false)` | `void` | Sets an error on the form as a whole, for example when a save failed. Unless it is `blocking`, the next submission or step clears it. |
 | `SubmitAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Validates every field in effect, runs the model checks (`Validate`, then `ValidateAsync` and `ValidateWith`), `OnBeforeSubmit` and `OnSubmit`, and on success takes a new baseline so the form is no longer dirty. The model is created from the values for the checks and hooks and then dropped; use the overload with a save step to get it. |
 | `SubmitAsync(Func<TModel, CancellationToken, Task<bool>> save, TModel target = default, CancellationToken cancellationToken = default)` | `Task<bool>` | Submits the form with your save step inside the same lifecycle. The steps are: validate (waiting for asynchronous rules); write the values into `target`, or create a new model when there is none; run the model checks and `OnBeforeSubmit` and `OnSubmit` on that model; call `save`. When a step fails, or `save` returns `false` or throws, the members the write changed get their previous values again (a list or a multiple choice holds its previous items, and a row gets its previous cells). Members the form did not write are not touched, and nothing that `OnBeforeSubmit`, `OnSubmit` or `save` did is undone, neither on the model nor outside it: `OnSubmit` runs before `save`, so its side effects stay when the save fails. When all succeed the baseline is retaken, so the form is no longer dirty. |
 | `Touch(FormItem<TModel> item)` | `void` | Marks a field touched, which makes its validation error visible, and validates it. |
 | `TryGet<TValue>(FormField<TModel, TValue> field, out TValue value)` | `bool` | Tries to get the current value of a field. |
 | `Validate(bool currentStepOnly = false)` | `bool` | Validates every field in effect: its rules, and whether its control holds a value of the type of the member (a control can hold text that is not a value yet, from a draft or a custom control; that is an error of the field with the message `FormMessages.InvalidValue`, whatever the validation mode). |
-| `ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default)` | `Task<bool>` | Validates every field in effect, waiting for the asynchronous rules. |
+| `ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default)` | `Task<bool>` | Validates every field in effect, waiting for the asynchronous rules. The checks of the model (`Validate`, `ValidateAsync` and `ValidateWith` of the schema) need a model, so only a submission runs them. |
 
 #### `FormDraft`
 
 `Klyroo.Form` · class
 
-A snapshot of what the user has typed, produced by `DynamicFormController.ExportState` and loaded back with `DynamicFormController.RestoreDraft`, for example to keep a long form across a page reload. It holds values only: the baseline that dirty tracking compares against stays with the controller. `FormDraft.ToJson` and `FormDraft.FromJson` write and read it without reflection, so it works under NativeAOT and trimming.
+A snapshot of what the user has typed, produced by `DynamicFormController.ExportDraft` and loaded back with `DynamicFormController.RestoreDraft`, for example to keep a long form across a page reload. It holds values only: the baseline that dirty tracking compares against stays with the controller. `FormDraft.ToJson` and `FormDraft.FromJson` write and read it without reflection, so it works under NativeAOT and trimming.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
@@ -579,6 +579,26 @@ Everything a control needs to edit one field: the value and how to change it, th
 | `Current<T>()` | `T` | Gets the live value converted to `T` like `DynamicFormController.GetValue` does. |
 | `Set(object? value)` | `void` | Changes the value while the user is editing, for example on every keystroke. The field is validated as `DynamicFormController.SetValue` does: only once touched, and per its trigger. |
 
+#### `DynamicFieldContext`
+
+`Klyroo.Form.Dynamic` · class
+
+Where a condition, a rule, an options loader or a change handler of a `DynamicFieldSchema` runs: the form, and for a column of a repeatable list the row it runs on. A later version can add to it without changing the delegates that take it.
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `Form` | `DynamicFormController` | The form. |
+| `Row` | `IReadOnlyDictionary<string, object?>?` | The values of the row by column key, for a column of a repeatable list (`FormFieldKind.ArrayList`, `FormFieldKind.ArrayTable`). `null` for any other field. |
+| `RowIndex` | `int` | The zero-based position of the row in its list now: it follows the row when others are added, removed or moved. `-1` once the row was removed, and for a field that is not in a list. |
+
+| Method | Returns | Description |
+| :--- | :--- | :--- |
+| `GetCell<T>(string column)` | `T` | Reads another cell of the same row, converted to `T` as `DynamicFieldContext.GetValue` does for a field. Name the column in `DynamicFieldSchema.DependsOnColumns`, so a change of it runs the rules and the loader of this one again. |
+| `GetValue(string key)` | `object?` | Reads a field of the form, like `DynamicFormController.GetValue`. |
+| `GetValue<T>(string key)` | `T` | Reads a field of the form converted to `T`, like `DynamicFormController.GetValue`. |
+| `SetCell(string column, object? value)` | `void` | Sets another cell of the same row, like `DynamicFormController.SetArrayItemValue`. Does nothing once the row was removed. |
+| `SetValue(string key, object? value)` | `void` | Sets a field of the form, like `DynamicFormController.SetValue`. It is for `DynamicFieldSchema.OnChange`: a rule or a loader only reads. |
+
 #### `DynamicFieldSchema`
 
 `Klyroo.Form.Dynamic` · class
@@ -593,18 +613,18 @@ Declarative definition of one field, or of a layout element such as a section he
 | `Autocomplete` (init) | `string?` | The `autocomplete` attribute of a text-like control (text, password, number, phone, one-time code, date, text area), which tells the browser and password managers what to fill in: `email`, `username`, `current-password`, `new-password`, `street-address`, `postal-code`... `null`, the default, keeps the attribute of the kind (`tel` for a phone number, `one-time-code` for a code, none otherwise). |
 | `Clearable` (init) | `bool` | `true` to show a clear button once the field has a value, next to select lists, text-like inputs, textareas, passwords, number inputs and ratings. Clearing sets the value to `null`, or to an empty string for text-like inputs. |
 | `Collapsible` (init) | `bool` | `true` to render a `FormFieldKind.Group`, `FormFieldKind.Card` or `FormFieldKind.Object` container as a disclosure (`details` and `summary`) the user can collapse, with `DynamicFieldSchema.Label` as its summary. Collapsing only hides the children: they are still validated and output. |
-| `Computed` (init) | `Func<DynamicFormController, object?>?` | Works the value out from other fields instead of letting the user type it, such as a total. It is computed when the form starts and after every change, before the rules run; the control shows it read-only, and whatever else writes the field is ignored. It must only read, and give the same answer until a field changes. |
-| `Condition` (init) | `Func<DynamicFormController, bool>?` | Returns `false` to hide the field. A hidden field is skipped by validation and left out of `DynamicFormController.BuildOutput`, but its value stays in the state. A hidden container hides its children too, with the same effect on validation and output. On a child of a repeatable list it hides that column: its cells are neither rendered nor validated, and the column is left out of the rows of the output, while its values stay in the state. |
+| `Computed` (init) | `Func<DynamicFieldContext, object?>?` | Works the value out from other fields instead of letting the user type it, such as a total. It is computed when the form starts and after every change, before the rules run; the control shows it read-only, and whatever else writes the field is ignored. It must only read, and give the same answer until a field changes. |
 | `CustomKey` (init) | `string?` | Names the renderer of a `FormFieldKind.Custom` field: the key it was registered under with `KlyrooFormOptions.CustomField`, or the key in the `FieldTemplates` parameter. Keys are case sensitive. A custom field without a registered renderer shows a notice instead of a control. |
 | `DefaultCollapsed` (init) | `bool` | `true` to start a `DynamicFieldSchema.Collapsible` container collapsed. Ignored when `DynamicFieldSchema.Collapsible` is `false`. |
 | `DefaultFactory` (init) | `Func<DynamicFormController, object?>?` | Computes the initial value from the controller. It takes precedence over `DynamicFieldSchema.DefaultValue` and also fills the cells of a new row of a repeatable list. |
 | `DefaultValue` (init) | `object?` | Initial value used when the initial input has no value for the key. Ignored when `DynamicFieldSchema.DefaultFactory` is set. |
 | `DependsOn` (init) | `IReadOnlyList<string>?` | Keys of the fields whose value this field's rules read, for example a confirmation field that compares itself with `password`. Once this field has been touched, a change of any of those fields validates it again, even when it shows no error yet, so a mismatch appears (and disappears) as soon as the other field changes. Without it, a touched field that currently shows an error is still validated again after any other field changes, which clears stale errors but cannot raise a new one. Ignored with `FormValidationTrigger.Submit`. On a child of a repeatable list it applies to the cells of that column. |
+| `DependsOnColumns` (init) | `IReadOnlyList<string>?` | On a column of a repeatable list, the keys of the other columns of the same row that its rules or its `DynamicFieldSchema.OptionsLoader` read, such as the product a size belongs to. It does in a row what `DynamicFieldSchema.DependsOn` does in the form. Ignored on any other field. |
 | `Description` (init) | `string?` | Text shown under the label. For `FormFieldKind.Info` it is the fallback of `DynamicFieldSchema.DisplayText`. |
 | `DirtyCheck` (init) | `bool` | `true` to show a per-field reset button in `KlyFormEngine` once the value differs from its initial value. |
 | `Disabled` (init) | `bool` | `true` to render the control disabled; on a repeatable list it also disables its cells and the add and remove buttons. This only affects rendering: a disabled field is still validated and included in the output. |
 | `DisabledReason` (init) | `string?` | Text shown under a disabled control to explain why it is disabled. |
-| `DisabledWhen` (init) | `Func<DynamicFormController, bool>?` | Disables the field while it returns `true`. Same scope as `DynamicFieldSchema.Disabled`. |
+| `DisabledWhen` (init) | `Func<DynamicFieldContext, bool>?` | Disables the field while it returns `true`. Same scope as `DynamicFieldSchema.Disabled`. |
 | `DisplayKind` (init) | `FormInfoKind?` | Presentation of a `FormFieldKind.Info` block: `FormInfoKind.Callout` (the default when null) draws a tinted box with a border, `FormInfoKind.Text` renders plain text without a box. |
 | `DisplayText` (init) | `string?` | Text of a `FormFieldKind.Info` block. Falls back to `DynamicFieldSchema.Description`. |
 | `DisplayTone` (init) | `FormInfoTone?` | Color of a `FormFieldKind.Info` block, from the Klyroo.UI theme: `FormInfoTone.Neutral` when null. |
@@ -622,18 +642,19 @@ Declarative definition of one field, or of a layout element such as a section he
 | `MaxLength` (init) | `int?` | Largest accepted number of characters of a text value, enforced on validation. Also the `maxlength` attribute of text-like inputs, including textareas, passwords and one-time codes. |
 | `MaxTotalBytes` (init) | `long?` | The largest total size in bytes of the files of a `FormFieldKind.File` field with `DynamicFieldSchema.Multiple`, checked on validation. The components stop reading the files of a choice once their sizes add up above it, so it bounds the memory the field takes, where `DynamicFieldSchema.MaxFileSize` bounds each file. `null`, the default, sets no limit. |
 | `Min` (init) | `double?` | Smallest accepted value of a `FormFieldKind.Number` field, enforced on validation. Also the `min` attribute of number and slider inputs. |
-| `Multiple` (init) | `bool` | `true` if a `FormFieldKind.File` field takes several files (its value is a `List<FormFileValue>`), or if a `FormFieldKind.Select` or `FormFieldKind.AutoComplete` field holds several values: it renders a list of checkboxes and the value is a `List<string>`. `DynamicFormController.CreateFieldOption` appends to that list. |
+| `Multiple` (init) | `bool` | `true` if a `FormFieldKind.File` field takes several files (its value is a `List<FormFileValue>`), or if a `FormFieldKind.Select` or `FormFieldKind.AutoComplete` field holds several values: it renders a list of checkboxes and the value is a `List<string>`. `DynamicFormController.CreateOption` appends to that list. |
 | `OmitFromOutput` (init) | `bool` | `true` to validate and store the field but leave it out of `DynamicFormController.BuildOutput`. |
-| `OnClick` (init) | `Func<DynamicFormController, Task>?` | Runs when the user clicks a `FormFieldKind.Button` field. The button never submits the form, and is disabled like other fields by `DynamicFieldSchema.Disabled` and `DynamicFieldSchema.DisabledWhen`. |
-| `OnCreateOption` (init) | `Func<string, FormOptionItem?>?` | Turns text typed by the user into a new option. On a `FormFieldKind.Select` or `FormFieldKind.AutoComplete` field the built-in components render a text input and a create button under the control, which call `DynamicFormController.CreateFieldOption`. |
+| `OnChange` (init) | `Action<object?, DynamicFieldContext>?` | Called with the new value and the context (the form, and the row of a cell) after the value of this field changes: after `DynamicFormController.SetValue`, after `DynamicFormController.ResetField` when it changes the value, and, for a repeatable list, after a row is added or removed or a cell changes. On a child of a repeatable list it is called with the cell value after `DynamicFormController.SetArrayItemValue`. It does not run for `DynamicFormController.Reset`, which loads a complete new state. |
+| `OnClick` (init) | `Func<DynamicFormController, CancellationToken, Task>?` | Runs when the user clicks a `FormFieldKind.Button` field. The token is cancelled when the component that shows the form goes away. The button never submits the form, and is disabled like other fields by `DynamicFieldSchema.Disabled` and `DynamicFieldSchema.DisabledWhen`. |
+| `OnCreateOption` (init) | `Func<string, FormOptionItem?>?` | Turns text typed by the user into a new option. On a `FormFieldKind.Select` or `FormFieldKind.AutoComplete` field the built-in components render a text input and a create button under the control, which call `DynamicFormController.CreateOption`. |
 | `Options` (init) | `IReadOnlyList<FormOptionItem>?` | Static options of a choice field. Ignored when `DynamicFieldSchema.OptionsFactory` is set. |
-| `OptionsFactory` (init) | `Func<DynamicFormController, IReadOnlyList<FormOptionItem>>?` | Computes the options from the controller, for example to depend on another field. It takes precedence over `DynamicFieldSchema.Options`. |
-| `OptionsLoader` (init) | `Func<DynamicFormController, CancellationToken, ValueTask<IReadOnlyList<FormOptionItem>>>?` | Loads the options, for a list that lives in a database or behind an API. It takes precedence over `DynamicFieldSchema.OptionsFactory` and `DynamicFieldSchema.Options`. The load starts when the field is shown, and again when a field named in `DynamicFieldSchema.DependsOn` changes: once the new options are there, the field is emptied when they do not offer what it holds. The options are kept for each set of those values. The token is cancelled when other options are wanted or the controller is disposed. |
+| `OptionsFactory` (init) | `Func<DynamicFieldContext, IReadOnlyList<FormOptionItem>>?` | Computes the options, for example to depend on another field. It takes precedence over `DynamicFieldSchema.Options`. |
+| `OptionsLoader` (init) | `Func<DynamicFieldContext, CancellationToken, ValueTask<IReadOnlyList<FormOptionItem>>>?` | Loads the options, for a list that lives in a database or behind an API. It takes precedence over `DynamicFieldSchema.OptionsFactory` and `DynamicFieldSchema.Options`. The load starts when the field is shown, and again when a field named in `DynamicFieldSchema.DependsOn`, or a cell named in `DynamicFieldSchema.DependsOnColumns`, changes: once the new options are there, the field is emptied when they do not offer what it holds. The options are kept for each set of those values. The token is cancelled when other options are wanted or the controller is disposed. |
 | `PasswordRequirements` (init) | `IReadOnlyList<FormPasswordRequirement>?` | Rules a `FormFieldKind.Password` value must satisfy. They are checked on validation, in order, and the built-in components show them as a live checklist under the field. |
 | `Placeholder` (init) | `string?` | Placeholder of the control. For `FormFieldKind.Select` and `FormFieldKind.AutoComplete` it is the text of the empty option. |
 | `Required` (init) | `bool` | `true` if the field must have a value. An empty string, a whitespace string, `null` and an empty collection count as empty; `false` and `0` do not. |
 | `RequiredMessage` (init) | `string?` | Error message of a failed required check. The default is `This field is required`. |
-| `RequiredWhen` (init) | `Func<DynamicFormController, bool>?` | Makes the field required while it returns `true`. It is evaluated on every validation, in addition to `DynamicFieldSchema.Required`. |
+| `RequiredWhen` (init) | `Func<DynamicFieldContext, bool>?` | Makes the field required while it returns `true`. It is evaluated on every validation, in addition to `DynamicFieldSchema.Required`. |
 | `Span` (init) | `int` | Number of columns the field occupies in the grid of `DynamicFormSchema.Columns` columns. Values are clamped between 1 and the column count, so the default of 12 fills a row. |
 | `Step` (init) | `double?` | The `step` attribute of number and slider inputs. It is not validated. |
 | `Tabs` (init) | `IReadOnlyList<DynamicTabSchema>?` | Tabs of a `FormFieldKind.Tabs` field. A tabs field without tabs renders nothing. |
@@ -641,7 +662,7 @@ Declarative definition of one field, or of a layout element such as a section he
 | `TransformOutput` (init) | `Func<object?, object?>?` | Converts the value in `DynamicFormController.BuildOutput`, for example to trim a string. The state keeps the untransformed value. |
 | `Trigger` (init) | `FormValidationTrigger` | When the field is validated while the user edits it. The default is `FormValidationTrigger.Blur`. |
 | `Validators` (init) | `IReadOnlyList<DynamicValidatorRule>?` | Custom validation rules, run in order after the built-in checks. The first failing rule sets the error. |
-| `Watch` (init) | `Action<object?, DynamicFormController>?` | Called with the new value and the controller after the value of this field changes: after `DynamicFormController.SetValue`, after `DynamicFormController.ResetField` when it changes the value, and, for a repeatable list, after a row is added or removed or a cell changes. On a child of a repeatable list it is called with the cell value after `DynamicFormController.SetArrayItemValue`. It does not run for `DynamicFormController.Reset`, which loads a complete new state. |
+| `VisibleWhen` (init) | `Func<DynamicFieldContext, bool>?` | Returns `false` to hide the field. A hidden field is skipped by validation and left out of `DynamicFormController.BuildOutput`, but its value stays in the state. A hidden container hides its children too, with the same effect on validation and output. On a column of a repeatable list it is asked for each row, and hides the cell of that row: the cell is neither rendered nor validated, and is left out of the row in the output, while its value stays in the state. |
 
 #### `DynamicFormController`
 
@@ -672,7 +693,6 @@ Runtime state of a `DynamicFormSchema`: field values, an initial snapshot for di
 | `FormKey` | `string` | The identifier of the form: `DynamicFormSchema.FormKey`. |
 | `HasBlockingErrors` | `bool` | `true` if a field in effect (see `DynamicFormController.ActiveFields`) or a visible cell of one of its repeatable lists has a validation error, touched or not, or if any error set with `DynamicFormController.SetError` is blocking. Validation errors only exist once validation has run. |
 | `HasPendingValidation` | `bool` | `true` while any asynchronous rule (see `DynamicFieldSchema.AsyncValidators`) is waiting for its debounce or running. |
-| `InternalState` | `IReadOnlyDictionary<string, object?>` | Live, read-only view of all values by key, including keys of the initial input that match no field. |
 | `IsDirty` | `bool` | `true` when `DynamicFormController.DirtyPaths` is not empty. |
 | `IsFirstStep` | `bool` | `true` when every step before the current one is skipped by `DynamicStepSchema.SkipWhen`, and for a form without steps. |
 | `IsLastStep` | `bool` | `true` when every step after the current one is skipped by `DynamicStepSchema.SkipWhen`, and for a form without steps. The components show the submit button instead of Next on such a step. |
@@ -683,6 +703,7 @@ Runtime state of a `DynamicFormSchema`: field values, an initial snapshot for di
 | `SubmitFailed` | `bool` | `true` after a submission, or a move to the next step, failed because of validation, a hook or a handler, until a submission succeeds, the step changes or `DynamicFormController.Reset` runs. The components list every field error in the error summary while it is set. |
 | `SubmitFailureCount` | `int` | How many times a submission or a move to the next step failed since the controller was created or last reset. The error summary announces once per increase instead of on every edit. |
 | `Title` | `string?` | The title of the form: `DynamicFormSchema.Title`. |
+| `Values` | `IReadOnlyDictionary<string, object?>` | Live, read-only view of all values by key, including keys of the initial input that match no field. |
 
 | Event | Type | Description |
 | :--- | :--- | :--- |
@@ -690,51 +711,52 @@ Runtime state of a `DynamicFormSchema`: field values, an initial snapshot for di
 
 | Method | Returns | Description |
 | :--- | :--- | :--- |
-| `AddArrayItem(DynamicFieldSchema arrayField)` | `void` | Appends a row to a repeatable list, filling each cell from the child field's default, then revalidates the list if it was touched and calls its `DynamicFieldSchema.Watch`. |
+| `AddArrayItem(string arrayKey)` | `void` | Appends a row to a repeatable list, filling each cell from the child field's default, then revalidates the list if it was touched and calls its `DynamicFieldSchema.OnChange`. |
 | `BuildOutput()` | `IReadOnlyDictionary<string, object?>` | Builds the dictionary to submit: every field in effect (see `DynamicFormController.ActiveFields`) except those with `DynamicFieldSchema.OmitFromOutput`, with `DynamicFieldSchema.TransformOutput` applied. Fields that are hidden, in a hidden container, tab or section, or in a skipped step are left out, and their values stay in the state. Lists are copied. |
 | `CancelPendingValidations()` | `void` | Cancels the asynchronous validations that are waiting for their debounce or running, without changing any value or error. A component calls it when it goes away. |
 | `static CellPath(string arrayKey, int index, string childKey)` | `string` | Builds the path that identifies a cell of a repeatable list in `DynamicFormController.Errors` and `DynamicFormController.GetError`: `arrayKey[index].childKey`. |
-| `ClearError(string? path = null)` | `void` | Clears errors set with `DynamicFormController.SetError` and validation errors, for one field or for all. Clearing a repeatable list also clears the errors of its cells. |
-| `CreateFieldOption(DynamicFieldSchema field, string label)` | `FormOptionItem?` | Creates an option from user text with `DynamicFieldSchema.OnCreateOption`, adds it to the field options and selects it, appending to the value for a field with `DynamicFieldSchema.Multiple`. |
+| `ClearErrors(string? path = null)` | `void` | Clears errors set with `DynamicFormController.SetError` and validation errors, for one field or for all. Clearing a repeatable list also clears the errors of its cells. |
+| `CreateOption(DynamicFieldSchema field, string label)` | `FormOptionItem?` | Creates an option from user text with `DynamicFieldSchema.OnCreateOption`, adds it to the field options and selects it, appending to the value for a field with `DynamicFieldSchema.Multiple`. |
 | `Dispose()` | `void` | Cancels the pending asynchronous validations and stops starting new ones. The values and errors stay readable. |
-| `ExportState(bool includeSensitive = false)` | `FormDraft` | Takes a copy of the values the user has typed and of the current step, to keep them across a reload or a navigation: store `FormDraft.ToJson` and give the draft back to `DynamicFormController.RestoreDraft` on a controller built from the same initial input. |
+| `ExportDraft(bool includeSensitive = false)` | `FormDraft` | Takes a copy of the values the user has typed and of the current step, to keep them across a reload or a navigation: store `FormDraft.ToJson` and give the draft back to `DynamicFormController.RestoreDraft` on a controller built from the same initial input. |
 | `GetArrayItemError(string arrayKey, int index, string childKey)` | `string?` | Gets the error to show for a cell of a repeatable list. |
-| `GetArrayItems(string arrayKey)` | `IReadOnlyList<Dictionary<string, object?>>` | Gets the rows of a repeatable list. |
+| `GetArrayItems(string arrayKey)` | `IReadOnlyList<IReadOnlyDictionary<string, object?>>` | Gets the rows of a repeatable list. |
 | `GetError(string path)` | `string?` | Gets the error to show for a field, or for a cell of a repeatable list by its `DynamicFormController.CellPath`. |
 | `GetErrorEntries()` | `IReadOnlyList<FormErrorEntry>` | Lists the errors to show, in the order of the form: the errors of the fields in effect and of their cells, then the other errors set with `DynamicFormController.SetError`, form-level ones last. It is built from `DynamicFormController.Errors`, so errors of untouched fields are not listed. |
-| `GetFieldOptions(DynamicFieldSchema field)` | `IReadOnlyList<FormOptionItem>` | Gets the options of a field: those from its options factory or its static options, followed by the options added with `DynamicFormController.CreateFieldOption`. |
-| `GetFieldOptionsError(DynamicFieldSchema field)` | `Exception?` | Gets why the options of a field with an `DynamicFieldSchema.OptionsLoader` could not be loaded. |
 | `GetInitialValue(string path)` | `object?` | Gets the value a field had in the initial snapshot. |
+| `GetOptions(DynamicFieldSchema field)` | `IReadOnlyList<FormOptionItem>` | Gets the options of a field: those from its options factory or its static options, followed by the options added with `DynamicFormController.CreateOption`. |
+| `GetOptionsError(DynamicFieldSchema field)` | `Exception?` | Gets why the options of a field with an `DynamicFieldSchema.OptionsLoader` could not be loaded. |
 | `GetSectionStates()` | `IReadOnlyList<FormPageSectionState>` | Computes the completion state of each visible section from the current values and errors. Fields in hidden containers or tabs are not counted. |
 | `GetValue(string path)` | `object?` | Gets the current value of a field. |
 | `GetValue<T>(string path)` | `T` | Gets the current value converted to `T`. A value already of that type is returned as is. Otherwise it is converted with the invariant culture, in the formats the controls store: `T` may be a `Nullable`, a number (a whole number only becomes an integer type: 3.5 is not an `Int32`), `Boolean`, `Guid`, an enum (by name, ignoring case, or by the number of a member), `DateOnly` (`yyyy-MM-dd`), `TimeOnly` (`HH:mm`), `DateTime` (`yyyy-MM-ddTHH:mm`), `DateTimeOffset` (a value without a zone counts as UTC), `TimeSpan`, a string, or a list of strings. |
 | `static IsContainer(FormFieldKind kind)` | `bool` | Tells whether a kind is a layout container whose children are fields of their own: `FormFieldKind.Group`, `FormFieldKind.Card`, `FormFieldKind.Object` and `FormFieldKind.Tabs`. A container never has a value, even without children. |
+| `IsDisabled(DynamicFieldSchema field)` | `bool` | Tells whether a field is currently disabled, from `DynamicFieldSchema.Disabled`, `DynamicFieldSchema.DisabledWhen` and `DynamicFormController.IsSubmitting`: every field is disabled while a submission runs, so the user cannot edit values that are being validated or saved. The components render the controls disabled; `DynamicFormController.SetValue` from code still works. |
 | `static IsEmptyValue(object? value)` | `bool` | Tells whether a value counts as empty for required checks: `null`, a blank string or an empty collection. `false` and `0` are not empty. |
-| `IsFieldDisabled(DynamicFieldSchema field)` | `bool` | Tells whether a field is currently disabled, from `DynamicFieldSchema.Disabled`, `DynamicFieldSchema.DisabledWhen` and `DynamicFormController.IsSubmitting`: every field is disabled while a submission runs, so the user cannot edit values that are being validated or saved. The components render the controls disabled; `DynamicFormController.SetValue` from code still works. |
-| `IsFieldRequired(DynamicFieldSchema field)` | `bool` | Tells whether a field is currently required, from `DynamicFieldSchema.Required` and `DynamicFieldSchema.RequiredWhen`. |
-| `IsLoadingFieldOptions(DynamicFieldSchema field)` | `bool` | Tells whether the options of a field with an `DynamicFieldSchema.OptionsLoader` are loading. It starts the load when nothing did yet. |
-| `IsSectionVisible(DynamicSectionSchema section)` | `bool` | Tells whether a section is shown: its `DynamicSectionSchema.Condition` is absent or true. |
+| `IsLoadingOptions(DynamicFieldSchema field)` | `bool` | Tells whether the options of a field with an `DynamicFieldSchema.OptionsLoader` are loading. It starts the load when nothing did yet. |
+| `IsRequired(DynamicFieldSchema field)` | `bool` | Tells whether a field is currently required, from `DynamicFieldSchema.Required` and `DynamicFieldSchema.RequiredWhen`. |
+| `IsSectionVisible(DynamicSectionSchema section)` | `bool` | Tells whether a section is shown: its `DynamicSectionSchema.VisibleWhen` is absent or true. |
 | `static IsStateless(FormFieldKind kind)` | `bool` | Tells whether a kind carries no value: `FormFieldKind.Info`, `FormFieldKind.Divider`, `FormFieldKind.Section` and `FormFieldKind.Button`. |
 | `IsValidating(string path)` | `bool` | Tells whether an asynchronous rule of a field is waiting for its debounce or running, which the components show as a pending state next to the field. |
-| `LoadOptionsAsync(CancellationToken cancellationToken = default)` | `Task` | Loads the options of every field of the form, or of its current step, that has an `DynamicFieldSchema.OptionsLoader` and waits for them. A component does it itself: this is for a form without one, as in a test. |
-| `MarkArrayItemTouched(string arrayKey, int index, string childKey)` | `void` | Marks a cell of a repeatable list touched, which makes its validation error visible, and validates it unless the trigger of its child field is `FormValidationTrigger.Submit`. `KlyFormEngine` calls it when a cell loses focus. |
-| `MarkTouched(string path)` | `void` | Marks a field touched, which makes its validation error visible, and validates it unless its trigger is `FormValidationTrigger.Submit`. |
-| `MoveArrayItem(string arrayKey, int from, int to)` | `void` | Moves a row of a repeatable list to another position, with its errors, its touched state and its running asynchronous rules, then revalidates the list if it was touched and calls its `DynamicFieldSchema.Watch`. Does nothing when an index is out of range. |
+| `IsVisible(DynamicFieldSchema field)` | `bool` | Tells whether a field is shown: it is not ignored and its `DynamicFieldSchema.VisibleWhen` is absent or true. It does not look at the containers, tab, section or step that hold the field; `DynamicFormController.ActiveFields` does. |
+| `LoadOptionsAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Loads the options of every field of the form, or of its current step, that has an `DynamicFieldSchema.OptionsLoader` and waits for them. A component does it itself: this is for a form without one, as in a test. |
+| `MoveArrayItem(string arrayKey, int from, int to)` | `void` | Moves a row of a repeatable list to another position, with its errors, its touched state and its running asynchronous rules, then revalidates the list if it was touched and calls its `DynamicFieldSchema.OnChange`. Does nothing when an index is out of range. |
 | `NextStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the next step that is not skipped. It validates the current step, then runs `DynamicFormSchema.OnBeforeNext`, and clears the touched state and validation errors of the new step. |
 | `PreviousStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the previous step that is not skipped, after `DynamicFormSchema.OnBeforePrevious`. Values are kept and the touched state and validation errors are cleared. |
-| `ReloadFieldOptionsAsync(DynamicFieldSchema field)` | `Task` | Loads the options of a field with an `DynamicFieldSchema.OptionsLoader` again, after they failed or changed on the server. On a repeatable list it loads the options of its columns again. |
-| `RemoveArrayItem(string arrayKey, int index)` | `void` | Removes a row from a repeatable list, moving the errors and touched state of the following rows up, then revalidates the list if it was touched and calls its `DynamicFieldSchema.Watch`. Does nothing when the index is out of range. |
-| `Reset(IReadOnlyDictionary<string, object?>? newInput = null)` | `void` | Clears errors and touched state, reloads the state from `newInput`, which also becomes the new dirty-tracking baseline, and returns to the first step that is not skipped. `DynamicFieldSchema.Watch` is not called. |
-| `ResetField(string path)` | `void` | Restores a field to its initial value, clears its errors and touched state (and those of its cells for a repeatable list), and calls `DynamicFieldSchema.Watch` when the value changed. |
+| `ReloadOptionsAsync(DynamicFieldSchema field, CancellationToken cancellationToken = default)` | `Task<bool>` | Loads the options of a field with an `DynamicFieldSchema.OptionsLoader` again, after they failed or changed on the server. On a repeatable list it loads the options of its columns again. |
+| `RemoveArrayItem(string arrayKey, int index)` | `void` | Removes a row from a repeatable list, moving the errors and touched state of the following rows up, then revalidates the list if it was touched and calls its `DynamicFieldSchema.OnChange`. Does nothing when the index is out of range. |
+| `Reset()` | `void` | Puts every value back to the baseline (the one taken at creation, by `DynamicFormController.Reset` or after a successful submission), clears errors and touched state, and returns to the first step that is not skipped. `DynamicFieldSchema.OnChange` is not called. |
+| `Reset(IReadOnlyDictionary<string, object?> input)` | `void` | Loads other values: clears errors and touched state, reloads the state from `input`, which also becomes the new dirty-tracking baseline, and returns to the first step that is not skipped. `DynamicFieldSchema.OnChange` is not called. |
+| `ResetField(string path)` | `void` | Restores a field to its initial value, clears its errors and touched state (and those of its cells for a repeatable list), and calls `DynamicFieldSchema.OnChange` when the value changed. |
 | `ResetSection(string sectionKey)` | `void` | Resets every field of a section with `DynamicFormController.ResetField`. Does nothing when the key matches no section. |
-| `RestoreDraft(FormDraft draft)` | `void` | Puts the values of a draft back into the form, as if the user had typed them. The baseline of dirty tracking is not touched, so the restored fields differ from it: `DynamicFormController.IsDirty` and `DynamicFormController.DirtyPaths` report the draft as unsaved changes, which is what lets a navigation guard protect it. This is what separates it from `DynamicFormController.Reset`, which makes the loaded values the new baseline. Errors and touched state are cleared and `DynamicFieldSchema.Watch` is not called, like `DynamicFormController.Reset`. Keys of the draft that match no value of the form are ignored, as are `FormFieldKind.File` and `FormFieldKind.Custom` fields (and such columns of a list), and a field the draft does not mention keeps its value (the sensitive fields `DynamicFormController.ExportState` leaves out among them). |
-| `SetArrayItemValue(string arrayKey, int index, string childKey, object? value, bool markTouched = false)` | `void` | Sets one cell of a repeatable list. Does nothing when the index is out of range. The cell follows the `DynamicFieldSchema.Trigger` of its child field, like `DynamicFormController.SetValue` does for a field: it is validated with the child's rules once touched, unless the trigger is `FormValidationTrigger.Submit`, which clears its error instead. Then the child's `DynamicFieldSchema.Watch` is called with the cell value and the list's with the rows. |
-| `SetError(string path, string message, bool blocking = false)` | `void` | Sets an error on a field, for example one returned by the server, and marks the field touched. The error is removed by the next `DynamicFormController.SetValue` on that key, by `DynamicFormController.ClearError` or by `DynamicFormController.Reset`. |
-| `SetFormError(string message, bool blocking = true)` | `void` | Sets an error on the form as a whole, for a failure that belongs to no field (a server rejection, a conflict). It is a `DynamicFormController.SetError` on `DynamicFormController.FormErrorKey`, so it shows in the error summary, and it clears with `DynamicFormController.ClearError` or `DynamicFormController.Reset`. |
-| `SetValue(string path, object? value, bool markTouched = false)` | `void` | Sets a value, clears any error set with `DynamicFormController.SetError` on the key (and the errors and touched state of the cells when it replaces the rows of a repeatable list), validates the field if it has been touched and its trigger is not `FormValidationTrigger.Submit` (with that trigger, the validation error is cleared instead), calls `DynamicFieldSchema.Watch`, validates again the other touched fields that depend on this one (see `DynamicFieldSchema.DependsOn`) or show an error, and raises `Changed`. |
-| `ShouldRenderField(DynamicFieldSchema field)` | `bool` | Tells whether a field is shown: it is not ignored and its `DynamicFieldSchema.Condition` is absent or true. It does not look at the containers, tab, section or step that hold the field; `DynamicFormController.ActiveFields` does. |
+| `RestoreDraft(FormDraft draft)` | `void` | Puts the values of a draft back into the form, as if the user had typed them. The baseline of dirty tracking is not touched, so the restored fields differ from it: `DynamicFormController.IsDirty` and `DynamicFormController.DirtyPaths` report the draft as unsaved changes, which is what lets a navigation guard protect it. This is what separates it from `DynamicFormController.Reset`, which makes the loaded values the new baseline. Errors and touched state are cleared and `DynamicFieldSchema.OnChange` is not called, like `DynamicFormController.Reset`. Keys of the draft that match no value of the form are ignored, as are `FormFieldKind.File` and `FormFieldKind.Custom` fields (and such columns of a list), and a field the draft does not mention keeps its value (the sensitive fields `DynamicFormController.ExportDraft` leaves out among them). |
+| `SetArrayItemValue(string arrayKey, int index, string childKey, object? value, bool markTouched = false)` | `void` | Sets one cell of a repeatable list. Does nothing when the index is out of range. The cell follows the `DynamicFieldSchema.Trigger` of its child field, like `DynamicFormController.SetValue` does for a field: it is validated with the child's rules once touched, unless the trigger is `FormValidationTrigger.Submit`, which clears its error instead. Then the child's `DynamicFieldSchema.OnChange` is called with the cell value and the list's with the rows. |
+| `SetError(string path, string message, bool blocking = false)` | `void` | Sets an error on a field, for example one returned by the server, and marks the field touched. The error is removed by the next `DynamicFormController.SetValue` on that key, by `DynamicFormController.ClearErrors` or by `DynamicFormController.Reset`. |
+| `SetFormError(string message, bool blocking = false)` | `void` | Sets an error on the form as a whole, for a failure that belongs to no field (a server rejection, a conflict). It is a `DynamicFormController.SetError` on `DynamicFormController.FormErrorKey`, so it shows in the error summary, and it clears with `DynamicFormController.ClearErrors` or `DynamicFormController.Reset`. |
+| `SetValue(string path, object? value, bool markTouched = false)` | `void` | Sets a value, clears any error set with `DynamicFormController.SetError` on the key (and the errors and touched state of the cells when it replaces the rows of a repeatable list), validates the field if it has been touched and its trigger is not `FormValidationTrigger.Submit` (with that trigger, the validation error is cleared instead), calls `DynamicFieldSchema.OnChange`, validates again the other touched fields that depend on this one (see `DynamicFieldSchema.DependsOn`) or show an error, and raises `Changed`. |
 | `SubmitAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Validates every field in effect, runs `DynamicFormSchema.OnBeforeSubmit` then `DynamicFormSchema.OnSubmit`, and on success takes a new initial snapshot so the form is no longer dirty. `DynamicFormController.IsSubmitting` is true meanwhile. Use `DynamicFormController.SubmitAsync` to run your own save step inside the same lifecycle. |
 | `SubmitAsync(Func<DynamicFormController, CancellationToken, Task<bool>> handler, CancellationToken cancellationToken = default)` | `Task<bool>` | Submits like `DynamicFormController.SubmitAsync` and runs `handler`, your save step, after `DynamicFormSchema.OnSubmit`, while `DynamicFormController.IsSubmitting` is still `true`. The dirty snapshot is retaken, and the form stops being dirty, only when every step succeeded, so a handler that returns `false` or throws leaves the user's edits dirty and the form editable again. `DynamicFormController.IsSubmitting` goes back to `false` in every case, and a second call while one runs returns `false` at once. |
+| `Touch(string path)` | `void` | Marks a field touched, which makes its validation error visible, and validates it unless its trigger is `FormValidationTrigger.Submit`. |
+| `TouchArrayItem(string arrayKey, int index, string childKey)` | `void` | Marks a cell of a repeatable list touched, which makes its validation error visible, and validates it unless the trigger of its child field is `FormValidationTrigger.Submit`. `KlyFormEngine` calls it when a cell loses focus. |
 | `TryGetValue<T>(string path, out T value)` | `bool` | Tries to get the current value converted to `T`, with the conversions of `DynamicFormController.GetValue`. |
 | `Validate(bool currentStepOnly = false)` | `bool` | Validates the fields in effect (see `DynamicFormController.ActiveFields`) according to `DynamicFormSchema.ValidateMode`, including each cell of their repeatable lists, and marks them touched so their errors show. Validation errors of fields that are not in effect, such as hidden ones, are removed. |
 | `ValidateAsync(bool currentStepOnly = false, CancellationToken cancellationToken = default)` | `Task<bool>` | Validates like `DynamicFormController.Validate`, then runs the asynchronous rules (see `DynamicFieldSchema.AsyncValidators`) of the validated fields that have a non-empty value, pass their synchronous checks and have no result yet for the current value, in parallel across fields, and validates again with their results. `DynamicFormController.SubmitAsync` and `DynamicFormController.NextStepAsync` call it. |
@@ -754,10 +776,10 @@ Declarative description of a form: its fields, optional steps or sections, valid
 | `FormKey` (init) | `string` | Identifier of the form, written to the `data-key` attribute of the rendered form. The default is `form`. |
 | `IgnoreDirtyPaths` (init) | `IReadOnlyList<string>?` | Keys excluded from dirty tracking. A key also excludes the keys that start with it followed by a dot. |
 | `Messages` (init) | `FormMessages?` | The built-in validation messages of this form. When `null` (the default) the controller uses the English messages, or those of the current locale when a Klyroo.Form component renders it. Set it to fix the language of the form whatever the locale is. |
-| `OnBeforeNext` (init) | `Func<DynamicFormController, int, Task<bool>>?` | Runs after the current step validates and before moving forward, with the index of the current step. Return `false` to stay on the step. |
-| `OnBeforePrevious` (init) | `Func<DynamicFormController, int, Task<bool>>?` | Runs before moving back, with the index of the current step. Return `false` to stay on the step. |
-| `OnBeforeSubmit` (init) | `Func<DynamicFormController, Task<bool>>?` | Runs after validation succeeds and before `DynamicFormSchema.OnSubmit`. Return `false` to cancel the submission, for example after a failed server check. |
-| `OnSubmit` (init) | `Func<DynamicFormController, Task>?` | Runs when the form is submitted and validation (and `DynamicFormSchema.OnBeforeSubmit`) succeeded. An exception it throws propagates to the caller of `DynamicFormController.SubmitAsync`. |
+| `OnBeforeNext` (init) | `Func<DynamicFormController, int, CancellationToken, Task<bool>>?` | Runs after the current step validates and before moving forward, with the index of the current step and the token of the move. Return `false` to stay on the step. |
+| `OnBeforePrevious` (init) | `Func<DynamicFormController, int, CancellationToken, Task<bool>>?` | Runs before moving back, with the index of the current step and the token of the move. Return `false` to stay on the step. |
+| `OnBeforeSubmit` (init) | `Func<DynamicFormController, CancellationToken, Task<bool>>?` | Runs after validation succeeds and before `DynamicFormSchema.OnSubmit`, with the token of the submission. Return `false` to cancel the submission, for example after a failed server check. |
+| `OnSubmit` (init) | `Func<DynamicFormController, CancellationToken, Task>?` | Runs when the form is submitted and validation (and `DynamicFormSchema.OnBeforeSubmit`) succeeded, with the token of the submission. An exception it throws propagates to the caller of `DynamicFormController.SubmitAsync`. |
 | `Sections` (init) | `IReadOnlyList<DynamicSectionSchema>` | Sections of a page form. Used when `DynamicFormSchema.Steps` is empty, and replaces `DynamicFormSchema.Fields`. |
 | `ShowStepper` (init) | `bool` | `true` to show the list of steps above a stepped form. The default is `true`. |
 | `Steps` (init) | `IReadOnlyList<DynamicStepSchema>` | Steps of a wizard. When not empty, they replace `DynamicFormSchema.Sections` and `DynamicFormSchema.Fields`. |
@@ -796,13 +818,13 @@ One section of a sectioned form, declared in `DynamicFormSchema.Sections` and re
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
-| `Condition` (init) | `Func<DynamicFormController, bool>?` | Returns `false` to hide the section and leave it out of `DynamicFormController.GetSectionStates`. Its fields are skipped by validation and left out of `DynamicFormController.BuildOutput`, and their values stay in the state. |
 | `Description` (init) | `string?` | Text shown under the title. |
 | `Fields` (init) | `IReadOnlyList<DynamicFieldSchema>` | Fields of the section. |
 | `Key` (required init) | `string` | Unique key of the section. It is also the anchor id of the section in `KlyFormPage`. |
 | `Label` (required init) | `string` | Title of the section. |
 | `Optional` (init) | `bool` | `true` if the section may stay empty: it then reports `FormPageSectionStatus.Optional` until a field has a value. |
 | `Span` (init) | `int` | Number of columns, from 1 to 12, the section occupies in the 12-column grid of sections of `KlyFormPage`. Values outside the range are clamped. The default is 12, one section per row. |
+| `VisibleWhen` (init) | `Func<DynamicFormController, bool>?` | Returns `false` to hide the section and leave it out of `DynamicFormController.GetSectionStates`. Its fields are skipped by validation and left out of `DynamicFormController.BuildOutput`, and their values stay in the state. |
 
 #### `DynamicStepSchema`
 
@@ -826,10 +848,10 @@ One tab of a `FormFieldKind.Tabs` field.
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
-| `Condition` (init) | `Func<DynamicFormController, bool>?` | Returns `false` to hide the tab. A hidden tab's fields are skipped by validation and left out of `DynamicFormController.BuildOutput`, and their values stay in the state. |
 | `Fields` (init) | `IReadOnlyList<DynamicFieldSchema>` | Fields shown when the tab is selected. |
 | `Key` (required init) | `string` | Unique key of the tab among its siblings. |
 | `Label` (required init) | `string` | Text shown on the tab. |
+| `VisibleWhen` (init) | `Func<DynamicFormController, bool>?` | Returns `false` to hide the tab. A hidden tab's fields are skipped by validation and left out of `DynamicFormController.BuildOutput`, and their values stay in the state. |
 
 ### Records
 
@@ -881,10 +903,10 @@ The built-in validation messages of `DynamicFormController`, which has no UI and
 | `LessThan` (init) | `Func<string, string>` | The error of a number that must be below a bound and not equal to it, given the bound as exact invariant text (`"Value must be less than 100"`). |
 | `MaxItems` (init) | `Func<int, string>` | The error of a list or a multiple choice with more items than its maximum, given the maximum (`"At most 5 items are allowed"`). |
 | `MaxLength` (init) | `Func<int, string>` | The error of a text longer than `DynamicFieldSchema.MaxLength`, given the limit (`"Must be at most 20 characters"`). |
-| `MaxValue` (init) | `Func<double, string>` | The error of a `FormFieldKind.Number` above `DynamicFieldSchema.Max`, given the bound (`"Value must be at most 10"`). |
+| `MaxValue` (init) | `Func<string, string>` | The error of a `FormFieldKind.Number` above `DynamicFieldSchema.Max`, given the bound as a number with a decimal point (`"Value must be at most 10"`). |
 | `MinItems` (init) | `Func<int, string>` | The error of a list or a multiple choice with fewer items than its minimum, given the minimum (`"At least 2 items are needed"`). |
 | `MinLength` (init) | `Func<int, string>` | The error of a text shorter than its minimum, given the minimum (`"Must be at least 8 characters"`). Used by the length attributes of `Klyroo.Form.DataAnnotations`, like the messages below. |
-| `MinValue` (init) | `Func<double, string>` | The error of a `FormFieldKind.Number` below `DynamicFieldSchema.Min`, given the bound (`"Value must be at least 3"`). |
+| `MinValue` (init) | `Func<string, string>` | The error of a `FormFieldKind.Number` below `DynamicFieldSchema.Min`, given the bound as a number with a decimal point (`"Value must be at least 3"`). |
 | `MustMatch` (init) | `Func<string, string>` | The error of a field that must repeat another one, given the label of the other (`"Must be the same as “Password”"`). |
 | `NumberOutOfRange` (init) | `Func<string, string, string>` | The error of a numeric member of a bound model whose value does not fit the type of the member, given the lowest and the highest value of the type as exact invariant text (`"Enter a number between -128 and 127"`). Added by the typed schema, see `FormSchema.For`. |
 | `Required` (init) | `string` | The error of a required field that has no value (`"This field is required"`). `DynamicFieldSchema.RequiredMessage` wins over it. |
@@ -967,6 +989,21 @@ A rule a `FormFieldKind.Password` value must satisfy. The first failing rule bec
 | `Label` (init) | `string` | Description of the rule, used as the field error when the rule fails. |
 | `Validate` (init) | `Func<string, bool>` | Returns `true` when the password satisfies the rule. |
 
+#### `FormSubmitOutcome<TModel>`
+
+`Klyroo.Form` · record
+
+Result of a form opened as an overlay with the `FormService`.
+
+| Constructor | Description |
+| :--- | :--- |
+| `FormSubmitOutcome<TModel>(bool IsCompleted, TModel Model)` | Result of a form opened as an overlay with the `FormService`. |
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `IsCompleted` (init) | `bool` | `true` when the form was submitted successfully, `false` when it was closed without submitting. |
+| `Model` (init) | `TModel` | When completed, the model that was submitted: the one you passed, with the values written into it, or the new one the form created. Otherwise the model you passed (unchanged), or `null` when you passed none. |
+
 #### `DynamicAsyncValidatorRule`
 
 `Klyroo.Form.Dynamic` · record
@@ -975,13 +1012,13 @@ An asynchronous validation rule of a field, for a check that needs I/O such as "
 
 | Constructor | Description |
 | :--- | :--- |
-| `DynamicAsyncValidatorRule(string Key, Func<object?, DynamicFormController, CancellationToken, ValueTask<string?>> Validate)` | An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field (and again, debounced, as they edit it), a newer run cancels an older one, and `DynamicFormController.SubmitAsync` and `DynamicFormController.NextStepAsync` wait for it. It does not run for an empty value or for a value that already fails a synchronous rule. On a column of a repeatable list it runs for each row, with the value of the cell. |
+| `DynamicAsyncValidatorRule(string Key, Func<object?, DynamicFieldContext, CancellationToken, ValueTask<string?>> Validate)` | An asynchronous validation rule of a field, for a check that needs I/O such as "is this username free". It runs in the background once the user has left the field (and again, debounced, as they edit it), a newer run cancels an older one, and `DynamicFormController.SubmitAsync` and `DynamicFormController.NextStepAsync` wait for it. It does not run for an empty value or for a value that already fails a synchronous rule. On a column of a repeatable list it runs for each row, with the value of the cell. |
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Debounce` (init) | `TimeSpan` | How long the value must stay unchanged before a background run starts, so typing does not call the service on every key. The default is 300 milliseconds. Submission runs the rule at once. |
 | `Key` (init) | `string` | Identifier of the rule. |
-| `Validate` (init) | `Func<object?, DynamicFormController, CancellationToken, ValueTask<string?>>` | Receives the current field value, the controller and a token that is cancelled when the value changes or a newer run starts. Returns the error message, or `null` when the value is valid. An exception it throws in a background run is swallowed and the value stays unchecked until submission, where the exception propagates to the caller. |
+| `Validate` (init) | `Func<object?, DynamicFieldContext, CancellationToken, ValueTask<string?>>` | Receives the current field value, the context (the form, and the row of a cell) and a token that is cancelled when the value changes or a newer run starts. Returns the error message, or `null` when the value is valid. An exception it throws in a background run is swallowed and the value stays unchecked until submission, where the exception propagates to the caller. |
 
 #### `DynamicFormOutcome`
 
@@ -1006,14 +1043,14 @@ A custom validation rule of a field. Rules run in order after the built-in check
 
 | Constructor | Description |
 | :--- | :--- |
-| `DynamicValidatorRule(string Key, string Message, Func<object?, DynamicFormController, bool> Validate)` | A custom validation rule of a field. Rules run in order after the built-in checks and the first failing rule sets the field error. |
+| `DynamicValidatorRule(string Key, string Message, Func<object?, DynamicFieldContext, bool> Validate)` | A custom validation rule of a field. Rules run in order after the built-in checks and the first failing rule sets the field error. |
 
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `Key` (init) | `string` | Identifier of the rule. |
 | `LocalizedMessage` (init) | `Func<FormMessages, string?>?` | Computes the error message when the rule fails, from the `DynamicFormController.Messages` of the controller, so the message follows the language and the culture of the moment of validation instead of the ones of the moment the rule was created. When it is `null` or returns `null`, `DynamicValidatorRule.Message` is used. |
 | `Message` (init) | `string` | Error message set on the field when the rule fails. |
-| `Validate` (init) | `Func<object?, DynamicFormController, bool>` | Receives the current field value and the controller, and returns `true` when the value is valid. It also runs for empty values of fields that are not required, so handle `null`. |
+| `Validate` (init) | `Func<object?, DynamicFieldContext, bool>` | Receives the current field value and the context (the form, and the row of a cell), and returns `true` when the value is valid. It also runs for empty values of fields that are not required, so handle `null`. |
 
 ### Structs
 
@@ -1127,7 +1164,7 @@ What a form exposes to code that drives it without knowing its model type, such 
 | `GetErrorEntries()` | `IReadOnlyList<FormErrorEntry>` | Lists the errors to show, in the order of the form, form-level ones last. After `IFormRuntime.SubmitAsync` or `IFormRuntime.NextStepAsync` returned `false`, it says what to correct. Empty when the refusal came from a hook of the application that set no error. |
 | `NextStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the next step, after validating the current one. |
 | `PreviousStepAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Moves to the previous step. |
-| `Reset()` | `void` | Does what the Reset button does: clears errors and touched state, goes back to the first step, and puts every field back to its baseline value in a `FormController<TModel>`, or to the default of the schema in a `DynamicFormController`. |
+| `Reset()` | `void` | Does what the Reset button does: clears errors and touched state, goes back to the first step, and puts every field back to its baseline value: the values the form was loaded with, or those of its last successful submission. |
 | `SubmitAsync(CancellationToken cancellationToken = default)` | `Task<bool>` | Validates the form and runs its submission hooks, like the submit button does. |
 
 #### `IFormValidator<TModel>`
@@ -1182,7 +1219,7 @@ Kind of a field in a `DynamicFieldSchema`. The kind decides how the field is sto
 | `ArrayList` | Repeatable list of rows, each row holding the fields declared in `DynamicFieldSchema.Fields`. The value is a `List<Dictionary<string, object?>>`. Rows are edited with `AddArrayItem`, `SetArrayItemValue` and `RemoveArrayItem`, each cell is rendered with the control of its child kind, and each cell is validated with the rules of its child field. |
 | `ArrayTable` | Same value and behavior as `FormFieldKind.ArrayList`; `KlyFormEngine` renders both identically. |
 | `Custom` | A control you provide. `DynamicFieldSchema.CustomKey` names its renderer, a `RenderFragment<FormControlContext>` registered with `KlyrooFormOptions.CustomField` or passed in the `FieldTemplates` parameter of the components. The field is stateful like any input: it holds any value you store, is validated with `DynamicFieldSchema.Required` and `DynamicFieldSchema.Validators`, and is part of the output. The components render its label, description, help and error around your control. |
-| `File` | File input rendered with the Blazor `InputFile`. The value is a `FormFileValue` (or `null`), or a `List<FormFileValue>` with `DynamicFieldSchema.Multiple`. `DynamicFieldSchema.Accept`, `DynamicFieldSchema.MaxFileSize` and the number of files are checked on validation. A file is never part of a draft (`DynamicFormController.ExportState`), since its content cannot be restored. |
+| `File` | File input rendered with the Blazor `InputFile`. The value is a `FormFileValue` (or `null`), or a `List<FormFileValue>` with `DynamicFieldSchema.Multiple`. `DynamicFieldSchema.Accept`, `DynamicFieldSchema.MaxFileSize` and the number of files are checked on validation. A file is never part of a draft (`DynamicFormController.ExportDraft`), since its content cannot be restored. |
 
 #### `FormInfoKind`
 
@@ -1274,7 +1311,7 @@ delegate void FormFieldConvention(FormFieldConventionContext field);
 
 ## Klyroo.Form
 
-Components (10) · Static classes and extensions (2) · Classes (3) · Records (2)
+Components (10) · Static classes and extensions (2) · Classes (3) · Records (1)
 
 ### Components
 
@@ -1306,7 +1343,7 @@ Renders a `FormSchema` as a form: header, optional stepper with the description 
 | `FormName` | `string?` | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page (`method="post"`, an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit writes the model and calls `KlyFormEngine.OnSave`, then `KlyFormEngine.OnSubmit`, which may redirect with `NavigationManager.NavigateTo` (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
 | `Model` | `TModel` | The model to edit. Its values are the form's starting values, and a submit writes the values back into it (all or nothing, put back when a step fails), so members the form does not show keep their value. Without a model every submit creates a new `TModel`. A different instance reloads the form, dropping unsaved edits. It is only read by the controller the component creates: with `KlyFormEngine.Form`, it is only the target of a submit. |
 | `OnCancel` | `EventCallback` | Called when the user presses Cancel or the close button. When bound, the Cancel button is shown. |
-| `OnSave` | `Func<TModel, CancellationToken, Task<bool>>?` | Your save step: called with the model after validation and the schema hooks passed (the `KlyFormEngine.Model` with the values written into it, or a new one), while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return `true` when the save succeeded; the form is then clean and `KlyFormEngine.OnSubmit` is raised. Return `false` to keep the edits dirty and the form open, after reporting the reason with `FormController.SetError` or `FormController.SetFormError`; the model gets its previous values back. The token is cancelled when the component is disposed. It runs through `FormController.SubmitAsync`. |
+| `OnSave` | `Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>?` | Your save step: called with the model and the controller of the form after validation and the schema hooks passed (the `KlyFormEngine.Model` with the values written into it, or a new one), while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return `true` when the save succeeded; the form is then clean and `KlyFormEngine.OnSubmit` is raised. Return `false` to keep the edits dirty and the form open, after reporting the reason with `FormController.SetError` or `FormController.SetFormError`; the model gets its previous values back. The token is cancelled when the component is disposed. It runs through `FormController.SubmitAsync`. |
 | `OnSubmit` | `EventCallback<TModel>` | Called with the model after the form is submitted successfully, that is after validation, the schema hooks and `KlyFormEngine.OnSave` passed. At that point the submission is over: `FormController.IsSubmitting` is `false` and the form is clean. Do the save itself in `KlyFormEngine.OnSave`. |
 | `Schema` | `FormSchema<TModel>?` | The schema to render when no `KlyFormEngine.Form` is given. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 | `Shell` | `FormShellMode` | How the form is presented. Anything other than `FormShellMode.Inline` adds a close button to the header when `KlyFormEngine.OnCancel` is bound. |
@@ -1323,6 +1360,8 @@ Also accepts the parameters of `KlyComponentBase`.
 #### `KlyFormErrorSummary`
 
 `Klyroo.Form` · component · inherits `KlyComponentBase`
+
+Lists the errors of a form, with a link to each field, and says them to a screen reader. Put it above a form, or above fields you lay out yourself with `KlyFormFieldView`. It shows nothing while there is no error to show.
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
@@ -1346,6 +1385,8 @@ Also accepts the parameters of `KlyComponentBase`.
 #### `KlyFormNavigationGuard`
 
 `Klyroo.Form` · component · inherits `KlyComponentBase`
+
+Asks before the user leaves a page with unsaved changes in a form: a link inside the app, and a reload or another site.
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
@@ -1372,7 +1413,7 @@ Renders a sectioned typed form as a page: a sidebar listing each section with it
 | `Form` | `FormController<TModel>?` | The controller to render. Its schema must declare sections (`Section`). Takes precedence over `KlyFormPage.Schema`. |
 | `FormName` | `string?` | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page (`method="post"`, an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit writes the model and calls `KlyFormPage.OnSave`, then `KlyFormPage.OnSubmit`, which may redirect with `NavigationManager.NavigateTo` (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
 | `Model` | `TModel` | The model to edit. Its values are the form's starting values, and a submit writes the values back into it (all or nothing, put back when a step fails), so members the form does not show keep their value. Without a model every submit creates a new `TModel`. A different instance reloads the form, dropping unsaved edits. |
-| `OnSave` | `Func<TModel, CancellationToken, Task<bool>>?` | Your save step: called with the model after validation and the schema hooks passed, while the form is still submitting. Return `true` when the save succeeded; the form is then clean and `KlyFormPage.OnSubmit` is raised. Return `false` to keep the edits dirty, after reporting the reason with `FormController.SetError` or `FormController.SetFormError`. The token is cancelled when the component is disposed. |
+| `OnSave` | `Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>?` | Your save step: called with the model and the controller of the form after validation and the schema hooks passed, while the form is still submitting. Return `true` when the save succeeded; the form is then clean and `KlyFormPage.OnSubmit` is raised. Return `false` to keep the edits dirty, after reporting the reason with `FormController.SetError` or `FormController.SetFormError`. The token is cancelled when the component is disposed. |
 | `OnSubmit` | `EventCallback<TModel>` | Called with the model after the form is submitted successfully, that is after validation, the schema hooks and `KlyFormPage.OnSave` passed. The submission is over at that point and the form is clean. |
 | `Schema` | `FormSchema<TModel>?` | The schema to render when no `KlyFormPage.Form` is given. It must declare sections. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 
@@ -1399,7 +1440,7 @@ Also accepts the parameters of `KlyComponentBase`.
 
 `Klyroo.Form.Dynamic` · component · inherits `KlyComponentBase`
 
-Renders one field of a `DynamicFormController` with the control of its `FormFieldKind`, its label, description, hint, help, error and per-field reset, the way `KlyDynamicFormEngine` and `KlyDynamicFormPage` render their fields. Containers, tabs and repeatable lists render their children too. Place it in a CSS grid of `DynamicFormSchema.Columns` columns, since the field sets its own `grid-column` span. It renders nothing when `DynamicFormController.ShouldRenderField` is `false`. It does not subscribe to `Changed`: render it from a component that re-renders on that event, so changes made elsewhere (by code or by another field) show up.
+Renders one field of a `DynamicFormController` with the control of its `FormFieldKind`, its label, description, hint, help, error and per-field reset, the way `KlyDynamicFormEngine` and `KlyDynamicFormPage` render their fields. Containers, tabs and repeatable lists render their children too. Place it in a CSS grid of `DynamicFormSchema.Columns` columns, since the field sets its own `grid-column` span. It renders nothing when `DynamicFormController.IsVisible` is `false`. It does not subscribe to `Changed`: render it from a component that re-renders on that event, so changes made elsewhere (by code or by another field) show up.
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
@@ -1426,7 +1467,7 @@ Renders a `DynamicFormSchema` as a form: header, optional stepper with the descr
 | `FormName` | `string?` | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page (`method="post"`, an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit calls `KlyDynamicFormEngine.OnSave`, then `KlyDynamicFormEngine.OnSubmit`, which may redirect with `NavigationManager.NavigateTo` (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
 | `Input` | `IReadOnlyDictionary<string, object?>?` | Initial values by field key for the controller created from `KlyDynamicFormEngine.Schema`. Ignored when `KlyDynamicFormEngine.Form` is set. |
 | `OnCancel` | `EventCallback<IReadOnlyDictionary<string, object?>>` | Called with the current output when the user presses Cancel or the close button. When bound, the Cancel button is shown. |
-| `OnSave` | `Func<IReadOnlyDictionary<string, object?>, CancellationToken, Task<bool>>?` | Your save step: called with `DynamicFormController.BuildOutput` after validation and the schema hooks passed, while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return `true` when the save succeeded; the form is then clean and `KlyDynamicFormEngine.OnSubmit` is raised. Return `false` to keep the user's edits dirty and the form open, after reporting the reason with `DynamicFormController.SetError` or `DynamicFormController.SetFormError`. The token is cancelled when the component is disposed. It runs through `DynamicFormController.SubmitAsync`. |
+| `OnSave` | `Func<DynamicFormController, CancellationToken, Task<bool>>?` | Your save step: called with the controller of the form (`DynamicFormController.BuildOutput` gives the values) after validation and the schema hooks passed, while the form is still submitting (the button shows its saving state, a second submit is refused, Cancel is disabled). Return `true` when the save succeeded; the form is then clean and `KlyDynamicFormEngine.OnSubmit` is raised. Return `false` to keep the user's edits dirty and the form open, after reporting the reason with `DynamicFormController.SetError` or `DynamicFormController.SetFormError`. The token is cancelled when the component is disposed. It runs through `DynamicFormController.SubmitAsync`. |
 | `OnSubmit` | `EventCallback<IReadOnlyDictionary<string, object?>>` | Called with `DynamicFormController.BuildOutput` after the form is submitted successfully, that is after validation, the schema hooks and `KlyDynamicFormEngine.OnSave` passed. At that point the submission is over: `DynamicFormController.IsSubmitting` is `false` and the form is clean. Do the save itself in `KlyDynamicFormEngine.OnSave`. |
 | `Schema` | `DynamicFormSchema?` | The schema to render when no `KlyDynamicFormEngine.Form` is given. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 | `Shell` | `FormShellMode` | How the form is presented. Anything other than `FormShellMode.Inline` adds a close button to the header when `KlyDynamicFormEngine.OnCancel` is bound. |
@@ -1454,7 +1495,7 @@ Renders a sectioned form as a page: a sidebar listing each section with its comp
 | `FieldTemplates` | `IReadOnlyDictionary<string, RenderFragment<DynamicControlContext>>?` | Renderers of the `FormFieldKind.Custom` fields by `DynamicFieldSchema.CustomKey`, each a `RenderFragment<DynamicControlContext>` that draws the control. They win over the ones registered with `KlyrooFormOptions.CustomField`. |
 | `Form` | `DynamicFormController` | The controller to render. Its schema must declare `DynamicFormSchema.Sections`. |
 | `FormName` | `string?` | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page (`method="post"`, an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit calls `KlyDynamicFormPage.OnSave`, then `KlyDynamicFormPage.OnSubmit`, which may redirect with `NavigationManager.NavigateTo` (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
-| `OnSave` | `Func<IReadOnlyDictionary<string, object?>, CancellationToken, Task<bool>>?` | Your save step: called with `DynamicFormController.BuildOutput` after validation and the schema hooks passed, while the form is still submitting. Return `true` when the save succeeded; the form is then clean and `KlyDynamicFormPage.OnSubmit` is raised. Return `false` to keep the edits dirty, after reporting the reason with `DynamicFormController.SetError` or `DynamicFormController.SetFormError`. The token is cancelled when the component is disposed. |
+| `OnSave` | `Func<DynamicFormController, CancellationToken, Task<bool>>?` | Your save step: called with the controller of the form (`DynamicFormController.BuildOutput` gives the values) after validation and the schema hooks passed, while the form is still submitting. Return `true` when the save succeeded; the form is then clean and `KlyDynamicFormPage.OnSubmit` is raised. Return `false` to keep the edits dirty, after reporting the reason with `DynamicFormController.SetError` or `DynamicFormController.SetFormError`. The token is cancelled when the component is disposed. |
 | `OnSubmit` | `EventCallback<IReadOnlyDictionary<string, object?>>` | Called with `DynamicFormController.BuildOutput` after the form is submitted successfully, that is after validation, the schema hooks and `KlyDynamicFormPage.OnSave` passed. The submission is over at that point and the form is clean. |
 
 Also accepts the parameters of `KlyComponentBase`.
@@ -1560,21 +1601,6 @@ Configuration of Klyroo.Form: the built-in texts of each locale. It is an extens
 | `Texts(string localeCode, Func<FormTexts, FormTexts> change)` | `KlyrooFormOptions` | Changes the texts of a locale, like `KlyLocales.Extend` does for Klyroo.UI: `change` receives the set the locale resolves to and returns the one to use, usually `t => t with { ... }`. `localeCode` is a code of `KlyLocales.All` ("fr"), or the code of a locale you added ("en-AU", "tlh"): a locale without a set of its own starts from the set `KlyLocales.ResolveCode` picks for it, then its changes apply. The built-in validation messages are part of the set (`FormTexts.Messages`). The texts become read-only the first time a component resolves one. |
 
 ### Records
-
-#### `FormSubmitOutcome<TModel>`
-
-`Klyroo.Form` · record
-
-Result of an overlay opened with `FormService.CreateFormAsync`.
-
-| Constructor | Description |
-| :--- | :--- |
-| `FormSubmitOutcome<TModel>(bool IsCompleted, TModel Model)` | Result of an overlay opened with `FormService.CreateFormAsync`. |
-
-| Property | Type | Description |
-| :--- | :--- | :--- |
-| `IsCompleted` (init) | `bool` | `true` when the form was submitted successfully, `false` when it was closed without submitting. |
-| `Model` (init) | `TModel` | When completed, the model that was submitted: the one you passed, with the values written into it, or the new one the form created. Otherwise the model you passed (unchanged), or `null` when you passed none. |
 
 #### `FormTexts`
 

@@ -1512,11 +1512,11 @@ else if (Engine is not null && Node is { } hidden && Posts)
         }
     }
 
-    private static async Task OnButtonClickAsync(FormEngine form, FieldNode field)
+    private async Task OnButtonClickAsync(FormEngine form, FieldNode field)
     {
         if (field.OnClick is not null)
         {
-            await field.OnClick(form);
+            await field.OnClick(form, _disposed.Token);
         }
     }
 }

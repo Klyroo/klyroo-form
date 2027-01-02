@@ -3,12 +3,6 @@ using Microsoft.AspNetCore.Components;
 
 namespace Klyroo.Form;
 
-/// <summary>Result of an overlay opened with <see cref="FormService.CreateFormAsync{TModel}(FormSchema{TModel}, FormOverlayOptions{TModel})"/>.</summary>
-/// <typeparam name="TModel">The model of the form.</typeparam>
-/// <param name="IsCompleted"><c>true</c> when the form was submitted successfully, <c>false</c> when it was closed without submitting.</param>
-/// <param name="Model">When completed, the model that was submitted: the one you passed, with the values written into it, or the new one the form created. Otherwise the model you passed (unchanged), or <c>null</c> when you passed none.</param>
-public sealed record FormSubmitOutcome<TModel>(bool IsCompleted, TModel? Model);
-
 /// <summary>
 /// Opens a typed form as an overlay and returns its result as a task. Register it with <c>AddKlyrooForm()</c> (scoped) and mount one <c>KlyFormProvider</c> in the layout so the form has somewhere to render.
 /// The runtime counterpart, for a form known only at run time, is <see cref="Dynamic.DynamicFormService"/>.
@@ -125,7 +119,7 @@ internal sealed class FormOverlay<[DynamicallyAccessedMembers(FormModelTrim.Memb
     private readonly FormController<TModel> _controller;
     private readonly TModel? _model;
     private readonly string? _submitLabel;
-    private readonly Func<TModel, CancellationToken, Task<bool>>? _save;
+    private readonly Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? _save;
     private readonly TaskCompletionSource<FormSubmitOutcome<TModel>> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public FormOverlay(FormService service, FormSchema<TModel> schema, FormOverlayOptions<TModel> options)
@@ -135,7 +129,7 @@ internal sealed class FormOverlay<[DynamicallyAccessedMembers(FormModelTrim.Memb
         _submitLabel = options.SubmitLabel;
         Mode = options.Mode;
         _controller = new FormController<TModel>(schema, options.Model);
-        if (options.OnSave is { } onSave) _save = (value, ct) => onSave(value, _controller, ct);
+        _save = options.OnSave;
     }
 
     public Task<FormSubmitOutcome<TModel>> Outcome => _result.Task;
@@ -170,7 +164,7 @@ internal sealed class FormOverlay<[DynamicallyAccessedMembers(FormModelTrim.Memb
         var ok = await _controller.SubmitAsync(async (value, ct) =>
         {
             submitted = value;
-            return _save is null || await _save(value, ct);
+            return _save is null || await _save(value, _controller, ct);
         }, _model, cancellationToken);
         if (ok) Complete(submitted!);
         return ok;

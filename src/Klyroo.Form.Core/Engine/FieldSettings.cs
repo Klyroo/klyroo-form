@@ -68,7 +68,7 @@ internal sealed class FieldSettings
     public Func<object?, object?>? TransformOutput { get; set; }
     public Action<object?, FormScope>? Watch { get; set; }
     public Func<FormScope, object?>? Compute { get; set; }
-    public Func<FormEngine, Task>? OnClick { get; set; }
+    public Func<FormEngine, CancellationToken, Task>? OnClick { get; set; }
     public FormInfoKind? DisplayKind { get; set; }
     public string? DisplayText { get; set; }
     public FormInfoTone? DisplayTone { get; set; }

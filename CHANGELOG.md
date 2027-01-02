@@ -6,11 +6,28 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Breaking
+
+The last changes of the public API before it freezes at `1.0.0-rc.1`. The [migration notes](https://github.com/Klyroo/klyroo-stack/blob/main/docs/versioning.md#migrate-from-020-preview1) show each one.
+
+- `OnSave` of `KlyFormEngine<TModel>` and `KlyFormPage<TModel>` is `(model, form, ct) => Task<bool>`: the handler receives the controller, so it reports a refused save with `form.SetFormError` without a controller of its own, as `FormService.CreateFormAsync` already did. `OnSave` of `KlyDynamicFormEngine` and `KlyDynamicFormPage` is `(form, ct) => Task<bool>`, and `form.BuildOutput()` gives the values.
+- The delegates of `DynamicFieldSchema` (`RequiredWhen`, `DisabledWhen`, `OptionsFactory` and the validators) receive a `DynamicFieldContext` in place of the controller. In a column of a repeatable list it knows the row: `GetCell<T>(column)` and `SetCell(column, value)`. `GetValue` reads the form as before, and `Form` is the controller.
+- Runtime schemas use the names of the typed API: `Condition` is now `VisibleWhen` (fields, tabs and sections) and `Watch` is now `OnChange`.
+- The hooks of `DynamicFormSchema` and `DynamicFieldSchema.OnClick` receive a `CancellationToken` as their last parameter.
+- `DynamicFormController` uses the names of `FormController<TModel>`: `MarkTouched` is `Touch`, `MarkArrayItemTouched` is `TouchArrayItem`, `ClearError` is `ClearErrors`, `ExportState` is `ExportDraft`, `ShouldRenderField` is `IsVisible`, `IsFieldRequired` is `IsRequired`, `IsFieldDisabled` is `IsDisabled`, `GetFieldOptions` is `GetOptions`, `CreateFieldOption` is `CreateOption` and `InternalState` is `Values`.
+- `DynamicFormController.Reset()` goes back to the values the form was loaded with, as the typed one does, and no longer to the defaults of the schema. `Reset(input)` requires its values: give an empty dictionary for an empty form.
+- `DynamicFormController.AddArrayItem` takes the key of the list, as the other row methods do. `GetArrayItems` returns rows that cannot be written: use `SetArrayItemValue`.
+- `SetFormError` does not block by default, and the next submit or step clears the message. Pass `blocking: true` for an error that must stop the form until you clear it.
+- The messages of `FormMessages` that take a bound (`MinValue`, `MaxValue`) receive it as text, with the digits of the schema.
+- `KlyFormProvider`, `KlyFormErrorSummary` and `KlyFormNavigationGuard` are sealed, as the other components are.
+
 ### Added
 
+- `DynamicFieldSchema.DependsOnColumns`: a rule, a computed value or the options of a column follow another column of the same row.
+- `FormDraft.FromJson` refuses a draft that a later version wrote in a format it does not know.
 - Computed fields. `f.Computed(form => ...)`, `f.Computed((row, form) => ...)` for a column and `DynamicFieldSchema.Computed` work the value out when the form starts and after every change, before the rules and `OnChange`. The input is read-only, and nothing else can write the field. See [Compute a field from others](docs/guides.md#compute-a-field-from-others).
 - Options that are loaded. `OptionsAsync` on a field or a column, `MultiSelect(member, load)` and `DynamicFieldSchema.OptionsLoader` load the choices when the field is shown and again when a field named in `DependsOn` changes. The field says that it loads or that the load failed, with a button to try again; a submission waits for them, and so do a page rendered without interactivity and the post it receives. See [Load the options of a field](docs/guides.md#load-the-options-of-a-field).
-- `FormController<TModel>.IsLoadingOptions`, `GetOptionsError`, `ReloadOptionsAsync` and `LoadOptionsAsync`, and the same for a field of `DynamicFormController`.
+- `FormController<TModel>.IsLoadingOptions`, `GetOptionsError`, `ReloadOptionsAsync` and `LoadOptionsAsync`, and the same for a field of `DynamicFormController`. The last two return `false` when a load failed.
 - Checks of the whole model that wait. `s.ValidateAsync(async (model, errors, ct) => ...)`, and `IFormValidator<TModel>` with `s.ValidateWith<TValidator>()`, which takes the validator from the services of the user on each submit. The guides show the ten lines that run FluentValidation.
 - `FormModelErrors<TModel>.Add` takes the path of a cell (`Lines[0].Sku`), and `FormModelErrors<TModel>.Services` gives a check the services of the form.
 - `FormRow<TItem>.SetError` puts an error of your server on a cell. It follows the row when it moves.

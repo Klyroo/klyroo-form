@@ -43,7 +43,7 @@ public sealed class FormEngineTests : BunitContext
                     Key = "company",
                     Label = "Company",
                     Required = true,
-                    Condition = f => f.GetValue<double>("age") >= 21,
+                    VisibleWhen = f => f.GetValue<double>("age") >= 21,
                 },
                 new DynamicFieldSchema
                 {

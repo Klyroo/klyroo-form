@@ -99,7 +99,7 @@ public sealed class TypedSchemaTests
         Assert.False(controller.Validate());
         var rows = controller.Rows(lines);
         Assert.Null(rows[0].GetError(qty));
-        Assert.Equal(FormMessages.Default.MaxValue(9), rows[1].GetError(qty));
+        Assert.Equal(FormMessages.Default.MaxValue("9"), rows[1].GetError(qty));
     }
 
     [Fact]

@@ -51,7 +51,7 @@ internal static class DynamicCompiler
         return Cache.GetValue(schema, Build);
     }
 
-    private static DynamicFormController Owner(FormScope scope) => (DynamicFormController)scope.Owner!;
+    private static DynamicFormController Owner(FormEngine engine) => (DynamicFormController)engine.Owner!;
 
     private static CompiledDynamic Build(DynamicFormSchema schema)
     {
@@ -73,10 +73,10 @@ internal static class DynamicCompiler
             Fields = Fields(schema.Fields, walk),
             Steps = schema.Steps.Select(s => Step(s, walk)).ToList(),
             Sections = schema.Sections.Select(s => Section(s, walk)).ToList(),
-            OnBeforeSubmit = Adapt(schema.OnBeforeSubmit),
-            OnSubmit = Adapt(schema.OnSubmit),
-            OnBeforeNext = schema.OnBeforeNext is { } next ? (e, i, _) => next(Owner(e), i) : null,
-            OnBeforePrevious = schema.OnBeforePrevious is { } previous ? (e, i, _) => previous(Owner(e), i) : null,
+            OnBeforeSubmit = schema.OnBeforeSubmit is { } before ? (e, ct) => before(Owner(e), ct) : null,
+            OnSubmit = schema.OnSubmit is { } submit ? (e, ct) => submit(Owner(e), ct) : null,
+            OnBeforeNext = schema.OnBeforeNext is { } next ? (e, i, ct) => next(Owner(e), i, ct) : null,
+            OnBeforePrevious = schema.OnBeforePrevious is { } previous ? (e, i, ct) => previous(Owner(e), i, ct) : null,
         };
         CheckKeys(definition);
         return new CompiledDynamic { Definition = definition, Nodes = nodes };
@@ -115,8 +115,8 @@ internal static class DynamicCompiler
 
     private static Func<FormEngine, T>? Adapt<T>(Func<DynamicFormController, T>? f) => f is null ? null : e => f(Owner(e));
 
-    // The same for a delegate of a field, which may run on a row: a dynamic schema only sees the controller.
-    private static Func<FormScope, T>? AdaptField<T>(Func<DynamicFormController, T>? f) => f is null ? null : e => f(Owner(e));
+    // The same for a delegate of a field, which may run on a row.
+    private static Func<FormScope, T>? AdaptField<T>(Func<DynamicFieldContext, T>? f) => f is null ? null : e => f(new DynamicFieldContext(e));
 
     private static List<FieldNode> Fields(IReadOnlyList<DynamicFieldSchema>? fields, Walk walk) =>
         (fields ?? []).Select(f => Field(f, walk)).ToList();
@@ -141,7 +141,7 @@ internal static class DynamicCompiler
             Description = section.Description,
             Optional = section.Optional,
             Span = section.Span,
-            Condition = Adapt(section.Condition),
+            Condition = Adapt(section.VisibleWhen),
             Fields = Fields(section.Fields, walk),
         };
         walk.Nodes[section] = node;
@@ -157,7 +157,7 @@ internal static class DynamicCompiler
             Key = tab.Key,
             Label = tab.Label,
             Fields = Fields(tab.Fields, walk),
-            Condition = Adapt(tab.Condition),
+            Condition = Adapt(tab.VisibleWhen),
         };
         walk.Leave(tab);
         return node;
@@ -187,10 +187,11 @@ internal static class DynamicCompiler
             RequiredMessage = f.RequiredMessage,
             Trigger = f.Trigger,
             DependsOn = f.DependsOn,
+            DependsOnColumns = f.DependsOnColumns,
             Disabled = f.Disabled,
             DisabledWhen = AdaptField(f.DisabledWhen),
             DisabledReason = f.DisabledReason,
-            Condition = AdaptField(f.Condition),
+            Condition = AdaptField(f.VisibleWhen),
             Ignore = f.Ignore,
             OmitFromOutput = f.OmitFromOutput,
             DirtyCheck = f.DirtyCheck,
@@ -210,16 +211,16 @@ internal static class DynamicCompiler
             Clearable = f.Clearable,
             Options = f.Options,
             OptionsFactory = AdaptField(f.OptionsFactory),
-            OptionsLoader = f.OptionsLoader is { } load ? (e, ct) => load(Owner(e), ct) : null,
+            OptionsLoader = f.OptionsLoader is { } load ? (e, ct) => load(new DynamicFieldContext(e), ct) : null,
             OnCreateOption = f.OnCreateOption,
             PasswordRequirements = f.PasswordRequirements,
             Validators = f.Validators?.Select(Rule).ToList(),
             AsyncValidators = f.AsyncValidators?.Select(AsyncRule).ToList(),
             TransformInput = f.TransformInput,
             TransformOutput = f.TransformOutput,
-            Watch = f.Watch is { } watch ? (v, e) => watch(v, Owner(e)) : null,
-            Compute = f.Computed is { } compute ? e => FormValueConverter.NormalizeForField(shape, compute(Owner(e))) : null,
-            OnClick = Adapt(f.OnClick),
+            Watch = f.OnChange is { } change ? (v, e) => change(v, new DynamicFieldContext(e)) : null,
+            Compute = f.Computed is { } compute ? e => FormValueConverter.NormalizeForField(shape, compute(new DynamicFieldContext(e))) : null,
+            OnClick = f.OnClick is { } click ? (e, ct) => click(Owner(e), ct) : null,
             DisplayKind = f.DisplayKind,
             DisplayText = f.DisplayText,
             DisplayTone = f.DisplayTone,
@@ -233,8 +234,8 @@ internal static class DynamicCompiler
     }
 
     private static ValidatorRule Rule(DynamicValidatorRule rule) =>
-        new(rule.Key, rule.Message, (v, e) => rule.Validate(v, Owner(e))) { LocalizedMessage = rule.LocalizedMessage };
+        new(rule.Key, rule.Message, (v, e) => rule.Validate(v, new DynamicFieldContext(e))) { LocalizedMessage = rule.LocalizedMessage };
 
     private static AsyncValidatorRule AsyncRule(DynamicAsyncValidatorRule rule) =>
-        new(rule.Key, (v, e, ct) => rule.Validate(v, Owner(e), ct)) { Debounce = rule.Debounce };
+        new(rule.Key, (v, e, ct) => rule.Validate(v, new DynamicFieldContext(e), ct)) { Debounce = rule.Debounce };
 }

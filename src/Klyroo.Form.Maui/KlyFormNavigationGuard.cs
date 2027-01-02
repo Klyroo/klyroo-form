@@ -14,7 +14,7 @@ namespace Klyroo.Form.Maui;
 /// system killing it have no confirmation on a phone, where the web guard can ask the browser to confirm closing the tab: <c>ConfirmExternalNavigation</c> of the Blazor guard has no native counterpart, so keep the draft with
 /// <c>ExportDraft</c> if the loss matters.</para>
 /// </remarks>
-public class KlyFormNavigationGuard : View
+public sealed class KlyFormNavigationGuard : View
 {
     /// <summary>Identifies <see cref="Form"/>.</summary>
     public static readonly BindableProperty FormProperty = BindableProperty.Create(nameof(Form), typeof(IFormRuntime), typeof(KlyFormNavigationGuard), null);

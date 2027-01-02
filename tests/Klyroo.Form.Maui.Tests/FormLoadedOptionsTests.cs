@@ -36,7 +36,7 @@ public class FormLoadedOptionsTests
         await Until(() => !line.IsVisible);
 
         var schema = engine.EffectiveController!.Schema.Fields[0];
-        Assert.Equal(["Paris", "Lyon"], engine.EffectiveController.GetFieldOptions(schema).Select(o => o.Label));
+        Assert.Equal(["Paris", "Lyon"], engine.EffectiveController.GetOptions(schema).Select(o => o.Label));
         if (kind == FormFieldKind.Radio) Assert.Equal(2, engine.ControlOf("city").Inner.Views<KlyRadioGroup>().Count());
     }
 

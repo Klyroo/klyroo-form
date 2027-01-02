@@ -524,7 +524,7 @@ public sealed class DataAnnotationsParityTests
     {
         Assert.Equal(FormMessages.Default.Required, (await Parity.Klyroo(new Profile { Name = "" })).Single().Message);
         Assert.Equal(FormMessages.Default.MaxLength(10), (await Parity.Klyroo(new Profile { Name = "Ada Lovelace King" })).Single().Message);
-        Assert.Equal(FormMessages.Default.MinValue(18), (await Parity.Klyroo(new Profile { Age = 12 })).Single().Message);
+        Assert.Equal(FormMessages.Default.MinValue("18"), (await Parity.Klyroo(new Profile { Age = 12 })).Single().Message);
         Assert.Equal(FormMessages.Default.InvalidEmail, (await Parity.Klyroo(new Profile { WorkEmail = "nope" })).Single().Message);
 
         Assert.Equal("The Name field is required.", (await Parity.Klyroo(new Profile { Name = "" }, AsValidator<Profile>())).Single().Message);

@@ -9,8 +9,8 @@ public static partial class FormMessageLocales
     public static FormMessages Ar { get; } = new()
     {
         Required = "هذا الحقل مطلوب",
-        MinValue = n => $"يجب أن تكون القيمة {Number(n, ".")} على الأقل",
-        MaxValue = n => $"يجب ألا تتجاوز القيمة {Number(n, ".")}",
+        MinValue = n => $"يجب أن تكون القيمة {Digits(n, ".")} على الأقل",
+        MaxValue = n => $"يجب ألا تتجاوز القيمة {Digits(n, ".")}",
         MaxLength = n => $"الحد الأقصى {Number(n, ".")} من الأحرف",
         DateRangeOrder = "يجب ألا يكون تاريخ الانتهاء قبل تاريخ البدء",
         FileTooLarge = (name, size) => $"{name} أكبر من {size}",

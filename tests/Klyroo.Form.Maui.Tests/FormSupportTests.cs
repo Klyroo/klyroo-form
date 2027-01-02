@@ -124,7 +124,7 @@ public class FormSupportTests
     [Fact]
     public void A_dynamic_field_view_hides_while_its_field_is_not_in_effect()
     {
-        var form = new DynamicFormController(FormKit.Schema(FormKit.Field("a"), new DynamicFieldSchema { Key = "b", Condition = f => f.GetValue<string>("a") == "x" }));
+        var form = new DynamicFormController(FormKit.Schema(FormKit.Field("a"), new DynamicFieldSchema { Key = "b", VisibleWhen = f => f.GetValue<string>("a") == "x" }));
         var view = new KlyDynamicFieldView { Form = form, Key = "b" };
         Assert.False(view.IsVisible);
 
@@ -291,7 +291,7 @@ public class FormSupportTests
         Assert.Equal(FormTexts.Current.ErrorsToFix(2), summary.Title);
 
         form.SetValue("b", "fixed");
-        form.ClearError("a");
+        form.ClearErrors("a");
         form.SetValue("a", "fixed");
 
         Assert.False(summary.Box.IsVisible);

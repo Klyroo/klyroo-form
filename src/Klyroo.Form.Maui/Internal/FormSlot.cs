@@ -75,7 +75,7 @@ internal sealed class FormSlot
     public Exception? OptionsError => Engine.OptionsError(Field, OptionScope);
 
     /// <summary>Loads the options again.</summary>
-    public Task ReloadOptionsAsync() => Engine.ReloadOptionsAsync(Field, OptionScope);
+    public Task<bool> ReloadOptionsAsync() => Engine.ReloadOptionsAsync(Field, OptionScope);
 
     /// <summary>Called when the user presses the return key in a single-line input: the form submits, or goes to the next step.</summary>
     public Action? Enter { get; set; }

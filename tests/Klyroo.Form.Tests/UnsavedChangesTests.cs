@@ -55,7 +55,7 @@ public sealed class UnsavedChangesTests : BunitContext
         form.SetValue("tags", new List<string> { "x", "y" });
         form.SetValue("password", "secret");
         form.SetValue("code", "123456");
-        form.AddArrayItem(form.Schema.Steps[0].Fields[7]);
+        form.AddArrayItem(form.Schema.Steps[0].Fields[7].Key);
         form.SetArrayItemValue("lines", 0, "sku", "A-1");
         form.SetArrayItemValue("lines", 0, "qty", 3.0);
         form.SetValue("note", "later");
@@ -65,7 +65,7 @@ public sealed class UnsavedChangesTests : BunitContext
     [Fact]
     public void A_restored_draft_is_dirty_against_the_original_baseline()
     {
-        var draft = Edited().ExportState();
+        var draft = Edited().ExportDraft();
         var fresh = new DynamicFormController(Schema(), Initial);
         Assert.False(fresh.IsDirty);
 
@@ -83,7 +83,7 @@ public sealed class UnsavedChangesTests : BunitContext
     [Fact]
     public void Reset_with_the_same_values_would_have_made_the_draft_clean_which_is_what_RestoreDraft_avoids()
     {
-        var draft = Edited().ExportState();
+        var draft = Edited().ExportDraft();
         var viaReset = new DynamicFormController(Schema(), Initial);
         viaReset.Reset(draft.Values);
         Assert.False(viaReset.IsDirty);
@@ -98,13 +98,13 @@ public sealed class UnsavedChangesTests : BunitContext
     {
         var form = new DynamicFormController(Schema(), Initial);
         form.SetValue("name", "Grace");
-        var typed = form.ExportState();
+        var typed = form.ExportDraft();
         form.ResetField("name");
         Assert.False(form.IsDirty);
 
         form.RestoreDraft(typed);
         Assert.True(form.IsDirty);
-        form.RestoreDraft(new DynamicFormController(Schema(), Initial).ExportState());
+        form.RestoreDraft(new DynamicFormController(Schema(), Initial).ExportDraft());
         Assert.False(form.IsDirty);
     }
 
@@ -113,10 +113,10 @@ public sealed class UnsavedChangesTests : BunitContext
     {
         var form = Edited();
 
-        var draft = form.ExportState();
+        var draft = form.ExportDraft();
         Assert.False(draft.Values.ContainsKey("password"));
         Assert.False(draft.Values.ContainsKey("code"));
-        Assert.Equal("secret", form.ExportState(includeSensitive: true).Values["password"]);
+        Assert.Equal("secret", form.ExportDraft(includeSensitive: true).Values["password"]);
 
         form.SetValue("tags", new List<string> { "z" });
         form.SetArrayItemValue("lines", 0, "sku", "CHANGED");
@@ -153,7 +153,7 @@ public sealed class UnsavedChangesTests : BunitContext
 
         Assert.False(form.HasBlockingErrors);
         Assert.Empty(form.Errors);
-        Assert.False(form.InternalState.ContainsKey("ghost"));
+        Assert.False(form.Values.ContainsKey("ghost"));
         Assert.Equal(0, form.CurrentStepIndex);
     }
 
@@ -164,7 +164,7 @@ public sealed class UnsavedChangesTests : BunitContext
         var form = new DynamicFormController(new DynamicFormSchema
         {
             FormKey = "x",
-            Fields = [new DynamicFieldSchema { Key = "a", Watch = (_, _) => calls++ }],
+            Fields = [new DynamicFieldSchema { Key = "a", OnChange = (_, _) => calls++ }],
         });
 
         form.RestoreDraft(new FormDraft(new Dictionary<string, object?> { ["a"] = "v" }));
@@ -175,7 +175,7 @@ public sealed class UnsavedChangesTests : BunitContext
     [Fact]
     public void A_draft_round_trips_through_json_and_values_take_the_type_of_their_field()
     {
-        var json = Edited().ExportState().ToJson();
+        var json = Edited().ExportDraft().ToJson();
         var draft = FormDraft.FromJson(json);
         var form = new DynamicFormController(Schema(), Initial);
 
@@ -368,7 +368,7 @@ public sealed class UnsavedChangesTests : BunitContext
 
     // The MAUI tests have the same two (FormShellTests): the button means the same on both.
     [Fact]
-    public void The_reset_button_goes_back_to_the_defaults_of_a_dynamic_schema_and_to_the_model_of_a_typed_form()
+    public void The_reset_button_goes_back_to_the_values_the_form_was_loaded_with()
     {
         Services.AddKlyrooForm();
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -382,7 +382,7 @@ public sealed class UnsavedChangesTests : BunitContext
         typed.Find("[data-form-field=Name] input").Input("Grace");
         typed.Find("[data-slot=form-action-reset]").Click();
 
-        Assert.Equal("Default", dynamic.Find("[data-form-field=name] input").GetAttribute("value"));
+        Assert.Equal("Ada", dynamic.Find("[data-form-field=name] input").GetAttribute("value"));
         Assert.Equal("Ada", typed.Find("[data-form-field=Name] input").GetAttribute("value"));
     }
 }

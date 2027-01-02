@@ -12,6 +12,7 @@ internal sealed class FormContext
     private readonly Dictionary<FieldNode, FormNodeView?> _views = [];
     private readonly Dictionary<string, (Func<bool> Focus, View View)> _targets = new(StringComparer.Ordinal);
     private readonly FormTemplateRegistry _registry;
+    private readonly CancellationTokenSource _gone = new();
 
     public FormContext(FormEngine engine, double compactWidth, IReadOnlyDictionary<string, Func<DynamicControlContext, View>>? templates)
     {
@@ -23,6 +24,9 @@ internal sealed class FormContext
     }
 
     public FormEngine Engine { get; }
+
+    /// <summary>Cancelled when the form goes off the screen: what the handler of a button waits for stops with it.</summary>
+    public CancellationToken Gone => _gone.Token;
 
     public double CompactWidth { get; }
 
@@ -61,7 +65,11 @@ internal sealed class FormContext
         return target.Focus();
     }
 
-    public void Detach() => _registry.Changed -= OnRegistryChanged;
+    public void Detach()
+    {
+        _registry.Changed -= OnRegistryChanged;
+        _gone.Cancel();
+    }
 
     private void OnRegistryChanged()
     {

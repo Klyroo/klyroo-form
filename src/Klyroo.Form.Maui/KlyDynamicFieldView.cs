@@ -5,7 +5,7 @@ namespace Klyroo.Form.Maui;
 /// <summary>
 /// Shows one field of a <see cref="DynamicFormController"/> with the control of its <see cref="FormFieldKind"/>, its label, description, hint, help, error and per-field reset, the way
 /// <see cref="KlyDynamicFormEngine"/> and <see cref="KlyDynamicFormPage"/> show their fields, for a layout of your own. Containers, tabs and repeatable lists show their children too. Place it in a
-/// layout that gives it the full width: the view takes no column of its own. It shows nothing while <see cref="DynamicFormController.ShouldRenderField"/> is <c>false</c>, and it follows the controller by itself.
+/// layout that gives it the full width: the view takes no column of its own. It shows nothing while <see cref="DynamicFormController.IsVisible"/> is <c>false</c>, and it follows the controller by itself.
 /// </summary>
 public sealed class KlyDynamicFieldView : ContentView, IDisposable
 {

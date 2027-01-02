@@ -97,7 +97,7 @@ public sealed class CrossFieldRevalidationTests
             new DynamicFieldSchema { Key = "kind" },
             new DynamicFieldSchema { Key = "vat", RequiredWhen = f => f.GetValue<string>("kind") == "company" });
         form.SetValue("kind", "company");
-        form.MarkTouched("vat");
+        form.Touch("vat");
         Assert.Equal("This field is required", form.GetError("vat"));
         Assert.True(form.HasBlockingErrors);
 
@@ -113,7 +113,7 @@ public sealed class CrossFieldRevalidationTests
         var form = Form(
             new DynamicFieldSchema { Key = "kind" },
             new DynamicFieldSchema { Key = "vat", DependsOn = ["kind"], RequiredWhen = f => f.GetValue<string>("kind") == "company" });
-        form.MarkTouched("vat");
+        form.Touch("vat");
         Assert.Null(form.GetError("vat"));
 
         form.SetValue("kind", "company");
@@ -170,7 +170,7 @@ public sealed class CrossFieldRevalidationTests
         };
         var form = Form(new DynamicFieldSchema { Key = "cap", Kind = FormFieldKind.Number }, lines);
         form.SetValue("cap", 5.0);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         form.SetArrayItemValue("lines", 0, "qty", 9.0, markTouched: true);
         Assert.Equal("Above the cap", form.GetArrayItemError("lines", 0, "qty"));
 
@@ -201,7 +201,7 @@ public sealed class CrossFieldRevalidationTests
         };
         var form = Form(new DynamicFieldSchema { Key = "cap", Kind = FormFieldKind.Number }, lines);
         form.SetValue("cap", 10.0);
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         form.SetArrayItemValue("lines", 0, "qty", 9.0, markTouched: true);
         Assert.Null(form.GetArrayItemError("lines", 0, "qty"));
 

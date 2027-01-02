@@ -56,7 +56,7 @@ internal sealed class TypedFormHost<[DynamicallyAccessedMembers(FormModelTrim.Me
 
     // Validates, writes into the model (when there is one), runs the schema hooks, OnSave and OnSubmit. True when the form was submitted.
     public async Task<bool> SubmitAsync(
-        Func<TModel, CancellationToken, Task<bool>>? onSave,
+        Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? onSave,
         EventCallback<TModel> onSubmit,
         TModel? model,
         CancellationToken cancellationToken)
@@ -68,7 +68,7 @@ internal sealed class TypedFormHost<[DynamicallyAccessedMembers(FormModelTrim.Me
             async (value, ct) =>
             {
                 submitted = value;
-                return onSave is null || await onSave(value, ct).ConfigureAwait(false);
+                return onSave is null || await onSave(value, form, ct).ConfigureAwait(false);
             },
             model,
             cancellationToken);

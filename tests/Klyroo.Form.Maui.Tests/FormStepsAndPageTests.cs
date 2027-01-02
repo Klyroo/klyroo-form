@@ -84,7 +84,7 @@ public class FormStepsAndPageTests
         var schema = new DynamicFormSchema
         {
             Steps = [new DynamicStepSchema { Key = "a", Title = "A", Fields = [FormKit.Field("x")] }, new DynamicStepSchema { Key = "b", Title = "B", Fields = [FormKit.Field("y")] }],
-            OnBeforePrevious = (_, _) => throw new InvalidOperationException("boom"),
+            OnBeforePrevious = (_, _, _) => throw new InvalidOperationException("boom"),
         };
         var engine = FormKit.Engine(schema);
         await engine.ShellView!.NextAsync();
@@ -180,7 +180,7 @@ public class FormStepsAndPageTests
         [
             new DynamicSectionSchema { Key = "identity", Label = "Identity", Description = "Who you are", Span = 6, Fields = [new DynamicFieldSchema { Key = "name", Label = "Name", Required = true }] },
             new DynamicSectionSchema { Key = "contact", Label = "Contact", Optional = true, Span = 6, Fields = [FormKit.Field("email")] },
-            new DynamicSectionSchema { Key = "secret", Label = "Secret", Span = 12, Condition = f => f.GetValue<string>("name") == "root", Fields = [FormKit.Field("key")] },
+            new DynamicSectionSchema { Key = "secret", Label = "Secret", Span = 12, VisibleWhen = f => f.GetValue<string>("name") == "root", Fields = [FormKit.Field("key")] },
         ],
     };
 

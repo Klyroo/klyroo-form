@@ -166,7 +166,7 @@ public sealed class LoadedOptionsTests : BunitContext
         await form.LoadOptionsAsync(Ct);
         Assert.Equal(["Rome", "Lione"], form.GetOptions(h.City).Select(o => o.Label));
 
-        _ = form.ReloadOptionsAsync(h.City);
+        _ = form.ReloadOptionsAsync(h.City, Ct);
         form.Dispose();
         Assert.Equal(["FR", "IT"], server.Cancelled);
     }
@@ -186,7 +186,7 @@ public sealed class LoadedOptionsTests : BunitContext
         Assert.Single(server.Calls);
 
         server.Failure = null;
-        var again = form.ReloadOptionsAsync(h.City);
+        var again = form.ReloadOptionsAsync(h.City, Ct);
         Assert.True(form.IsLoadingOptions(h.City));
         server.Answer("FR");
         await again;
@@ -311,13 +311,13 @@ public sealed class LoadedOptionsTests : BunitContext
         };
         var form = new DynamicFormController(new DynamicFormSchema { Fields = [new DynamicFieldSchema { Key = "country", DefaultValue = "FR" }, city] });
 
-        Assert.True(form.IsLoadingFieldOptions(city));
+        Assert.True(form.IsLoadingOptions(city));
         await form.LoadOptionsAsync(Ct);
 
-        Assert.Equal(["Paris", "Lyon"], form.GetFieldOptions(city).Select(o => o.Label));
-        Assert.Null(form.GetFieldOptionsError(city));
-        await form.ReloadFieldOptionsAsync(city);
-        Assert.False(form.IsLoadingFieldOptions(city));
+        Assert.Equal(["Paris", "Lyon"], form.GetOptions(city).Select(o => o.Label));
+        Assert.Null(form.GetOptionsError(city));
+        await form.ReloadOptionsAsync(city, Ct);
+        Assert.False(form.IsLoadingOptions(city));
     }
 
     [Fact]

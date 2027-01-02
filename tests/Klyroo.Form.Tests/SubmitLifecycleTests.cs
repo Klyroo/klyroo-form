@@ -154,7 +154,7 @@ public sealed class SubmitLifecycleTests : BunitContext
         Assert.False(form.Validate(currentStepOnly: true));
         Assert.Equal(["Not a field"], form.FormErrors);
 
-        form.ClearError("somewhere-else");
+        form.ClearErrors("somewhere-else");
         Assert.True(form.Validate());
     }
 
@@ -202,7 +202,7 @@ public sealed class SubmitLifecycleTests : BunitContext
                 new DynamicStepSchema { Key = "b", Title = "B", Fields = [new DynamicFieldSchema { Key = "y" }] },
                 new DynamicStepSchema { Key = "c", Title = "C", Fields = [new DynamicFieldSchema { Key = "z" }] },
             ],
-            OnBeforeNext = (_, _) => gate.Task,
+            OnBeforeNext = (_, _, _) => gate.Task,
         };
         var form = new DynamicFormController(schema);
 
@@ -228,7 +228,7 @@ public sealed class SubmitLifecycleTests : BunitContext
             },
             new DynamicFieldSchema { Key = "b", Required = true });
         var form = new DynamicFormController(schema);
-        form.AddArrayItem(schema.Fields[1]);
+        form.AddArrayItem(schema.Fields[1].Key);
         form.SetFormError("Global");
 
         Assert.False(form.Validate());
@@ -251,9 +251,9 @@ public sealed class SubmitLifecycleTests : BunitContext
 
         var cut = Render<KlyDynamicFormEngine>(p => p
             .Add(c => c.Form, form)
-            .Add(c => c.OnSave, async (data, _) =>
+            .Add(c => c.OnSave, async (f, _) =>
             {
-                saved = data;
+                saved = f.BuildOutput();
                 return await release.Task;
             })
             .Add(c => c.OnSubmit, data => submitted = data));

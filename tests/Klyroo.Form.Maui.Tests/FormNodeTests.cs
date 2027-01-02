@@ -72,7 +72,7 @@ public class FormNodeTests
     {
         var clicked = 0;
         var submitted = false;
-        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "b", Kind = FormFieldKind.Button, Label = "Check", Help = "Looks it up", OnClick = _ => { clicked++; return Task.CompletedTask; } }));
+        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "b", Kind = FormFieldKind.Button, Label = "Check", Help = "Looks it up", OnClick = (_, _) => { clicked++; return Task.CompletedTask; } }));
         engine.Submitted += (_, _) => submitted = true;
         var button = Assert.Single(engine.ShellView!.Views<FormButtonView>());
 
@@ -87,7 +87,7 @@ public class FormNodeTests
     [Fact]
     public async Task A_button_handler_that_throws_becomes_a_notice_in_the_form()
     {
-        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "b", Kind = FormFieldKind.Button, OnClick = _ => throw new InvalidOperationException("boom") }));
+        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "b", Kind = FormFieldKind.Button, OnClick = (_, _) => throw new InvalidOperationException("boom") }));
         var button = Assert.Single(engine.ShellView!.Views<FormButtonView>());
 
         await button.ClickAsync();
@@ -100,7 +100,7 @@ public class FormNodeTests
     public async Task A_button_is_disabled_with_the_form_and_does_nothing_then()
     {
         var clicked = 0;
-        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "b", Kind = FormFieldKind.Button, Disabled = true, OnClick = _ => { clicked++; return Task.CompletedTask; } }));
+        var engine = FormKit.Engine(FormKit.Schema(new DynamicFieldSchema { Key = "b", Kind = FormFieldKind.Button, Disabled = true, OnClick = (_, _) => { clicked++; return Task.CompletedTask; } }));
         var button = Assert.Single(engine.ShellView!.Views<FormButtonView>());
 
         await button.ClickAsync();
@@ -132,7 +132,7 @@ public class FormNodeTests
     {
         var engine = FormKit.Engine(FormKit.Schema(
             FormKit.Field("on"),
-            Group("g", FormFieldKind.Object, new DynamicFieldSchema { Key = "inner", Condition = f => f.GetValue<string>("on") == "yes" })));
+            Group("g", FormFieldKind.Object, new DynamicFieldSchema { Key = "inner", VisibleWhen = f => f.GetValue<string>("on") == "yes" })));
         var container = engine.ShellView!.Views<FormContainerView>().Single();
         Assert.Empty(container.Grid.Views);
 
@@ -173,7 +173,7 @@ public class FormNodeTests
         Tabs =
         [
             new DynamicTabSchema { Key = "general", Label = "General", Fields = [FormKit.Field("name")] },
-            new DynamicTabSchema { Key = "advanced", Label = "Advanced", Fields = [FormKit.Field("flag")], Condition = f => f.GetValue<string>("name") == "pro" },
+            new DynamicTabSchema { Key = "advanced", Label = "Advanced", Fields = [FormKit.Field("flag")], VisibleWhen = f => f.GetValue<string>("name") == "pro" },
         ],
     };
 

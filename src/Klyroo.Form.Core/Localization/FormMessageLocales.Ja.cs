@@ -9,8 +9,8 @@ public static partial class FormMessageLocales
     public static FormMessages Ja { get; } = new()
     {
         Required = "この項目は必須です",
-        MinValue = n => $"{Number(n, ".")} 以上の値を入力してください",
-        MaxValue = n => $"{Number(n, ".")} 以下の値を入力してください",
+        MinValue = n => $"{Digits(n, ".")} 以上の値を入力してください",
+        MaxValue = n => $"{Digits(n, ".")} 以下の値を入力してください",
         MaxLength = n => $"{Number(n, ".")} 文字以内で入力してください",
         DateRangeOrder = "終了日は開始日より前にできません",
         FileTooLarge = (name, size) => $"{name} は {size} を超えています",

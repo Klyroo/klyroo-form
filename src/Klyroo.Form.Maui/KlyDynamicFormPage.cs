@@ -38,8 +38,8 @@ public sealed class KlyDynamicFormPage : ContentView, IDisposable
     /// <summary>The width under which every field, and every section, takes the whole row. The default is 480. Zero keeps the columns whatever the width.</summary>
     public double CompactWidth { get => (double)GetValue(CompactWidthProperty); set => SetValue(CompactWidthProperty, value); }
 
-    /// <summary>Your save step: called with <see cref="DynamicFormController.BuildOutput"/> after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="DynamicFormController.SetError"/> or <see cref="DynamicFormController.SetFormError"/>. The token is cancelled when the view is disposed.</summary>
-    public Func<IReadOnlyDictionary<string, object?>, CancellationToken, Task<bool>>? OnSave { get; set; }
+    /// <summary>Your save step: called with the controller of the form (<see cref="DynamicFormController.BuildOutput"/> gives the values) after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="Submitted"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="DynamicFormController.SetError"/> or <see cref="DynamicFormController.SetFormError"/>. The token is cancelled when the view is disposed.</summary>
+    public Func<DynamicFormController, CancellationToken, Task<bool>>? OnSave { get; set; }
 
     internal FormPageShellView? ShellView => _host.Shell as FormPageShellView;
 
@@ -69,7 +69,7 @@ public sealed class KlyDynamicFormPage : ContentView, IDisposable
     {
         if (Form is not { } form) return false;
         var done = OnSave is { } save
-            ? await form.SubmitAsync((f, ct) => save(f.BuildOutput(), ct), cancellationToken)
+            ? await form.SubmitAsync(save, cancellationToken)
             : await form.SubmitAsync(cancellationToken);
         if (done) Submitted?.Invoke(this, new DynamicFormOutputEventArgs(form.BuildOutput()));
         return done;

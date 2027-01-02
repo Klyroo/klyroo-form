@@ -23,8 +23,8 @@
     /// <summary>Renderers of the <see cref="FormFieldKind.Custom"/> fields by <see cref="DynamicFieldSchema.CustomKey"/>, each a <c>RenderFragment&lt;DynamicControlContext&gt;</c> that draws the control. They win over the ones registered with <see cref="KlyrooFormOptions.CustomField"/>.</summary>
     [Parameter] public IReadOnlyDictionary<string, RenderFragment<DynamicControlContext>>? FieldTemplates { get; set; }
 
-    /// <summary>Your save step: called with <see cref="DynamicFormController.BuildOutput"/> after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="OnSubmit"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="DynamicFormController.SetError"/> or <see cref="DynamicFormController.SetFormError"/>. The token is cancelled when the component is disposed.</summary>
-    [Parameter] public Func<IReadOnlyDictionary<string, object?>, CancellationToken, Task<bool>>? OnSave { get; set; }
+    /// <summary>Your save step: called with the controller of the form (<see cref="DynamicFormController.BuildOutput"/> gives the values) after validation and the schema hooks passed, while the form is still submitting. Return <c>true</c> when the save succeeded; the form is then clean and <see cref="OnSubmit"/> is raised. Return <c>false</c> to keep the edits dirty, after reporting the reason with <see cref="DynamicFormController.SetError"/> or <see cref="DynamicFormController.SetFormError"/>. The token is cancelled when the component is disposed.</summary>
+    [Parameter] public Func<DynamicFormController, CancellationToken, Task<bool>>? OnSave { get; set; }
 
     /// <summary>Called with <see cref="DynamicFormController.BuildOutput"/> after the form is submitted successfully, that is after validation, the schema hooks and <see cref="OnSave"/> passed. The submission is over at that point and the form is clean.</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, object?>> OnSubmit { get; set; }
@@ -56,7 +56,7 @@
     private async Task<bool> SubmitAsync(CancellationToken cancellationToken)
     {
         var done = OnSave is { } save
-            ? await Form.SubmitAsync((f, ct) => save(f.BuildOutput(), ct), cancellationToken)
+            ? await Form.SubmitAsync(save, cancellationToken)
             : await Form.SubmitAsync(cancellationToken);
         if (done && OnSubmit.HasDelegate) await OnSubmit.InvokeAsync(Form.BuildOutput());
         return done;

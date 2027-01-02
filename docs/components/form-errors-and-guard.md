@@ -87,7 +87,7 @@ While the form is dirty the guard asks the browser to confirm leaving the site o
     protected override void OnInitialized() => _form = new FormController<Note>(Schema, _note);
 
     // Returning true retakes the baseline: the form is clean again and the guard lets the page go.
-    private Task<bool> SaveAsync(Note note, CancellationToken cancellationToken) => Task.FromResult(true);
+    private Task<bool> SaveAsync(Note note, FormController<Note> form, CancellationToken cancellationToken) => Task.FromResult(true);
 
     public sealed class Note
     {
@@ -165,6 +165,7 @@ ConfirmLeave receives the navigation: return true to let it go ahead and false t
 
 ### `KlyFormErrorSummary`
 
+Lists the errors of a form, with a link to each field, and says them to a screen reader. Put it above a form, or above fields you lay out yourself with KlyFormFieldView . It shows nothing while there is no error to show.
 
 #### Parameters
 
@@ -175,6 +176,7 @@ ConfirmLeave receives the navigation: return true to let it go ahead and false t
 
 ### `KlyFormNavigationGuard`
 
+Asks before the user leaves a page with unsaved changes in a form: a link inside the app, and a reload or another site.
 
 #### Parameters
 

@@ -5,7 +5,7 @@ using Klyroo.Form.Dynamic;
 namespace Klyroo.Form;
 
 /// <summary>
-/// A snapshot of what the user has typed, produced by <see cref="DynamicFormController.ExportState"/> and loaded back with <see cref="DynamicFormController.RestoreDraft"/>,
+/// A snapshot of what the user has typed, produced by <see cref="DynamicFormController.ExportDraft"/> and loaded back with <see cref="DynamicFormController.RestoreDraft"/>,
 /// for example to keep a long form across a page reload. It holds values only: the baseline that dirty tracking compares against stays with the controller.
 /// <see cref="ToJson"/> and <see cref="FromJson"/> write and read it without reflection, so it works under NativeAOT and trimming.
 /// </summary>
@@ -46,7 +46,7 @@ public sealed class FormDraft
     /// <param name="json">The JSON document.</param>
     /// <returns>The draft.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="json"/> is <c>null</c>.</exception>
-    /// <exception cref="FormatException"><paramref name="json"/> is not a draft written by <see cref="ToJson"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="json"/> is not a draft written by <see cref="ToJson"/>, or a later version of the library wrote it in a format this one does not know.</exception>
     public static FormDraft FromJson(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
@@ -57,6 +57,10 @@ public sealed class FormDraft
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("values", out var values) || values.ValueKind != JsonValueKind.Object)
             {
                 throw new FormatException("The JSON is not a form draft: it has no \"values\" object.");
+            }
+            if (root.TryGetProperty("version", out var version) && (!version.TryGetInt32(out var number) || number > Version))
+            {
+                throw new FormatException($"The form draft has the format version {version.GetRawText()}. This version of Klyroo.Form reads up to version {Version}.");
             }
             var step = root.TryGetProperty("step", out var s) && s.TryGetInt32(out var i) ? i : 0;
             return new FormDraft((Dictionary<string, object?>)ReadValue(values)!, step);

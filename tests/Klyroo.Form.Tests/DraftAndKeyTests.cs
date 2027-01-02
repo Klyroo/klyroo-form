@@ -30,7 +30,7 @@ public sealed class DraftAndKeyTests
                 },
             ],
         });
-        var draft = form.ExportState();
+        var draft = form.ExportDraft();
         form.SetValue("username", "ada", markTouched: true);
         Assert.True(form.IsValidating("username"));
 

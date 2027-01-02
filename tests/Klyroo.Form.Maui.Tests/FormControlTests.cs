@@ -249,7 +249,7 @@ public class FormControlTests
 
         Assert.Null(control.Input.Max);
         Assert.Equal(20m, control.Input.Value);
-        Assert.Equal(FormMessages.Default.MaxValue(10), engine.FieldView("n").Field.Error);
+        Assert.Equal(FormMessages.Default.MaxValue("10"), engine.FieldView("n").Field.Error);
     }
 
     [Fact]

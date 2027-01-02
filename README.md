@@ -46,7 +46,7 @@ The [playground](https://klyroo.xyz/playground/form/) runs the real component in
 
 - **Typed schema**: `FormSchema.For<Order>(s => { s.Field(o => o.Seats, f => f.Range(1, 500)); ... })` declares fields from the members of a C# class and returns a handle per field, so a condition points at an earlier field through a captured local and `controller.Get(seats)` is an `int`. Kind-specific settings (`AsTextarea`, `Range`, `Options`, `AsSwitch`) are extension methods constrained on the type of the value, so a wrong kind does not compile. `Group`, `List`, `MultiSelect`, `Step` and `Section` declare nested objects, repeatable rows, multiple choice, wizards and pages.
 - **Headless controller**: `FormController<TModel>` manages values, touched state, errors, dirty tracking, steps and submission with no UI dependency, and `Klyroo.Form.Core` is NativeAOT compatible.
-- **Typed components**: `KlyFormEngine<TModel>` and `KlyFormPage<TModel>` render a `FormSchema<TModel>` (or a `FormController<TModel>`) with a `Model`, and infer `TModel` from the markup. `OnSave` receives the model, `OnSubmit` is raised with it, and a submit writes the values into the model you gave, all or nothing. `KlyFormFieldView` draws one field for a layout of your own, and `KlyFieldTemplate` draws the control of one field with a typed `FormControlContext<TValue>`.
+- **Typed components**: `KlyFormEngine<TModel>` and `KlyFormPage<TModel>` render a `FormSchema<TModel>` (or a `FormController<TModel>`) with a `Model`, and infer `TModel` from the markup. `OnSave` receives the model and the controller, `OnSubmit` is raised with it, and a submit writes the values into the model you gave, all or nothing. `KlyFormFieldView` draws one field for a layout of your own, and `KlyFieldTemplate` draws the control of one field with a typed `FormControlContext<TValue>`.
 - **Validation**: required and required-when checks, number bounds, password requirements, typed `Rule` and `RuleAsync` rules with a pending state (debounced, stale runs cancelled, awaited by submit), four validation modes and three triggers (blur, input, submit). `ValidateAsync` and `IFormValidator<TModel>` check the whole model on submit, with your services or another validation library.
 - **Model binding that cannot lose data**: values move between the form and the model with culture-independent conversions (a `long`, a `decimal` and a `double` keep every digit), a write into a model is all or nothing and rolls back when the save fails, and a value the user did not change keeps its ticks, kind and offset. `Klyroo.Form.DataAnnotations` reads `[Required]`, `[Range]`, `[Display]` and the other attributes into a typed schema, and runs `IValidatableObject` at submit.
 - **Server errors**: `SetError` attaches a message to a field, optionally blocking submission until the user edits it.
@@ -193,7 +193,7 @@ Blazor: render the same schema with `KlyFormEngine<TModel>`, in a page that is n
     });
 
     // Call your own service here. Return false to keep the form open with its values.
-    private Task<bool> SaveAsync(Contact contact, CancellationToken ct) => Task.FromResult(true);
+    private Task<bool> SaveAsync(Contact contact, FormController<Contact> form, CancellationToken ct) => Task.FromResult(true);
 
     private void Sent(Contact contact) => _sentTo = contact.Email;
 }

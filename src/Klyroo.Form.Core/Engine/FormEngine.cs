@@ -594,11 +594,11 @@ internal sealed partial class FormEngine : IDisposable
         {
             if (field.Min is { } min && CompareToBound(val, min) is < 0)
             {
-                return Messages.MinValue(min);
+                return Messages.MinValue(min.ToString(CultureInfo.InvariantCulture));
             }
             if (field.Max is { } max && CompareToBound(val, max) is > 0)
             {
-                return Messages.MaxValue(max);
+                return Messages.MaxValue(max.ToString(CultureInfo.InvariantCulture));
             }
         }
 
@@ -709,6 +709,7 @@ internal sealed partial class FormEngine : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsStepped || IsLastStep || IsSubmitting || _navigating) return false;
         _navigating = true;
+        ClearFormNotice();
         try
         {
             var valid = HasAsyncWork(currentStepOnly: true)
@@ -791,6 +792,7 @@ internal sealed partial class FormEngine : IDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (IsSubmitting || _navigating) return false;
+        ClearFormNotice();
         // Waiting for an asynchronous rule is part of the submission: a second submit during that wait must be refused too.
         var waits = HasAsyncWork(currentStepOnly: false);
         if (waits)
@@ -815,14 +817,14 @@ internal sealed partial class FormEngine : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             if (Schema.OnBeforeSubmit is not null)
             {
-                var allowed = await Schema.OnBeforeSubmit(this);
+                var allowed = await Schema.OnBeforeSubmit(this, cancellationToken);
                 if (!allowed) return false;
                 cancellationToken.ThrowIfCancellationRequested();
             }
 
             if (Schema.OnSubmit is not null)
             {
-                await Schema.OnSubmit(this);
+                await Schema.OnSubmit(this, cancellationToken);
             }
 
             var submitted = CloneState();
@@ -1046,6 +1048,9 @@ internal sealed partial class FormEngine : IDisposable
         }
         return _fieldsByKey.GetValueOrDefault(key);
     }
+
+    // The repeatable list with the key, or null.
+    internal FieldNode? FindList(string key) => FindField(key) is { } field && IsList(field) ? field : null;
 
     private void CollectActive(IEnumerable<FieldNode> fields, List<FieldNode> result)
     {

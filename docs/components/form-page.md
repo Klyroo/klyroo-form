@@ -40,7 +40,7 @@ A section marked optional shows Optional while it is empty. The page is a form e
         }, optional: true);
     });
 
-    private Task<bool> SaveAsync(Settings settings, CancellationToken cancellationToken) => Task.FromResult(true);
+    private Task<bool> SaveAsync(Settings settings, FormController<Settings> form, CancellationToken cancellationToken) => Task.FromResult(true);
 
     public sealed class Settings
     {
@@ -71,7 +71,7 @@ Renders a sectioned typed form as a page: a sidebar listing each section with it
 | `Form` | `FormController<TModel>` |  | The controller to render. Its schema must declare sections ( Section ). Takes precedence over Schema . |
 | `FormName` | `string` |  | The name of the form when the page renders it in static server rendering (no interactivity): the form then posts to the page ( method="post" , an antiforgery token, inputs named after the fields), and the post is read back into the form, validated, and rendered again with its errors; a valid submit writes the model and calls OnSave , then OnSubmit , which may redirect with NavigationManager.NavigateTo (post, redirect, get). It must be unique on the page. Without a name, and in an interactive render mode, the form does not post and nothing changes. See the guide for what works without script. |
 | `Model` | `TModel` |  | The model to edit. Its values are the form's starting values, and a submit writes the values back into it (all or nothing, put back when a step fails), so members the form does not show keep their value. Without a model every submit creates a new . A different instance reloads the form, dropping unsaved edits. |
-| `OnSave` | `Func<TModel, CancellationToken, Task<bool>>` |  | Your save step: called with the model after validation and the schema hooks passed, while the form is still submitting. Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the edits dirty, after reporting the reason with Boolean) or Boolean) . The token is cancelled when the component is disposed. |
+| `OnSave` | `Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>` |  | Your save step: called with the model and the controller of the form after validation and the schema hooks passed, while the form is still submitting. Return true when the save succeeded; the form is then clean and OnSubmit is raised. Return false to keep the edits dirty, after reporting the reason with Boolean) or Boolean) . The token is cancelled when the component is disposed. |
 | `Schema` | `FormSchema<TModel>` |  | The schema to render when no Form is given. It must declare sections. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 
 #### Events

@@ -111,7 +111,7 @@ public sealed class FormServiceSaveTests : BunitContext
         Assert.Contains("The server refused it", provider.Markup);
 
         accept = true;
-        Runtime.ActiveForm!.ClearError(DynamicFormController.FormErrorKey);
+        Runtime.ActiveForm!.ClearErrors(DynamicFormController.FormErrorKey);
         await provider.Find("[data-slot=form-engine]").SubmitAsync();
 
         Assert.False(Runtime.IsOpen);

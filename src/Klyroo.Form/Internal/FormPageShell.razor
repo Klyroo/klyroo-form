@@ -183,7 +183,7 @@
                 await OnSubmitAsync();
                 return;
             case { } action:
-                await FormPostHandler.RunFieldActionAsync(form, action);
+                await FormPostHandler.RunFieldActionAsync(form, action, _disposed.Token);
                 return;
         }
     }

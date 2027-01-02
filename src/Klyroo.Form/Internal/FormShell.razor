@@ -222,7 +222,7 @@
                 await OnFormSubmitAsync();
                 return;
             default:
-                await FormPostHandler.RunFieldActionAsync(form, action);
+                await FormPostHandler.RunFieldActionAsync(form, action, _disposed.Token);
                 return;
         }
     }

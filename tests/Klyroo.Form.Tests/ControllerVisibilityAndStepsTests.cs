@@ -18,7 +18,7 @@ public sealed class ControllerVisibilityAndStepsTests
             [
                 new DynamicFieldSchema
                 {
-                    Key = "company", Kind = FormFieldKind.Card, Condition = _ => showGroup,
+                    Key = "company", Kind = FormFieldKind.Card, VisibleWhen = _ => showGroup,
                     Fields = [Required("vat"), new DynamicFieldSchema { Key = "inner", Kind = FormFieldKind.Group, Fields = [Required("siret")] }],
                 },
                 new DynamicFieldSchema { Key = "name", DefaultValue = "Acme" },
@@ -56,7 +56,7 @@ public sealed class ControllerVisibilityAndStepsTests
                     Tabs =
                     [
                         new DynamicTabSchema { Key = "a", Label = "A", Fields = [new DynamicFieldSchema { Key = "visible", DefaultValue = "x" }] },
-                        new DynamicTabSchema { Key = "b", Label = "B", Condition = _ => false, Fields = [Required("hidden")] },
+                        new DynamicTabSchema { Key = "b", Label = "B", VisibleWhen = _ => false, Fields = [Required("hidden")] },
                     ],
                 },
             ],
@@ -75,7 +75,7 @@ public sealed class ControllerVisibilityAndStepsTests
             Sections =
             [
                 new DynamicSectionSchema { Key = "main", Label = "Main", Fields = [new DynamicFieldSchema { Key = "name", DefaultValue = "x" }] },
-                new DynamicSectionSchema { Key = "extra", Label = "Extra", Condition = _ => false, Fields = [Required("hidden")] },
+                new DynamicSectionSchema { Key = "extra", Label = "Extra", VisibleWhen = _ => false, Fields = [Required("hidden")] },
             ],
         };
         var form = new DynamicFormController(schema);
@@ -121,7 +121,7 @@ public sealed class ControllerVisibilityAndStepsTests
         var form = new DynamicFormController(schema);
 
         Assert.Equal(["name"], form.AllFields.Select(f => f.Key));
-        Assert.False(form.InternalState.ContainsKey("emptyGroup"));
+        Assert.False(form.Values.ContainsKey("emptyGroup"));
         Assert.Equal(["name"], form.BuildOutput().Keys);
     }
 
@@ -212,7 +212,7 @@ public sealed class ControllerVisibilityAndStepsTests
         var watched = new List<object?>();
         var schema = new DynamicFormSchema
         {
-            Fields = [new DynamicFieldSchema { Key = "zip", DefaultValue = "75001", Watch = (v, _) => watched.Add(v) }],
+            Fields = [new DynamicFieldSchema { Key = "zip", DefaultValue = "75001", OnChange = (v, _) => watched.Add(v) }],
         };
         var form = new DynamicFormController(schema);
         form.SetValue("zip", "69001");

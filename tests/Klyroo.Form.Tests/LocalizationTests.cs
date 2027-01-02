@@ -96,7 +96,7 @@ public sealed class LocalizationTests : BunitContext
             Fields = [new DynamicFieldSchema { Key = "sku", Required = true }],
         };
         var form = new DynamicFormController(new DynamicFormSchema { FormKey = "x", Fields = [new DynamicFieldSchema { Key = "a", Required = true }, lines] });
-        form.AddArrayItem(lines);
+        form.AddArrayItem(lines.Key);
         form.Validate();
         Assert.Equal("This field is required", form.GetError("a"));
         Assert.Equal("This field is required", form.GetArrayItemError("lines", 0, "sku"));
@@ -135,8 +135,8 @@ public sealed class LocalizationTests : BunitContext
             Assert.False(string.IsNullOrWhiteSpace(messages.Required), code);
             Assert.False(string.IsNullOrWhiteSpace(messages.DateRangeOrder), code);
             Assert.False(string.IsNullOrWhiteSpace(messages.SingleFileOnly), code);
-            Assert.Contains("18", messages.MinValue(18), StringComparison.Ordinal);
-            Assert.Contains("99", messages.MaxValue(99), StringComparison.Ordinal);
+            Assert.Contains("18", messages.MinValue("18"), StringComparison.Ordinal);
+            Assert.Contains("99", messages.MaxValue("99"), StringComparison.Ordinal);
             Assert.Contains("20", messages.MaxLength(20), StringComparison.Ordinal);
             var tooLarge = messages.FileTooLarge("report.pdf", "5 MB");
             Assert.Contains("report.pdf", tooLarge, StringComparison.Ordinal);

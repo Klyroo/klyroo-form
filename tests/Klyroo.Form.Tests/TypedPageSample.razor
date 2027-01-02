@@ -7,5 +7,5 @@
 
     [Parameter] public Func<Signup, CancellationToken, Task<bool>> Save { get; set; } = (_, _) => Task.FromResult(true);
 
-    private Task<bool> SaveAsync(Signup model, CancellationToken cancellationToken) => Save(model, cancellationToken);
+    private Task<bool> SaveAsync(Signup model, FormController<Signup> form, CancellationToken cancellationToken) => Save(model, cancellationToken);
 }
