@@ -8,7 +8,7 @@
   -->
   <PropertyGroup Condition="'$(IsPackable)' != 'false' and $(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src')) and !$(MSBuildProjectName.EndsWith('.Maui'))">
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.1.0-preview.4</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.2.0-preview.1</PackageValidationBaselineVersion>
   </PropertyGroup>
   <!-- Klyroo packages depend on each other in exactly the same version. -->
   <Import Project="build/ExactProjectReferences.targets" Condition="'$(IsPackable)' != 'false'" />
