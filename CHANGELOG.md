@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0-preview.1]
+
 ### Added
 
 - An app that compiles Tailwind gets the classes of the form in its own stylesheet. With `KlyrooTailwind` nothing has to be set; another pipeline imports `obj/klyroo/klyroo-form.theme.css`. Before, only the precompiled `klyroo-form.css` had them, and loading it after a compiled stylesheet could override responsive classes. See [If your app compiles Tailwind](docs/getting-started.md#if-your-app-compiles-tailwind).
@@ -263,7 +265,8 @@ All notable changes to this project are documented in this file. The format is b
 - `FormService` and `KlyFormProvider` to open a form as an overlay and await its `FormSubmitOutcome`.
 - `Klyroo.Form`: the `KlyFormEngine`, `KlyFormPage` and `KlyFormProvider` Blazor components and `AddKlyrooForm()`, building on Klyroo.UI.
 
-[Unreleased]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.4...HEAD
+[Unreleased]: https://github.com/klyroo/klyroo-form/compare/v0.2.0-preview.1...HEAD
+[0.2.0-preview.1]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.4...v0.2.0-preview.1
 [0.1.0-preview.4]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.3...v0.1.0-preview.4
 [0.1.0-preview.3]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.2...v0.1.0-preview.3
 [0.1.0-preview.2]: https://github.com/klyroo/klyroo-form/compare/v0.1.0-preview.1...v0.1.0-preview.2
