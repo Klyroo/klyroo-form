@@ -56,7 +56,7 @@ Troubleshooting, known limitations and common questions. Each entry is something
 
 - The controller is not thread safe.
 - A bound model only reaches fields that are in effect and have a public setter (see the questions below).
-- `Rule` is synchronous. Use `RuleAsync` for a per-field check that needs I/O, and `OnBeforeSubmit` or `OnBeforeNext` with `SetError` for checks on the whole submission.
+- `Rule` is synchronous. Use `RuleAsync` for a per-field check that needs I/O, `ValidateAsync` for one on the whole model, and `OnBeforeNext` with `SetError` for one on a step.
 - The `Condition` of a column of a repeatable list in a runtime schema receives the controller, not the row: it hides the column in every row. In a typed form, the `VisibleWhen` of a column receives the row and can hide a single cell.
 - Files are not part of drafts, and the file size and type shown by the browser come from the client, so check them again on the server.
 
@@ -82,7 +82,7 @@ Text you write yourself is never translated: `Label`, `Hint`, `Help`, `Placehold
 
 ### Does it integrate with DataAnnotations or FluentValidation?
 
-DataAnnotations, yes, through the `Klyroo.Form.DataAnnotations` package: `FormSchema.For<TModel>(s => s.FromDataAnnotations())` reads `[Required]`, `[StringLength]`, `[MaxLength]`, `[MinLength]`, `[Range]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[Compare]`, `[Display]`, `[Editable]`, `[ReadOnly]` and `[DataType]`, and runs your own attributes and `IValidatableObject` at submit. A model passes and fails as it does with `Validator` (MVC, the `DataAnnotationsValidator` of Blazor); [How the checks compare with Validator](guides.md#how-the-checks-compare-with-validator) lists what differs by default and the options that remove it. FluentValidation, no: a `Rule` or `OnBeforeSubmit` can call any validator you already have, and `SetError` puts its errors on the fields.
+DataAnnotations, yes, through the `Klyroo.Form.DataAnnotations` package: `FormSchema.For<TModel>(s => s.FromDataAnnotations())` reads `[Required]`, `[StringLength]`, `[MaxLength]`, `[MinLength]`, `[Range]`, `[RegularExpression]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[Compare]`, `[Display]`, `[Editable]`, `[ReadOnly]` and `[DataType]`, and runs your own attributes and `IValidatableObject` at submit. A model passes and fails as it does with `Validator` (MVC, the `DataAnnotationsValidator` of Blazor); [How the checks compare with Validator](guides.md#how-the-checks-compare-with-validator) lists what differs by default and the options that remove it. FluentValidation has no package of its own: a class of ten lines runs its validators on submit and puts their errors on the fields and the cells. See [Check the model with a service or another library](guides.md#check-the-model-with-a-service-or-another-library).
 
 ### Why is the message of an attribute in English, or in another language than the form?
 

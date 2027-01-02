@@ -64,6 +64,7 @@ internal static class DynamicCompiler
             Title = schema.Title,
             Description = schema.Description,
             Eyebrow = schema.Eyebrow,
+            SubmitLabel = schema.SubmitLabel,
             Columns = schema.Columns,
             ShowStepper = schema.ShowStepper,
             ValidateMode = schema.ValidateMode,
@@ -165,6 +166,8 @@ internal static class DynamicCompiler
     private static FieldNode Field(DynamicFieldSchema f, Walk walk)
     {
         walk.Enter(f, f.Key);
+        // What the value of a computed field is stored as depends on its kind.
+        var shape = new FieldNode { Key = f.Key, Kind = f.Kind, Multiple = f.Multiple };
         var node = new FieldNode
         {
             Source = f,
@@ -207,6 +210,7 @@ internal static class DynamicCompiler
             Clearable = f.Clearable,
             Options = f.Options,
             OptionsFactory = AdaptField(f.OptionsFactory),
+            OptionsLoader = f.OptionsLoader is { } load ? (e, ct) => load(Owner(e), ct) : null,
             OnCreateOption = f.OnCreateOption,
             PasswordRequirements = f.PasswordRequirements,
             Validators = f.Validators?.Select(Rule).ToList(),
@@ -214,6 +218,7 @@ internal static class DynamicCompiler
             TransformInput = f.TransformInput,
             TransformOutput = f.TransformOutput,
             Watch = f.Watch is { } watch ? (v, e) => watch(v, Owner(e)) : null,
+            Compute = f.Computed is { } compute ? e => FormValueConverter.NormalizeForField(shape, compute(Owner(e))) : null,
             OnClick = Adapt(f.OnClick),
             DisplayKind = f.DisplayKind,
             DisplayText = f.DisplayText,

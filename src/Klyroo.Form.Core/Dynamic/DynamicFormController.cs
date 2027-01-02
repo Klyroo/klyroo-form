@@ -191,6 +191,26 @@ public sealed class DynamicFormController : IDisposable, IFormRuntime, IEngineOw
     /// <returns>The options, possibly empty.</returns>
     public IReadOnlyList<FormOptionItem> GetFieldOptions(DynamicFieldSchema field) => _engine.GetFieldOptions(NodeOf(field));
 
+    /// <summary>Tells whether the options of a field with an <see cref="DynamicFieldSchema.OptionsLoader"/> are loading. It starts the load when nothing did yet.</summary>
+    /// <param name="field">The choice field.</param>
+    /// <returns><c>true</c> while they load.</returns>
+    public bool IsLoadingFieldOptions(DynamicFieldSchema field) => _engine.IsLoadingOptions(NodeOf(field), _engine);
+
+    /// <summary>Gets why the options of a field with an <see cref="DynamicFieldSchema.OptionsLoader"/> could not be loaded.</summary>
+    /// <param name="field">The choice field.</param>
+    /// <returns>The exception, or <c>null</c> when they are there or still loading.</returns>
+    public Exception? GetFieldOptionsError(DynamicFieldSchema field) => _engine.OptionsError(NodeOf(field), _engine);
+
+    /// <summary>Loads the options of a field with an <see cref="DynamicFieldSchema.OptionsLoader"/> again, after they failed or changed on the server. On a repeatable list it loads the options of its columns again.</summary>
+    /// <param name="field">The choice field, or the list.</param>
+    /// <returns>A task that ends with the load, also when it failed.</returns>
+    public Task ReloadFieldOptionsAsync(DynamicFieldSchema field) => _engine.ReloadOptionsAsync(NodeOf(field));
+
+    /// <summary>Loads the options of every field of the form, or of its current step, that has an <see cref="DynamicFieldSchema.OptionsLoader"/> and waits for them. A component does it itself: this is for a form without one, as in a test.</summary>
+    /// <param name="cancellationToken">Stops the wait, not the loads.</param>
+    /// <returns>A task that ends when nothing loads any more, also when a load failed.</returns>
+    public Task LoadOptionsAsync(CancellationToken cancellationToken = default) => _engine.LoadOptionsAsync(cancellationToken);
+
     /// <summary>Creates an option from user text with <see cref="DynamicFieldSchema.OnCreateOption"/>, adds it to the field options and selects it, appending to the value for a field with <see cref="DynamicFieldSchema.Multiple"/>.</summary>
     /// <param name="field">The choice field.</param>
     /// <param name="label">The text typed by the user, trimmed before use.</param>

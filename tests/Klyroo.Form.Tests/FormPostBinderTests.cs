@@ -14,7 +14,7 @@ public sealed class FormPostBinderTests
     private static void Post(FormController<Purchase> controller, Dictionary<string, string[]> values, CultureInfo? culture = null,
         Dictionary<string, Dictionary<int, Dictionary<string, string[]>>>? rows = null,
         Dictionary<string, IReadOnlyList<FormFileValue>>? files = null) =>
-        FormPostBinder.Bind(controller.Engine, new FormPostData { Values = values, Rows = rows ?? [], Files = files ?? [] }, culture ?? English);
+        PostKit.Bind(controller.Engine, new FormPostData { Values = values, Rows = rows ?? [], Files = files ?? [] }, culture ?? English);
 
     [Fact]
     public void Posted_text_lands_in_the_fields_without_touching_them()
@@ -204,10 +204,10 @@ public sealed class FormPostBinderTests
         var c = new FormController<Upload>(schema);
         var file = FormFileValue.FromBytes("a.txt", [1, 2, 3], "text/plain");
 
-        FormPostBinder.Bind(c.Engine, new FormPostData { Files = new Dictionary<string, IReadOnlyList<FormFileValue>> { ["Document"] = [file] } }, English);
+        PostKit.Bind(c.Engine, new FormPostData { Files = new Dictionary<string, IReadOnlyList<FormFileValue>> { ["Document"] = [file] } }, English);
         Assert.Same(file, c.Raw("Document"));
 
-        FormPostBinder.Bind(c.Engine, new FormPostData { Files = new Dictionary<string, IReadOnlyList<FormFileValue>> { ["Document"] = [] } }, English);
+        PostKit.Bind(c.Engine, new FormPostData { Files = new Dictionary<string, IReadOnlyList<FormFileValue>> { ["Document"] = [] } }, English);
         Assert.Same(file, c.Raw("Document"));
     }
 
@@ -220,7 +220,7 @@ public sealed class FormPostBinderTests
             s.Field(m => m.Address.City);
         });
         var c = new FormController<Purchase>(schema, PurchaseForm.Sample());
-        FormPostBinder.Bind(c.Engine, new FormPostData { Values = new Dictionary<string, string[]> { ["Customer"] = ["Mallory"], ["Address.City"] = ["Nice"] } }, English);
+        PostKit.Bind(c.Engine, new FormPostData { Values = new Dictionary<string, string[]> { ["Customer"] = ["Mallory"], ["Address.City"] = ["Nice"] } }, English);
 
         Assert.Equal("Ada", c.Raw("Customer"));
         Assert.Equal("Nice", c.Raw("Address.City"));

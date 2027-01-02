@@ -15,6 +15,10 @@ internal sealed class BuilderState<TModel>
 
     public List<Action<TModel, FormModelErrors<TModel>>> Validators { get; } = [];
 
+    public List<Func<TModel, FormModelErrors<TModel>, CancellationToken, ValueTask>> AsyncValidators { get; } = [];
+
+    public bool ChecksModel => Validators.Count > 0 || AsyncValidators.Count > 0;
+
     public Dictionary<string, Func<object>> Creators { get; } = new(StringComparer.Ordinal);
 
     public Func<TModel>? Factory { get; set; }
@@ -30,6 +34,8 @@ internal sealed class BuilderState<TModel>
     public string? Description { get; set; }
 
     public string? Eyebrow { get; set; }
+
+    public string? SubmitLabel { get; set; }
 
     public int Columns { get; set; } = 12;
 
@@ -139,8 +145,33 @@ public abstract class FormScopeBuilder<[DynamicallyAccessedMembers(FormModelTrim
         IEnumerable<FormOption<TElement>> options,
         Action<FormFieldBuilder<TModel, IReadOnlyList<TElement>>>? configure = null)
     {
-        ArgumentNullException.ThrowIfNull(member);
         ArgumentNullException.ThrowIfNull(options);
+        var list = options.ToList();
+        return DeclareMultiSelect<TElement>(member, configure, (s, element) => s.Options = list.Select(o => FormFieldBuilderExtensions.Item(element.Format(o.Value), o)).ToList());
+    }
+
+    /// <summary>Declares a multiple choice whose options are loaded, for a list that lives in a database or behind an API. Name the fields the load reads with <c>DependsOn</c> in <paramref name="configure"/>: a change of one of them loads the options again and takes away the chosen values they do not offer any more.</summary>
+    /// <typeparam name="TElement">The type of one choice.</typeparam>
+    /// <param name="member">The collection member, as in <see cref="MultiSelect{TElement}(Expression{Func{THolder, IEnumerable{TElement}}}, IEnumerable{FormOption{TElement}}, Action{FormFieldBuilder{TModel, IReadOnlyList{TElement}}}?)"/>.</param>
+    /// <param name="load">Loads the choices, given the controller of the form and a token that is cancelled when other options are wanted or the form is gone.</param>
+    /// <param name="configure">Sets the label, rules and conditions of the field.</param>
+    /// <returns>The handle of the field, whose value is the list of the chosen values.</returns>
+    public FormField<TModel, IReadOnlyList<TElement>> MultiSelect<TElement>(
+        Expression<Func<THolder, IEnumerable<TElement>>> member,
+        Func<FormController<TModel>, CancellationToken, ValueTask<IReadOnlyList<FormOption<TElement>>>> load,
+        Action<FormFieldBuilder<TModel, IReadOnlyList<TElement>>>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(load);
+        return DeclareMultiSelect<TElement>(member, configure, (s, element) =>
+            s.OptionsLoader = async (e, ct) => (await load(e.Form<TModel>(), ct)).Select(o => FormFieldBuilderExtensions.Item(element.Format(o.Value), o)).ToList());
+    }
+
+    private FormField<TModel, IReadOnlyList<TElement>> DeclareMultiSelect<TElement>(
+        Expression<Func<THolder, IEnumerable<TElement>>> member,
+        Action<FormFieldBuilder<TModel, IReadOnlyList<TElement>>>? configure,
+        Action<FieldSettings, FormCodec<TElement>> setOptions)
+    {
+        ArgumentNullException.ThrowIfNull(member);
         var path = FormModelPath.Resolve(member, null);
         var info = MemberOf(path);
         CheckCollectionMember<TElement>(info, path, "multiple choice");
@@ -149,12 +180,7 @@ public abstract class FormScopeBuilder<[DynamicallyAccessedMembers(FormModelTrim
         var builder = new FormFieldBuilder<TModel, IReadOnlyList<TElement>>(handle);
         builder.SetKind(FormFieldKind.Select, s => s.Multiple = true);
         configure?.Invoke(builder);
-        var list = options.ToList();
-        builder.Add(s =>
-        {
-            var element = FormCodec<TElement>.For(FormFieldKind.Select, nullableReference: false);
-            s.Options = list.Select(o => FormFieldBuilderExtensions.Item(element.Format(o.Value), o)).ToList();
-        });
+        builder.Add(s => setOptions(s, FormCodec<TElement>.For(FormFieldKind.Select, nullableReference: false)));
         var make = CollectionShape.Maker<TElement>(info.Type, info.Key);
         Items.Add(new PendingField<TModel, IReadOnlyList<TElement>>(handle, info, builder, codec => new MultiBinding<TModel, THolder, TElement>(_holder, info, codec, make), _ => new MultiCodec<TElement>(FormCodec<TElement>.For(FormFieldKind.Select, nullableReference: false))));
         return handle;
@@ -424,6 +450,13 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
         set => State.Eyebrow = value;
     }
 
+    /// <summary>The text of the submit button, such as <c>Create account</c>, wherever the form is shown. A component with its own <c>SubmitLabel</c> wins. The default is the <c>Submit</c> text of the current locale.</summary>
+    public string? SubmitLabel
+    {
+        get => State.SubmitLabel;
+        set => State.SubmitLabel = value;
+    }
+
     /// <summary>The number of columns, from 1 to 12, of the grids that lay out the fields. The default is 12.</summary>
     public int Columns
     {
@@ -555,6 +588,37 @@ public sealed class FormSchemaBuilder<[DynamicallyAccessedMembers(FormModelTrim.
         State.Validators.Add(validate);
         return this;
     }
+
+    /// <summary>Adds a check of the whole model that waits for something: a question to a server, a validator of another library. It runs on submit, after the field rules and every check added with <see cref="Validate(Action{TModel, FormModelErrors{TModel}})"/> passed, on the model written from the values. The errors it reports go to the field they name, or to the form. When several are added they all run, one after the other. An exception ends the submission and reaches the caller of <c>SubmitAsync</c>; a component shows a general message for it.</summary>
+    /// <param name="validate">Receives the model, where to report what is wrong, and the token given to <c>SubmitAsync</c>, which a component cancels when it goes away.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> ValidateAsync(Func<TModel, FormModelErrors<TModel>, CancellationToken, ValueTask> validate)
+    {
+        ArgumentNullException.ThrowIfNull(validate);
+        State.AsyncValidators.Add(validate);
+        return this;
+    }
+
+    /// <summary>Adds a validator object, the same way as <see cref="ValidateAsync"/>. A schema is shared by every user of a server app, and the validator with it: one that needs the services of the user is better asked for with <see cref="ValidateWith{TValidator}"/>.</summary>
+    /// <param name="validator">Checks the model.</param>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> ValidateWith(IFormValidator<TModel> validator)
+    {
+        ArgumentNullException.ThrowIfNull(validator);
+        return ValidateAsync(validator.ValidateAsync);
+    }
+
+    /// <summary>Adds a validator that is asked for from the services of the form on each submit (<see cref="FormController{TModel}.Services"/>), so it can depend on a database context or an HTTP client of the user. Register it first, for example with <c>AddScoped&lt;SignupValidator&gt;()</c>.</summary>
+    /// <typeparam name="TValidator">The registered type of the validator.</typeparam>
+    /// <returns>The builder.</returns>
+    public FormSchemaBuilder<TModel> ValidateWith<TValidator>()
+        where TValidator : class, IFormValidator<TModel> =>
+        ValidateAsync((model, errors, cancellationToken) =>
+            errors.Services?.GetService(typeof(TValidator)) is TValidator validator
+                ? validator.ValidateAsync(model, errors, cancellationToken)
+                : throw new InvalidOperationException(errors.Services is null
+                    ? $"The form asks for {typeof(TValidator).Name} and has no services: set Services on the controller, as a component does."
+                    : $"The form asks for {typeof(TValidator).Name}, which is not registered: add it to the services of the app, for example with AddScoped<{typeof(TValidator).Name}>()."));
 
     /// <summary>Runs after validation and the model checks succeed, and before the save step. Return <c>false</c> to cancel the submission, for example after a failed server check.</summary>
     /// <param name="hook">Receives the model and the controller.</param>

@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Computed fields. `f.Computed(form => ...)`, `f.Computed((row, form) => ...)` for a column and `DynamicFieldSchema.Computed` work the value out when the form starts and after every change, before the rules and `OnChange`. The input is read-only, and nothing else can write the field. See [Compute a field from others](docs/guides.md#compute-a-field-from-others).
+- Options that are loaded. `OptionsAsync` on a field or a column, `MultiSelect(member, load)` and `DynamicFieldSchema.OptionsLoader` load the choices when the field is shown and again when a field named in `DependsOn` changes. The field says that it loads or that the load failed, with a button to try again; a submission waits for them, and so do a page rendered without interactivity and the post it receives. See [Load the options of a field](docs/guides.md#load-the-options-of-a-field).
+- `FormController<TModel>.IsLoadingOptions`, `GetOptionsError`, `ReloadOptionsAsync` and `LoadOptionsAsync`, and the same for a field of `DynamicFormController`.
+- Checks of the whole model that wait. `s.ValidateAsync(async (model, errors, ct) => ...)`, and `IFormValidator<TModel>` with `s.ValidateWith<TValidator>()`, which takes the validator from the services of the user on each submit. The guides show the ten lines that run FluentValidation.
+- `FormModelErrors<TModel>.Add` takes the path of a cell (`Lines[0].Sku`), and `FormModelErrors<TModel>.Services` gives a check the services of the form.
+- `FormRow<TItem>.SetError` puts an error of your server on a cell. It follows the row when it moves.
+- `s.SubmitLabel` and `DynamicFormSchema.SubmitLabel` name the submit button of a form wherever it is shown.
+- `FormService.CreateFormAsync(schema, options)` with `FormOverlayOptions<TModel>`: the model, the mode, the save step and the label of the submit button.
+- `FormTexts.LoadingOptions`, `OptionsFailed` and `RetryOptions`, in the 12 languages.
+
 ## [0.2.0-preview.1]
 
 ### Added

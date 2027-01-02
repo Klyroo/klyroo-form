@@ -29,6 +29,7 @@ The samples assume the setup from [Getting started](getting-started.md), plus th
 | `CreateModel()`, `ApplyTo(model)`, `SubmitAsync(save, target)` | `BuildOutput()`, a dictionary of the fields in effect |
 | `Required()`, `Range(...)`, `MaxLength(...)`, `Rule(...)`, `RuleAsync(...)` | `Required`, `Min` and `Max`, `MaxLength`, `Validators`, `AsyncValidators` |
 | `VisibleWhen(...)`, `Required(condition)`, `DisabledWhen(...)`, `OnChange(...)` | `Condition`, `RequiredWhen`, `DisabledWhen`, `Watch` |
+| `Computed(...)`, `Options(...)`, `OptionsAsync(...)` | `Computed`, `Options` or `OptionsFactory`, `OptionsLoader` |
 | `s.Step(...)` with `skipWhen`, `s.Section(...)`, `s.OnBeforeNext(...)` | `Steps` with `SkipWhen`, `Sections`, `OnBeforeNext` |
 | `s.List(...)` with `row.Field(...)` | `FormFieldKind.ArrayTable` or `ArrayList` with child `Fields` |
 | `KlyFormEngine<TModel>`, `KlyFormPage<TModel>`, `KlyFormFieldView`, `KlyFieldTemplate` | `KlyDynamicFormEngine`, `KlyDynamicFormPage`, `KlyDynamicFieldView`, `FieldTemplates` |
@@ -339,6 +340,30 @@ public static readonly DynamicFormSchema Schema = new()
 ```
 
 A field whose `Condition` returns `false` is not rendered, is skipped by validation and is left out of `BuildOutput()`. Its value stays in the state, so it comes back if the user changes their mind. `RequiredWhen` is evaluated on each validation, in addition to `Required`. `TransformOutput` changes the value only in the output. A `Condition` on a container (`Group`, `Card`, `Object` or `Tabs`) hides its children too.
+
+### Compute a field, and load options
+
+```csharp
+public static DynamicFormSchema Create(IPlaces places) => new()
+{
+    FormKey = "stay",
+    SubmitLabel = "Book",
+    Fields =
+    [
+        new DynamicFieldSchema { Key = "country", Label = "Country", DefaultValue = "FR" },
+        new DynamicFieldSchema
+        {
+            Key = "city", Label = "City", Kind = FormFieldKind.Select, DependsOn = ["country"],
+            OptionsLoader = async (form, ct) =>
+                [.. (await places.GetCitiesAsync(form.GetValue<string>("country"), ct)).Select(c => new FormOptionItem(c.Id, c.Name))],
+        },
+        new DynamicFieldSchema { Key = "nights", Label = "Nights", Kind = FormFieldKind.Number, DefaultValue = 1 },
+        new DynamicFieldSchema { Key = "price", Label = "Price", Kind = FormFieldKind.Number, Computed = form => form.GetValue<int>("nights") * 80 },
+    ],
+};
+```
+
+Both work as in a typed form: see [Compute a field from others](guides.md#compute-a-field-from-others) and [Load the options of a field](guides.md#load-the-options-of-a-field). In the columns of a repeatable list, `Computed` and `OptionsLoader` receive the controller and not the row, so they give the same answer for every row.
 
 ## Tabs, notes and the error list
 

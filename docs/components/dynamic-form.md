@@ -181,7 +181,7 @@ Renders a DynamicFormSchema as a form: header, optional stepper with the descrip
 | `Schema` | `DynamicFormSchema` |  | The schema to render when no Form is given. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 | `Shell` | `FormShellMode` | `FormShellMode.Inline` | How the form is presented. Anything other than Inline adds a close button to the header when OnCancel is bound. Values: `Inline`, `Modal`, `Drawer`, `Fullscreen`. |
 | `ShowReset` | `bool` | `true` | Shows a reset button in the footer while the form is dirty. The default is true . |
-| `SubmitLabel` | `string` |  | Text of the submit button. The default is the Submit text of the current locale ( Submit ). |
+| `SubmitLabel` | `string` |  | Text of the submit button. The default is the SubmitLabel of the schema, else the Submit text of the current locale ( Submit ). |
 
 #### Events
 

@@ -71,7 +71,7 @@ public sealed class KlyDynamicFormEngine : ContentView, IDisposable
     /// <summary>Builders of the <see cref="FormFieldKind.Custom"/> fields by <see cref="DynamicFieldSchema.CustomKey"/>, each a function that makes the control from a <see cref="DynamicControlContext"/>. They win over the ones registered with <see cref="FormCustomFields"/>, and reach the fields inside containers, tabs and lists.</summary>
     public IReadOnlyDictionary<string, Func<DynamicControlContext, View>>? FieldTemplates { get => (IReadOnlyDictionary<string, Func<DynamicControlContext, View>>?)GetValue(FieldTemplatesProperty); set => SetValue(FieldTemplatesProperty, value); }
 
-    /// <summary>Text of the submit button. The default is the <see cref="FormTexts.Submit"/> text.</summary>
+    /// <summary>Text of the submit button. The default is the <c>SubmitLabel</c> of the schema, else the <see cref="FormTexts.Submit"/> text.</summary>
     public string? SubmitLabel { get => (string?)GetValue(SubmitLabelProperty); set => SetValue(SubmitLabelProperty, value); }
 
     /// <summary>Shows a reset button in the footer while the form is dirty. The default is <c>true</c>.</summary>

@@ -13,7 +13,7 @@ public static class FormSchema
     /// <param name="configure">Declares the fields, and sets the title and the other settings of the form.</param>
     /// <returns>The schema: immutable, and shared by every controller of the form.</returns>
     /// <exception cref="ArgumentException"><typeparamref name="TModel"/> is a struct, or a member cannot be bound.</exception>
-    /// <exception cref="InvalidOperationException">The form has model checks (<c>Validate</c>, <c>UseDataAnnotations</c>) and the model has no parameterless constructor and no <c>Factory</c>.</exception>
+    /// <exception cref="InvalidOperationException">The form has model checks (<c>Validate</c>, <c>ValidateAsync</c>, <c>ValidateWith</c>, <c>UseDataAnnotations</c>) and the model has no parameterless constructor and no <c>Factory</c>.</exception>
     /// <example><code>
     /// var schema = FormSchema.For&lt;Signup&gt;(s =&gt;
     /// {
@@ -153,9 +153,9 @@ public sealed class FormSchema<TModel>
         var steps = state.Steps.Select(s => s.Build(scope)).ToList();
         var sections = state.Sections.Select(s => s.Build(scope)).ToList();
         var factory = state.Factory ?? defaultFactory;
-        if (factory is null && state.Validators.Count > 0)
+        if (factory is null && state.ChecksModel)
         {
-            throw new InvalidOperationException($"{typeof(TModel).Name} has no parameterless constructor and the form has model checks (Validate or UseDataAnnotations), which run on a model built from the values: call Factory(...) to say how one is created.");
+            throw new InvalidOperationException($"{typeof(TModel).Name} has no parameterless constructor and the form has model checks (Validate, ValidateAsync, ValidateWith or UseDataAnnotations), which run on a model built from the values: call Factory(...) to say how one is created.");
         }
         var definition = new FormDefinition
         {
@@ -163,6 +163,7 @@ public sealed class FormSchema<TModel>
             Title = state.Title,
             Description = state.Description,
             Eyebrow = state.Eyebrow,
+            SubmitLabel = state.SubmitLabel,
             Columns = state.Columns,
             ShowStepper = state.ShowStepper,
             ValidateMode = state.ValidateMode,

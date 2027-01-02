@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 
 namespace Klyroo.Form;
 
-/// <summary>Collects the errors of a model check declared with <c>Validate</c>. An error names the field it belongs to, or none for the form as a whole.</summary>
+/// <summary>Collects the errors of a model check declared with <c>Validate</c>, <c>ValidateAsync</c> or <c>ValidateWith</c>. An error names the field it belongs to, or none for the form as a whole.</summary>
 /// <typeparam name="TModel">The model the form is declared for.</typeparam>
 public sealed class FormModelErrors<TModel>
 {
@@ -14,8 +14,8 @@ public sealed class FormModelErrors<TModel>
         Services = services;
     }
 
-    // The services of the controller, for the attributes of a model that ask for one.
-    internal IServiceProvider? Services { get; }
+    /// <summary>The services of the form (<see cref="FormController{TModel}.Services"/>), for a check that needs one, or <c>null</c> when the form has none.</summary>
+    public IServiceProvider? Services { get; }
 
     internal List<(string? Member, string Message)> Items { get; } = [];
 
@@ -62,8 +62,8 @@ public sealed class FormModelErrors<TModel>
         Items.Add((item.Key, message));
     }
 
-    /// <summary>Reports an error on a member by its key (<c>Address.City</c>) or by a member name that only one field has (<c>City</c>). A name that matches no field makes the error a form-level one. This is the form that fits a name read from text, such as the member names of a validation result.</summary>
-    /// <param name="member">The key or name of the member.</param>
+    /// <summary>Reports an error on a member by its key (<c>Address.City</c>) or by a member name that only one field has (<c>City</c>), or on a cell of a repeatable list by its position (<c>Lines[0].Sku</c>). A name that matches no field makes the error a form-level one. This is the form that fits a name read from text, such as the member names of a validation result.</summary>
+    /// <param name="member">The key or name of the member, or the path of a cell.</param>
     /// <param name="message">The message to show.</param>
     public void Add(string member, string message)
     {

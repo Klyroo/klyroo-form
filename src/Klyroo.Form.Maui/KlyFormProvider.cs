@@ -5,7 +5,7 @@ namespace Klyroo.Form.Maui;
 
 /// <summary>
 /// The host of the overlay forms opened with <see cref="FormService"/> (typed) and <see cref="DynamicFormService"/> (runtime): the native counterpart of the Blazor provider. Wrap the content of the page in it
-/// (it is a <see cref="KlyOverlayHost"/>, so the other overlay controls of Klyroo.UI.Maui work inside it too) and call <see cref="FormService.CreateFormAsync{TModel}"/> or <see cref="DynamicFormService.CreateFormAsync"/>
+/// (it is a <see cref="KlyOverlayHost"/>, so the other overlay controls of Klyroo.UI.Maui work inside it too) and call <see cref="FormService.CreateFormAsync{TModel}(FormSchema{TModel}, FormOverlayOptions{TModel})"/> or <see cref="DynamicFormService.CreateFormAsync"/>
 /// from anywhere that has the service.
 /// </summary>
 /// <remarks>

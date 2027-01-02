@@ -94,6 +94,158 @@ VisibleWhen shows the gift message only while the switch is on, and the handle o
 }
 ```
 
+### Computed fields
+
+Computed works the amount of each line and the total out after every change, before any rule runs, so the rule on the total always reads the right one. The input is read-only: the user can select and copy the value, and nothing else can write it. SubmitLabel in the schema names the button.
+
+```razor demo="FormEngineComputedExample"
+<div class="w-full max-w-2xl" data-testid="form-computed">
+    <KlyFormEngine Schema="Schema" Model="_invoice" />
+</div>
+
+@code {
+    private readonly Invoice _invoice = new() { Lines = [new() { Item = "Desk", Quantity = 2, Price = 150m }, new() { Item = "Lamp", Price = 40m }] };
+
+    private static readonly FormSchema<Invoice> Schema = FormSchema.For<Invoice>(s =>
+    {
+        s.FormKey = "invoice";
+        s.Title = "New invoice";
+        s.SubmitLabel = "Send invoice";
+        FormField<InvoiceLine, decimal> amount = null!;
+        var lines = s.List(m => m.Lines, row =>
+        {
+            row.Field(l => l.Item, f => f.Required());
+            var quantity = row.Field(l => l.Quantity, f => f.Range(1, 99));
+            var price = row.Field(l => l.Price);
+            amount = row.Field(l => l.Amount, f => f.Computed((line, form) => line.Get(quantity) * line.Get(price)));
+        }, addLabel: "Add line");
+        var shipping = s.Field(m => m.Shipping);
+        s.Field(m => m.Total, f => f
+            .Computed(form => form.Rows(lines).Sum(line => line.Get(amount)) + form.Get(shipping))
+            .Rule(total => total <= 1000m, "Ask a manager to approve more than 1,000"));
+    });
+
+    public sealed class Invoice
+    {
+        public List<InvoiceLine> Lines { get; set; } = [];
+        public decimal Shipping { get; set; } = 10m;
+        public decimal Total { get; set; }
+    }
+
+    public sealed class InvoiceLine
+    {
+        public string Item { get; set; } = "";
+        public int Quantity { get; set; } = 1;
+        public decimal Price { get; set; }
+        public decimal Amount { get; set; }
+    }
+}
+```
+
+### Options loaded from a server
+
+OptionsAsync loads the cities when the field is shown and again when the country changes, which DependsOn says. Meanwhile the field says that it loads; a city the new country does not have is emptied, and a country chosen before is not asked for again. Choose the last country to see a failed load and its button to try again.
+
+```razor demo="FormEngineLoadedOptionsExample"
+<div class="flex w-full max-w-lg flex-col gap-4" data-testid="form-loaded-options">
+    <KlyFormEngine TModel="Trip" Form="_form" Model="_trip" OnSubmit="Booked" />
+    @if (_booked is not null)
+    {
+        <p class="m-0 text-sm text-(--klyroo-text-muted)" data-testid="form-loaded-options-result">@_booked</p>
+    }
+</div>
+
+@code {
+    private readonly Trip _trip = new() { Country = "FR", City = "lyon" };
+    private readonly FormController<Trip> _form;
+    private string? _booked;
+
+    public FormEngineLoadedOptionsExample() => _form = new(Schema, _trip);
+
+    private static readonly FormSchema<Trip> Schema = FormSchema.For<Trip>(s =>
+    {
+        s.FormKey = "trip";
+        s.SubmitLabel = "Book";
+        var country = s.Field(m => m.Country, f => f.Options([new("FR", "France"), new("IT", "Italy"), new("XX", "A country whose server is down")]));
+        // Loads when the field is shown, and again when the country changes. France is asked for once: its cities are kept.
+        s.Field(m => m.City, f => f
+            .Required()
+            .OptionsAsync((form, ct) => LoadCitiesAsync(form.Get(country), ct))
+            .DependsOn(country));
+    });
+
+    // Stands for your API.
+    private static async ValueTask<IReadOnlyList<FormOption<string>>> LoadCitiesAsync(string? country, CancellationToken cancellationToken)
+    {
+        await Task.Delay(700, cancellationToken);
+        return country switch
+        {
+            "FR" => [new("paris", "Paris"), new("lyon", "Lyon"), new("lille", "Lille")],
+            "IT" => [new("rome", "Rome"), new("milan", "Milan"), new("turin", "Turin")],
+            _ => throw new HttpRequestException("The service did not answer."),
+        };
+    }
+
+    private void Booked(Trip trip) => _booked = $"Booked: {trip.City}, {trip.Country}";
+
+    public sealed class Trip
+    {
+        public string Country { get; set; } = "";
+        public string City { get; set; } = "";
+    }
+}
+```
+
+### Check the model with a service
+
+Validate checks the model as a whole on submit. An IFormValidator is the same for code that waits, such as a question to your server, and runs only when the other checks found nothing. ValidateWith&lt;TValidator>() takes it from the services of the user, and the guides show the one that runs FluentValidation.
+
+```razor demo="FormEngineModelCheckExample"
+<div class="flex w-full max-w-lg flex-col gap-4" data-testid="form-model-check">
+    <KlyFormEngine TModel="Booking" Schema="Schema" Model="_booking" OnSubmit="Booked" />
+    @if (_booked is not null)
+    {
+        <p class="m-0 text-sm text-(--klyroo-text-muted)">@_booked</p>
+    }
+</div>
+
+@code {
+    private readonly Booking _booking = new() { Rooms = 5 };
+    private string? _booked;
+
+    private static readonly FormSchema<Booking> Schema = FormSchema.For<Booking>(s =>
+    {
+        s.FormKey = "booking";
+        s.SubmitLabel = "Book";
+        s.Field(m => m.Guests, f => f.Range(1, 20));
+        s.Field(m => m.Rooms, f => f.Range(1, 20).Help("Three rooms are free"));
+        s.Validate((booking, errors) =>
+        {
+            if (booking.Rooms > booking.Guests) errors.Add(m => m.Rooms, "There are more rooms than guests");
+        });
+        // Asked only once everything else is right. In an app: s.ValidateWith<RoomValidator>(), with your services in its constructor.
+        s.ValidateWith(new RoomValidator());
+    });
+
+    private void Booked(Booking booking) => _booked = $"{booking.Rooms} rooms booked.";
+
+    private sealed class RoomValidator : IFormValidator<Booking>
+    {
+        public async ValueTask ValidateAsync(Booking model, FormModelErrors<Booking> errors, CancellationToken cancellationToken)
+        {
+            await Task.Delay(400, cancellationToken);
+            if (model.Rooms > 3) errors.Add(m => m.Rooms, "Only three rooms are free");
+        }
+    }
+
+    public sealed class Booking
+    {
+        public int Guests { get; set; } = 4;
+        public int Rooms { get; set; } = 1;
+    }
+}
+```
+
 ### Steps
 
 Each step declares its fields and the controller validates only the current step when the user presses Next. A step with skipWhen is passed over in both directions, so a field in it can be Required without asking users who never see it.
@@ -448,7 +600,7 @@ Renders a FormSchema`1 as a form: header, optional stepper with the description 
 | `Schema` | `FormSchema<TModel>` |  | The schema to render when no Form is given. The component creates and owns the controller, and creates a new one when the schema instance changes. |
 | `Shell` | `FormShellMode` | `FormShellMode.Inline` | How the form is presented. Anything other than Inline adds a close button to the header when OnCancel is bound. Values: `Inline`, `Modal`, `Drawer`, `Fullscreen`. |
 | `ShowReset` | `bool` | `true` | Shows a reset button in the footer while the form is dirty. The default is true . |
-| `SubmitLabel` | `string` |  | Text of the submit button. The default is the Submit text of the current locale ( Submit ). |
+| `SubmitLabel` | `string` |  | Text of the submit button. The default is the SubmitLabel of the schema, else the Submit text of the current locale ( Submit ). |
 
 #### Events
 

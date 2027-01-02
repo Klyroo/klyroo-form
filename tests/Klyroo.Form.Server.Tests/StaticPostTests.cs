@@ -218,4 +218,38 @@ public sealed class StaticPostTests : IAsyncLifetime
         Assert.Single(_app.Store.Files);
         Assert.NotNull(tooBig.Form("upload").QuerySelector("[data-form-field=Document] [data-slot=form-field-error]"));
     }
+
+    [Fact]
+    public async Task Loaded_options_are_in_the_page_and_a_post_chooses_from_those_of_the_posted_values()
+    {
+        var page = await _app.GetAsync("/trip");
+        // The page waited for the options: without script nothing could bring them later.
+        Assert.Equal(["Paris", "Lyon"], page.Form("trip").QuerySelectorAll("[data-form-field=City] option").Select(o => o.TextContent).Skip(1));
+        Assert.Equal(["lyon"], page.Values("trip", "kf[City]"));
+
+        // The old city with the new country: not a choice any more, and the page that answers offers the right ones.
+        page.Fill("trip", "kf[Country]", "IT");
+        var refused = await page.PostAsync(_app.Client, "trip", "submit");
+        Assert.Empty(_app.Store.Trips);
+        Assert.NotNull(refused.Form("trip").QuerySelector("[data-form-field=City] [data-slot=form-field-error]"));
+        Assert.Equal(["Rome"], refused.Form("trip").QuerySelectorAll("[data-form-field=City] option").Select(o => o.TextContent).Skip(1));
+
+        refused.Fill("trip", "kf[City]", "rome").Fill("trip", "kf[Nights]", "3");
+        await refused.PostAsync(_app.Client, "trip", "submit");
+
+        var trip = Assert.Single(_app.Store.Trips);
+        Assert.Equal(("IT", "rome", 240m), (trip.Country, trip.City, trip.Price));
+    }
+
+    [Fact]
+    public async Task A_computed_field_is_shown_and_what_a_post_says_about_it_is_ignored()
+    {
+        var page = await _app.GetAsync("/trip");
+        Assert.Equal("160", page.Form("trip").QuerySelector("[data-form-field=Price] input")!.GetAttribute("value"));
+
+        page.Fill("trip", "kf[Price]", "1");
+        await page.PostAsync(_app.Client, "trip", "submit");
+
+        Assert.Equal(160m, Assert.Single(_app.Store.Trips).Price);
+    }
 }

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Klyroo.Form;
 
-/// <summary>Result of an overlay opened with <see cref="FormService.CreateFormAsync{TModel}"/>.</summary>
+/// <summary>Result of an overlay opened with <see cref="FormService.CreateFormAsync{TModel}(FormSchema{TModel}, FormOverlayOptions{TModel})"/>.</summary>
 /// <typeparam name="TModel">The model of the form.</typeparam>
 /// <param name="IsCompleted"><c>true</c> when the form was submitted successfully, <c>false</c> when it was closed without submitting.</param>
 /// <param name="Model">When completed, the model that was submitted: the one you passed, with the values written into it, or the new one the form created. Otherwise the model you passed (unchanged), or <c>null</c> when you passed none.</param>
@@ -49,9 +49,23 @@ public sealed class FormService : IDisposable
         Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? onSave = null)
     {
         ArgumentNullException.ThrowIfNull(schema);
+        return CreateFormAsync(schema, new FormOverlayOptions<TModel> { Model = model, Mode = mode, OnSave = onSave });
+    }
+
+    /// <summary>Opens a form in the mounted <c>KlyFormProvider</c> and waits for its result, with the text of its submit button and the other settings in one object. Opening a form while another is open replaces it, and the replaced form's task completes with <see cref="FormSubmitOutcome{TModel}.IsCompleted"/> set to <c>false</c>, as if it had been closed.</summary>
+    /// <typeparam name="TModel">The model of the form.</typeparam>
+    /// <param name="schema">The form to show.</param>
+    /// <param name="options">What the form edits, how it looks and how it saves.</param>
+    /// <returns>A task that completes with <see cref="FormSubmitOutcome{TModel}.IsCompleted"/> set to <c>true</c> after a successful submit, or <c>false</c> after <see cref="CloseForm"/>, when another form replaces it or when the service is disposed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="schema"/> or <paramref name="options"/> is <c>null</c>.</exception>
+    /// <exception cref="ObjectDisposedException">The service was disposed.</exception>
+    public Task<FormSubmitOutcome<TModel>> CreateFormAsync<[DynamicallyAccessedMembers(FormModelTrim.Members)] TModel>(FormSchema<TModel> schema, FormOverlayOptions<TModel> options)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        ArgumentNullException.ThrowIfNull(options);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var replaced = Active;
-        var overlay = new FormOverlay<TModel>(this, schema, model, mode, onSave);
+        var overlay = new FormOverlay<TModel>(this, schema, options);
         Active = overlay;
         Changed?.Invoke();
         Opened?.Invoke();
@@ -59,12 +73,12 @@ public sealed class FormService : IDisposable
         return overlay.Outcome;
     }
 
-    /// <summary>Submits the open form, with the save step given to <see cref="CreateFormAsync{TModel}"/>. On success it closes the form and completes the task of <see cref="CreateFormAsync{TModel}"/>.</summary>
+    /// <summary>Submits the open form, with the save step given to <see cref="CreateFormAsync{TModel}(FormSchema{TModel}, FormOverlayOptions{TModel})"/>. On success it closes the form and completes the task of <see cref="CreateFormAsync{TModel}(FormSchema{TModel}, FormOverlayOptions{TModel})"/>.</summary>
     /// <param name="cancellationToken">Passed to the asynchronous rules, the hooks and the save step. When it is cancelled the call throws <see cref="OperationCanceledException"/> and the form stays open.</param>
     /// <returns><c>true</c> if the form was submitted; <c>false</c> if no form is open or submission failed.</returns>
     public Task<bool> SubmitActiveFormAsync(CancellationToken cancellationToken = default) => Active?.SubmitAsync(cancellationToken) ?? Task.FromResult(false);
 
-    /// <summary>Closes the open form without submitting and completes the task of <see cref="CreateFormAsync{TModel}"/> with <see cref="FormSubmitOutcome{TModel}.IsCompleted"/> set to <c>false</c>. Does nothing when no form is open.</summary>
+    /// <summary>Closes the open form without submitting and completes the task of <see cref="CreateFormAsync{TModel}(FormSchema{TModel}, FormOverlayOptions{TModel})"/> with <see cref="FormSubmitOutcome{TModel}.IsCompleted"/> set to <c>false</c>. Does nothing when no form is open.</summary>
     public void CloseForm() => Active?.Close();
 
     /// <summary>Completes the task of the open form as if it had been closed, so that code awaiting it does not wait forever. Dependency injection calls it at the end of the scope (the end of the circuit in Blazor Server, of the app in .NET MAUI). No form can be opened after it.</summary>
@@ -110,17 +124,18 @@ internal sealed class FormOverlay<[DynamicallyAccessedMembers(FormModelTrim.Memb
     private readonly FormService _service;
     private readonly FormController<TModel> _controller;
     private readonly TModel? _model;
+    private readonly string? _submitLabel;
     private readonly Func<TModel, CancellationToken, Task<bool>>? _save;
     private readonly TaskCompletionSource<FormSubmitOutcome<TModel>> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public FormOverlay(FormService service, FormSchema<TModel> schema, TModel? model, FormShellMode mode,
-        Func<TModel, FormController<TModel>, CancellationToken, Task<bool>>? onSave)
+    public FormOverlay(FormService service, FormSchema<TModel> schema, FormOverlayOptions<TModel> options)
     {
         _service = service;
-        _model = model;
-        Mode = mode;
-        _controller = new FormController<TModel>(schema, model);
-        if (onSave is not null) _save = (value, ct) => onSave(value, _controller, ct);
+        _model = options.Model;
+        _submitLabel = options.SubmitLabel;
+        Mode = options.Mode;
+        _controller = new FormController<TModel>(schema, options.Model);
+        if (options.OnSave is { } onSave) _save = (value, ct) => onSave(value, _controller, ct);
     }
 
     public Task<FormSubmitOutcome<TModel>> Outcome => _result.Task;
@@ -144,6 +159,7 @@ internal sealed class FormOverlay<[DynamicallyAccessedMembers(FormModelTrim.Memb
         builder.AddComponentParameter(6, nameof(KlyFormEngine<TModel>.OnSubmit), EventCallback.Factory.Create<TModel>(this, Complete));
         builder.AddComponentParameter(7, nameof(KlyFormEngine<TModel>.OnCancel), EventCallback.Factory.Create(this, Close));
         builder.AddComponentParameter(8, nameof(KlyFormEngine<TModel>.OnSave), _save);
+        builder.AddComponentParameter(9, nameof(KlyFormEngine<TModel>.SubmitLabel), _submitLabel);
         builder.CloseComponent();
         builder.CloseElement();
     };

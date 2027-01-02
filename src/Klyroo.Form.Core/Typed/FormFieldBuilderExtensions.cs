@@ -354,6 +354,84 @@ public static class FormFieldBuilderExtensions
         });
     }
 
+    /// <summary>Loads the options, for a list that lives in a database or behind an API. The load starts when the field is shown, and the field says that it is loading or that the load failed, with a button to try again. Name the fields the load reads with <c>DependsOn</c>: a change of one of them loads the options for its new value and, once they are there, empties the field when they do not offer what it holds (a text field with suggestions keeps its text). The options are kept for each set of those values, so a value chosen again loads nothing.</summary>
+    /// <typeparam name="TModel">The model the form is declared for.</typeparam>
+    /// <typeparam name="TValue">The type of the value of the field.</typeparam>
+    /// <param name="field">The field builder.</param>
+    /// <param name="load">Loads the choices, given the controller of the form and a token that is cancelled when other options are wanted or the form is gone.</param>
+    /// <returns>The builder.</returns>
+    /// <example><code>
+    /// var country = s.Field(m =&gt; m.Country, f =&gt; f.Options(countries));
+    /// s.Field(m =&gt; m.City, f =&gt; f
+    ///     .OptionsAsync(async (c, ct) =&gt; await api.GetCitiesAsync(c.Get(country), ct))
+    ///     .DependsOn(country));
+    /// </code></example>
+    public static FormFieldBuilder<TModel, TValue> OptionsAsync<TModel, TValue>(this FormFieldBuilder<TModel, TValue> field, Func<FormController<TModel>, CancellationToken, ValueTask<IReadOnlyList<FormOption<TValue>>>> load)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(load);
+        return field.ChoiceKind().Add(s =>
+        {
+            var codec = (FormCodec<TValue>)s.Codec!;
+            s.OptionsLoader = async (e, ct) => ToItems(codec, await load(e.Form<TModel>(), ct));
+        });
+    }
+
+    /// <summary>Loads the options of an optional field. See <see cref="OptionsAsync{TModel, TValue}(FormFieldBuilder{TModel, TValue}, Func{FormController{TModel}, CancellationToken, ValueTask{IReadOnlyList{FormOption{TValue}}}})"/>.</summary>
+    /// <typeparam name="TModel">The model the form is declared for.</typeparam>
+    /// <typeparam name="TValue">The type of the value of the field, without <see cref="Nullable{T}"/>.</typeparam>
+    /// <param name="field">The field builder.</param>
+    /// <param name="load">Loads the choices, given the controller of the form and a token that is cancelled when other options are wanted or the form is gone.</param>
+    /// <returns>The builder.</returns>
+    public static FormFieldBuilder<TModel, TValue?> OptionsAsync<TModel, TValue>(this FormFieldBuilder<TModel, TValue?> field, Func<FormController<TModel>, CancellationToken, ValueTask<IReadOnlyList<FormOption<TValue>>>> load)
+        where TValue : struct
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(load);
+        return field.ChoiceKind().Add(s =>
+        {
+            var codec = (FormCodec<TValue?>)s.Codec!;
+            s.OptionsLoader = async (e, ct) => (await load(e.Form<TModel>(), ct)).Select(o => Item(codec.Format(o.Value), o)).ToList();
+        });
+    }
+
+    /// <summary>Loads the options of a column for each row, for example the sizes of the product chosen in the same row. Name the cells of the row the load reads with <c>DependsOnColumns</c>, and the fields outside the list with <c>DependsOn</c>: rows with the same values share one load. See <see cref="OptionsAsync{TModel, TValue}(FormFieldBuilder{TModel, TValue}, Func{FormController{TModel}, CancellationToken, ValueTask{IReadOnlyList{FormOption{TValue}}}})"/>.</summary>
+    /// <typeparam name="TModel">The model the form is declared for.</typeparam>
+    /// <typeparam name="TItem">The type of a row.</typeparam>
+    /// <typeparam name="TValue">The type of the value of the column.</typeparam>
+    /// <param name="column">The column builder.</param>
+    /// <param name="load">Loads the choices, given the row, the controller of the form and a token that is cancelled when other options are wanted or the form is gone.</param>
+    /// <returns>The builder.</returns>
+    public static FormCellBuilder<TModel, TItem, TValue> OptionsAsync<TModel, TItem, TValue>(this FormCellBuilder<TModel, TItem, TValue> column, Func<FormRow<TItem>, FormController<TModel>, CancellationToken, ValueTask<IReadOnlyList<FormOption<TValue>>>> load)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        ArgumentNullException.ThrowIfNull(load);
+        return column.ChoiceKind().Add(s =>
+        {
+            var codec = (FormCodec<TValue>)s.Codec!;
+            s.OptionsLoader = async (e, ct) => ToItems(codec, await load(e.Row<TItem>(), e.Form<TModel>(), ct));
+        });
+    }
+
+    /// <summary>Loads the options of an optional column for each row. See <see cref="OptionsAsync{TModel, TItem, TValue}(FormCellBuilder{TModel, TItem, TValue}, Func{FormRow{TItem}, FormController{TModel}, CancellationToken, ValueTask{IReadOnlyList{FormOption{TValue}}}})"/>.</summary>
+    /// <typeparam name="TModel">The model the form is declared for.</typeparam>
+    /// <typeparam name="TItem">The type of a row.</typeparam>
+    /// <typeparam name="TValue">The type of the value of the column, without <see cref="Nullable{T}"/>.</typeparam>
+    /// <param name="column">The column builder.</param>
+    /// <param name="load">Loads the choices, given the row, the controller of the form and a token that is cancelled when other options are wanted or the form is gone.</param>
+    /// <returns>The builder.</returns>
+    public static FormCellBuilder<TModel, TItem, TValue?> OptionsAsync<TModel, TItem, TValue>(this FormCellBuilder<TModel, TItem, TValue?> column, Func<FormRow<TItem>, FormController<TModel>, CancellationToken, ValueTask<IReadOnlyList<FormOption<TValue>>>> load)
+        where TValue : struct
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        ArgumentNullException.ThrowIfNull(load);
+        return column.ChoiceKind().Add(s =>
+        {
+            var codec = (FormCodec<TValue?>)s.Codec!;
+            s.OptionsLoader = async (e, ct) => (await load(e.Row<TItem>(), e.Form<TModel>(), ct)).Select(o => Item(codec.Format(o.Value), o)).ToList();
+        });
+    }
+
     /// <summary>Renders a choice field as a radio group.</summary>
     /// <typeparam name="TModel">The model the form is declared for.</typeparam>
     /// <typeparam name="TValue">The type of the value of the field.</typeparam>

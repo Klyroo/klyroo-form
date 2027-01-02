@@ -59,6 +59,7 @@ internal sealed class FieldSettings
     public bool Clearable { get; set; }
     public IReadOnlyList<FormOptionItem>? Options { get; set; }
     public Func<FormScope, IReadOnlyList<FormOptionItem>>? OptionsFactory { get; set; }
+    public Func<FormScope, CancellationToken, ValueTask<IReadOnlyList<FormOptionItem>>>? OptionsLoader { get; set; }
     public Func<string, FormOptionItem?>? OnCreateOption { get; set; }
     public IReadOnlyList<FormPasswordRequirement>? PasswordRequirements { get; set; }
     public IReadOnlyList<ValidatorRule>? Validators { get; set; }
@@ -66,6 +67,7 @@ internal sealed class FieldSettings
     public Func<object?, object?>? TransformInput { get; set; }
     public Func<object?, object?>? TransformOutput { get; set; }
     public Action<object?, FormScope>? Watch { get; set; }
+    public Func<FormScope, object?>? Compute { get; set; }
     public Func<FormEngine, Task>? OnClick { get; set; }
     public FormInfoKind? DisplayKind { get; set; }
     public string? DisplayText { get; set; }
@@ -120,6 +122,7 @@ internal sealed class FieldSettings
         Clearable = Clearable,
         Options = Options,
         OptionsFactory = OptionsFactory,
+        OptionsLoader = OptionsLoader,
         OnCreateOption = OnCreateOption,
         PasswordRequirements = PasswordRequirements,
         Validators = Validators,
@@ -127,6 +130,7 @@ internal sealed class FieldSettings
         TransformInput = TransformInput,
         TransformOutput = TransformOutput,
         Watch = Watch,
+        Compute = Compute,
         OnClick = OnClick,
         DisplayKind = DisplayKind,
         DisplayText = DisplayText,

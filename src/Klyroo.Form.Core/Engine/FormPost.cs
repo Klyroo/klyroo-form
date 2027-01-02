@@ -49,15 +49,15 @@ internal sealed class FormPostData
 // submitting with an "enter a valid value" error.
 internal static class FormPostBinder
 {
-    public static void Bind(FormEngine engine, FormPostData data, CultureInfo culture)
+    public static async Task BindAsync(FormEngine engine, FormPostData data, CultureInfo culture, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(culture);
         var fields = Bindable(engine.AllFields).ToList();
         // The options of a choice may depend on other values, so choices are read last.
-        foreach (var field in fields.Where(f => !IsChoice(f))) BindField(engine, field, data, culture);
-        foreach (var field in fields.Where(IsChoice)) BindField(engine, field, data, culture);
+        foreach (var field in fields.Where(f => !IsChoice(f))) await BindFieldAsync(engine, field, data, culture, cancellationToken);
+        foreach (var field in fields.Where(IsChoice)) await BindFieldAsync(engine, field, data, culture, cancellationToken);
     }
 
     // The fields that hold a value of their own: a list as a whole, not its columns, and no container or display block.
@@ -73,14 +73,15 @@ internal static class FormPostBinder
     private static bool IsChoice(FieldNode field) =>
         field.Kind is FormFieldKind.Radio or FormFieldKind.CheckboxGroup or FormFieldKind.Select or FormFieldKind.AutoComplete;
 
-    private static void BindField(FormEngine engine, FieldNode field, FormPostData data, CultureInfo culture)
+    private static async Task BindFieldAsync(FormEngine engine, FieldNode field, FormPostData data, CultureInfo culture, CancellationToken cancellationToken)
     {
-        // A field disabled for good is never written by a post: the browser does not send it, and a post that does was not made by the form.
-        if (field.Disabled) return;
+        // A field disabled for good is never written by a post: the browser does not send it, and a post that does was not made by the form. A computed field
+        // is worked out again here, whatever the page posted for it.
+        if (field.Disabled || field.Compute is not null) return;
         var key = field.Key;
         if (field.Kind is FormFieldKind.ArrayList or FormFieldKind.ArrayTable)
         {
-            BindRows(engine, field, data, culture);
+            await BindRowsAsync(engine, field, data, culture, cancellationToken);
             return;
         }
         if (field.Kind == FormFieldKind.File)
@@ -90,6 +91,8 @@ internal static class FormPostBinder
             return;
         }
         if (!data.Values.TryGetValue(key, out var posted)) return;
+        // Without its options a posted choice can be neither checked nor trusted: the field keeps its value.
+        if (!await engine.LoadOptionsAsync(field, engine, cancellationToken)) return;
         switch (Read(field, engine.GetFieldOptions(field), posted, culture, out var control))
         {
             case ReadResult.Value:
@@ -113,7 +116,7 @@ internal static class FormPostBinder
         engine.SetValue(key, value);
     }
 
-    private static void BindRows(FormEngine engine, FieldNode field, FormPostData data, CultureInfo culture)
+    private static async Task BindRowsAsync(FormEngine engine, FieldNode field, FormPostData data, CultureInfo culture, CancellationToken cancellationToken)
     {
         var key = field.Key;
         // A list always posts kf[{list}], so a list whose last row was removed still says it is empty.
@@ -138,11 +141,12 @@ internal static class FormPostBinder
             var scope = new FormScope(engine, key, row);
             foreach (var child in Bindable(field.Fields ?? []).OrderBy(IsChoice))
             {
-                if (child.Disabled || child.Kind is FormFieldKind.File or FormFieldKind.ArrayList or FormFieldKind.ArrayTable
+                if (child.Disabled || child.Compute is not null || child.Kind is FormFieldKind.File or FormFieldKind.ArrayList or FormFieldKind.ArrayTable
                     || !cells.TryGetValue(child.Key, out var values))
                 {
                     continue;
                 }
+                if (!await engine.LoadOptionsAsync(child, scope, cancellationToken)) continue;
                 switch (Read(child, engine.GetFieldOptions(child, scope), values, culture, out var control))
                 {
                     case ReadResult.Value:

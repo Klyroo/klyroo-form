@@ -152,7 +152,7 @@ internal sealed class FormShellView : FormShellBase
         _next.Text = texts.Next;
         _next.IsVisible = more;
         _next.IsEnabled = !submitting;
-        _submit.Text = submitting ? texts.Saving : _submitLabel ?? texts.Submit;
+        _submit.Text = submitting ? texts.Saving : _submitLabel ?? schema.SubmitLabel ?? texts.Submit;
         _submit.IsVisible = !more;
         _submit.IsEnabled = !submitting;
     }

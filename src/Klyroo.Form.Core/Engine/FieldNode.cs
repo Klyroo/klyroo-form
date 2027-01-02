@@ -95,6 +95,10 @@ internal sealed class FieldNode
     public bool Clearable { get; init; }
     public IReadOnlyList<FormOptionItem>? Options { get; init; }
     public Func<FormScope, IReadOnlyList<FormOptionItem>>? OptionsFactory { get; init; }
+
+    // Loads the options from somewhere else. What it reads is named in DependsOn and DependsOnColumns: the options are kept for each set of those values.
+    public Func<FormScope, CancellationToken, ValueTask<IReadOnlyList<FormOptionItem>>>? OptionsLoader { get; init; }
+
     public Func<string, FormOptionItem?>? OnCreateOption { get; init; }
     public IReadOnlyList<FormPasswordRequirement>? PasswordRequirements { get; init; }
     public IReadOnlyList<ValidatorRule>? Validators { get; init; }
@@ -104,6 +108,10 @@ internal sealed class FieldNode
     public Func<object?, object?>? TransformInput { get; init; }
     public Func<object?, object?>? TransformOutput { get; init; }
     public Action<object?, FormScope>? Watch { get; init; }
+
+    // The control value of a field that is worked out from the others and never typed.
+    public Func<FormScope, object?>? Compute { get; init; }
+
     public Func<FormEngine, Task>? OnClick { get; init; }
 
     // Display / Info block
@@ -168,6 +176,7 @@ internal sealed class FormDefinition
     public string? Title { get; init; }
     public string? Description { get; init; }
     public string? Eyebrow { get; init; }
+    public string? SubmitLabel { get; init; }
     public int Columns { get; init; } = 12;
     public bool ShowStepper { get; init; } = true;
     public FormValidationMode ValidateMode { get; init; } = FormValidationMode.All;

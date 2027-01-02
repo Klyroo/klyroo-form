@@ -151,4 +151,15 @@ public sealed class FormRow<TItem>
         ArgumentNullException.ThrowIfNull(column);
         return _engine.GetArrayItemError(_listKey, Index, column.Key);
     }
+
+    /// <summary>Shows an error on a column of this row, such as one that your server reports. It follows the row when it moves, and goes away when the user changes the cell. It does nothing once the row was removed.</summary>
+    /// <param name="column">The column.</param>
+    /// <param name="message">The message to show.</param>
+    /// <param name="blocking"><c>true</c> to refuse a submission until the error is gone.</param>
+    public void SetError(FormItem<TItem> column, string message, bool blocking = false)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        ArgumentNullException.ThrowIfNull(message);
+        if (Index is >= 0 and var index) _engine.SetError(FormEngine.CellPath(_listKey, index, column.Key), message, blocking);
+    }
 }
